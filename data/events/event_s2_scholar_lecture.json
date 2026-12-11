@@ -1,0 +1,31 @@
+{
+	"description": "성내 학자와 노병이 시민들과 병사들을 대상으로 방어 전술 강연을 제안합니다.",
+	"event_category": "NORMAL",
+	"id": "event_s2_scholar_lecture",
+	"max_stage": 5,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"gold": -10,
+			"morale": 9,
+			"unrest": -1
+		},
+		"text": "강연장을 열어 시민 결의를 다진다"
+	},
+	"option_b": {
+		"deltas": {
+			"materials": -6
+		},
+		"text": "포탑 운용 교범을 만들어 사격을 정비한다",
+		"wall_atk_bonus": 4
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 12,
+			"materials": 10
+		},
+		"text": "학생들에게 연구 정리 과제를 맡긴다"
+	},
+	"title": "학술원 공개 전술 강연"
+}

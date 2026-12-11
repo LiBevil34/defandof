@@ -49,7 +49,7 @@ theme_override_constants/separation = 6
 
 [node name="TopHBox" type="HBoxContainer" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="TitleLabel" type="Label" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
@@ -60,47 +60,71 @@ text = "이중 던전 탐험 (OFFENSE)"
 [node name="ModeBadgeLabel" type="Label" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 14
 text = "[외곽 그리드]"
+clip_text = true
 
-[node name="ThreatLabel" type="Label" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
+[node name="ExploreDetailButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(82, 32)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "위협도: 0 | 전초기지 약화: 0"
-
-[node name="BuffLabel" type="Label" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 14
-text = "탐험 버프: ATK +0 / HP +0 | 식량 50 | 골드 100"
-horizontal_alignment = 2
+text = "ⓘ 상세"
 
 [node name="DungeonBagButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 32)
 layout_mode = 2
-text = "가방/포션"
+text = "가방(B)"
 
 [node name="CalendarButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 32)
 layout_mode = 2
 text = "달력 확인"
 
 [node name="CenterCameraButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 32)
 layout_mode = 2
-text = "내 위치"
+text = "내 위치(M)"
 
 [node name="RegenerateButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 32)
 layout_mode = 2
 text = "새 던전 생성"
 
 [node name="ReturnButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 32)
 layout_mode = 2
 text = "귀환"
+
+[node name="InfoHBox" type="HBoxContainer" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="ThreatLabel" type="Label" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/InfoHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.15
+mouse_filter = 1
+theme_override_font_sizes/font_size = 13
+text = "위협도 0/100  |  위험 ×1.00  |  전초기지 -0"
+autowrap_mode = 3
+
+[node name="BuffLabel" type="Label" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/InfoHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+theme_override_font_sizes/font_size = 13
+text = "버프 ATK+0 · SPD+0 · HP+0  |  식량 50 · 골드 100"
+horizontal_alignment = 2
+autowrap_mode = 3
 
 [node name="StatusLabel" type="Label" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox"]
 unique_name_in_owner = true
@@ -188,8 +212,10 @@ theme_override_constants/separation = 4
 
 [node name="PartyHudHeaderLabel" type="Label" parent="MapRoot/PartyHudPanel/PartyHudMargin/PartyHudVBox"]
 layout_mode = 2
+mouse_filter = 1
+tooltip_text = "피로도 80 이상: [지침] ATK·SPD -15% | 피로도 100: [탈진] 출전 불가"
 theme_override_font_sizes/font_size = 13
-text = "출정 파티 상태 (실시간 체력 및 직군별 피로도 — 80 이상: [지침] ATK·SPD -15%, 100: [탈진] 출전 불가)"
+text = "출정 파티 상태 (카드 호버: 패시브·스탯·피로 규칙)"
 
 [node name="PartyStatusScroll" type="ScrollContainer" parent="MapRoot/PartyHudPanel/PartyHudMargin/PartyHudVBox"]
 custom_minimum_size = Vector2(0, 96)

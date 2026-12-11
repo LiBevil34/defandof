@@ -1,0 +1,32 @@
+{
+	"description": "인근 도시에서 전란을 피해 온 견습 장인들이 정착과 일자리를 청했습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s3_artisan_apprentices",
+	"max_stage": 6,
+	"min_stage": 2,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"gold": -12,
+			"materials": 14
+		},
+		"population": 2,
+		"text": "도제 2명을 시민으로 수용하고 작업 도구를 맞춘다"
+	},
+	"option_b": {
+		"deltas": {
+			"gold": -8,
+			"stone": 14,
+			"wood": 16
+		},
+		"text": "단기 용역으로만 계약해 목재·석재를 확보한다"
+	},
+	"option_c": {
+		"deltas": {
+			"materials": 10,
+			"wall_hp": 16
+		},
+		"text": "숙련 장인의 방어구 보수부터 맡긴다"
+	},
+	"title": "유능한 도제들의 성내 입학"
+}

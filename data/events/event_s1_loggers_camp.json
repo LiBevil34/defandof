@@ -1,0 +1,31 @@
+{
+	"description": "성벽 동쪽 소나무 숲에 첫 벌목 캠프를 세울 수 있습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s1_loggers_camp",
+	"max_stage": 3,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"food": -6,
+			"morale": 2,
+			"wood": 22
+		},
+		"text": "대규모 벌목단을 편성한다"
+	},
+	"option_b": {
+		"deltas": {
+			"materials": 10,
+			"wood": 12
+		},
+		"text": "목재와 함께 성벽 보강 자재도 수습한다"
+	},
+	"option_c": {
+		"deltas": {
+			"morale": 6,
+			"wood": 8
+		},
+		"text": "나무꾼들에게 휴식을 주고 천천히 개척한다"
+	},
+	"title": "성외곽 벌목단 개척"
+}

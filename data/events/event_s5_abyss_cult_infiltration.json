@@ -1,0 +1,32 @@
+{
+	"description": "성내 우물과 곡창을 노리던 심연 교단 첩자 조직의 은신처가 드러났습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s5_abyss_cult_infiltration",
+	"max_stage": 6,
+	"min_stage": 4,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"gold": 42,
+			"materials": 15,
+			"unrest": -2
+		},
+		"text": "치안대와 정찰대를 투입해 첩자와 은닉 금고를 소탕한다"
+	},
+	"option_b": {
+		"deltas": {
+			"food": -8,
+			"morale": 8
+		},
+		"grant_item_id": "item_purify_water",
+		"text": "식량 독살 위험을 제거하고 정화수를 확보한다"
+	},
+	"option_c": {
+		"deltas": {
+			"morale": 3,
+			"unrest": -1
+		},
+		"text": "조용히 추방만 하고 반발을 피한다"
+	},
+	"title": "교단 첩자 망 색출 작전"
+}

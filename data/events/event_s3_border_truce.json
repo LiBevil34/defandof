@@ -1,0 +1,33 @@
+{
+	"description": "외곽에서 마물과 싸우던 소규모 용병단이 보급을 조건으로 성벽 협력을 제안합니다.",
+	"event_category": "NORMAL",
+	"id": "event_s3_border_truce",
+	"max_stage": 6,
+	"min_stage": 2,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"food": -12,
+			"gold": -15,
+			"wall_hp": 18
+		},
+		"text": "식량과 금화를 주고 수비 화력을 보강한다",
+		"wall_atk_bonus": 5
+	},
+	"option_b": {
+		"deltas": {
+			"food": -10,
+			"morale": 4
+		},
+		"population": 2,
+		"text": "용병 가족들을 성내 인력으로 받아들인다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 25,
+			"materials": 10
+		},
+		"text": "보급만 교환 거래하고 각자 갈 길을 간다"
+	},
+	"title": "외곽 유랑 용병단과의 임시 협정"
+}

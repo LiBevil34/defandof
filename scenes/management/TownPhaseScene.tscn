@@ -90,8 +90,11 @@ text = "달력 확인"
 [node name="TopResourcesLabel" type="Label" parent="MarginContainer/MainVBox/TopBarPanel/TopBarMargin/TopBarVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 15
-text = "식량 50  |  자재 40  |  골드 100  |  시민 사기 70/100  |  성벽 100/100 (Lv.1)"
+size_flags_horizontal = 3
+mouse_filter = 1
+theme_override_font_sizes/font_size = 13
+text = "AP 3/3  |  인구 12/14  |  성벽 100/100 (Lv.1)  |  예상 적: [없음]"
+autowrap_mode = 3
 
 [node name="TownTabContainer" type="TabContainer" parent="MarginContainer/MainVBox"]
 unique_name_in_owner = true
@@ -101,12 +104,14 @@ current_tab = 0
 
 [node name="여관" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 metadata/_tab_index = 0
 
 [node name="HeroListVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관"]
-custom_minimum_size = Vector2(430, 0)
+custom_minimum_size = Vector2(240, 0)
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.85
 theme_override_constants/separation = 8
 
 [node name="HeroCountLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroListVBox"]
@@ -121,8 +126,10 @@ layout_mode = 2
 size_flags_vertical = 3
 
 [node name="PartyPresetPanel" type="PanelContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관"]
-custom_minimum_size = Vector2(460, 0)
+custom_minimum_size = Vector2(350, 0)
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.1
 
 [node name="Margin" type="MarginContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel"]
 layout_mode = 2
@@ -160,7 +167,8 @@ horizontal_alignment = 1
 [node name="PartyFormationGrid" type="GridContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 3
+size_flags_horizontal = 4
+size_flags_vertical = 6
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 6
 columns = 3
@@ -191,27 +199,29 @@ text = "1번 파티: 5명 편성"
 autowrap_mode = 3
 
 [node name="HeroDetailPanel" type="PanelContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관"]
+custom_minimum_size = Vector2(460, 0)
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_stretch_ratio = 2.0
 
 [node name="HeroDetailMargin" type="MarginContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 18
-theme_override_constants/margin_top = 14
-theme_override_constants/margin_right = 18
-theme_override_constants/margin_bottom = 14
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
 
 [node name="HeroDetailVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="HeroHeaderHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="HeroElementSwatch" type="ColorRect" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroHeaderHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -219,56 +229,85 @@ mouse_filter = 2
 [node name="HeroRarityLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroHeaderHBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 18
 text = "[N]"
 
 [node name="HeroTitleLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroHeaderHBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
-text = "[Lv.1] 기사 — 전위 · 근접딜러"
+mouse_filter = 1
+theme_override_font_sizes/font_size = 18
+text = "[Lv.1] 기사 · 근접딜러"
+autowrap_mode = 3
 
-[node name="HeroDeploymentLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
+[node name="HeroDetailPopupButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroHeaderHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 34)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 12
+text = "ⓘ 상세 정보"
+
+[node name="HeroDetailScroll" type="ScrollContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "속성: 불  |  오펜스 배치: 전열  |  디펜스 배치: 성벽밖"
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
 
-[node name="HpRowHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="HeroHpLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HpRowHBox"]
+[node name="HeroDetailBodyVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "체력: 65 / 65"
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
 
-[node name="HeroHpBar" type="ProgressBar" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HpRowHBox"]
+[node name="HeroDeploymentLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+theme_override_font_sizes/font_size = 13
+text = "속성: 불  ·  배치: 전열 / 성벽밖"
+autowrap_mode = 3
+
+[node name="HpRowHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeroHpLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox/HpRowHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+mouse_filter = 1
+theme_override_font_sizes/font_size = 13
+text = "HP 65/65 · MP 80/80"
+
+[node name="HeroHpBar" type="ProgressBar" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox/HpRowHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 18)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 value = 100.0
 show_percentage = false
 
-[node name="FatigueRowHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
+[node name="FatigueRowHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
-[node name="HeroFatigueLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/FatigueRowHBox"]
+[node name="HeroFatigueLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox/FatigueRowHBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "피로도: 0 / 100 [양호]"
+mouse_filter = 1
+theme_override_font_sizes/font_size = 13
+text = "피로 0/100 [양호]"
 
-[node name="HeroFatigueBar" type="ProgressBar" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/FatigueRowHBox"]
+[node name="HeroFatigueBar" type="ProgressBar" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox/FatigueRowHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 18)
+custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -276,135 +315,149 @@ max_value = 100.0
 value = 0.0
 show_percentage = false
 
-[node name="HeroStatsLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
+[node name="HeroStatsLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 14
-text = "ATK: 20 | DEF: 12 | HEAL: 0 | SPD: 12"
+text = "ATK 20  ·  DEF 12  ·  HEAL 0  ·  SPD 12"
 autowrap_mode = 3
 
-[node name="EquipHeaderLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
+[node name="EquipHeaderLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "장착 장비 (슬롯 클릭으로 장착/교체/해제)"
+theme_override_font_sizes/font_size = 13
+text = "장착 장비 (클릭: 교체/해제)"
 
-[node name="EquipSlotsHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
+[node name="EquipSlotsHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="EquipWeaponButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/EquipSlotsHBox"]
+[node name="EquipWeaponButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox/EquipSlotsHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 46)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 text = "무기: (비어 있음)"
 clip_text = true
 
-[node name="EquipArmorButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/EquipSlotsHBox"]
+[node name="EquipArmorButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox/EquipSlotsHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 46)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 text = "방어구: (비어 있음)"
 clip_text = true
 
-[node name="EquipAccessoryButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/EquipSlotsHBox"]
+[node name="EquipAccessoryButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox/EquipSlotsHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 46)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 text = "장신구: (비어 있음)"
 clip_text = true
 
-[node name="HSeparator" type="HSeparator" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
+[node name="HSeparator" type="HSeparator" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox"]
 layout_mode = 2
 
-[node name="SkillsHeaderLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
+[node name="SkillsHeaderLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 15
-text = "보유 스킬창 (등급별 해금)"
+theme_override_font_sizes/font_size = 14
+text = "패시브 · 보유 스킬 (호버: 상세 효과)"
 
-[node name="SkillsScroll" type="ScrollContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="SkillsVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/SkillsScroll"]
+[node name="SkillsVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 5
 
-[node name="PassiveSkillLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/SkillsScroll/SkillsVBox"]
+[node name="PassiveSkillLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox/SkillsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 13
 text = "[패시브] -"
 autowrap_mode = 3
 
-[node name="ActiveSkillLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/SkillsScroll/SkillsVBox"]
+[node name="ActiveSkillLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox/SkillsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 13
 text = "[액티브 1] -"
 autowrap_mode = 3
 
-[node name="Active2SkillLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/SkillsScroll/SkillsVBox"]
+[node name="Active2SkillLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox/SkillsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 13
 text = "[액티브 2] -"
 autowrap_mode = 3
 
-[node name="UltimateSkillLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/SkillsScroll/SkillsVBox"]
+[node name="UltimateSkillLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox/SkillsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 13
 text = "[궁극기] -"
 autowrap_mode = 3
 
-[node name="EquipPassiveLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/SkillsScroll/SkillsVBox"]
+[node name="EquipPassiveLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroDetailScroll/HeroDetailBodyVBox/SkillsVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_colors/font_color = Color(0.62, 0.92, 1, 1)
 theme_override_font_sizes/font_size = 13
 text = "[장비 패시브] -"
 autowrap_mode = 3
 
-[node name="HeroActionHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
+[node name="HeroActionHBox" type="GridContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+columns = 3
 
 [node name="HeroHealButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroActionHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 52)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
 text = "휴식 / 치료 (HP 전액 회복)"
 
 [node name="HeroTrainButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroActionHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 52)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
 text = "훈련 / 레벨업 (Lv +1)"
 
 [node name="PartyRestButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroActionHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 52)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
 text = "전체 숙소 휴식 (피로 -35)"
 
 [node name="HeroDismissButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox/HeroActionHBox"]
 unique_name_in_owner = true
 modulate = Color(1, 0.72, 0.68, 1)
-custom_minimum_size = Vector2(0, 52)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
 text = "영웅 전역(방출)"
 
 [node name="HeroActionStatusLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/HeroDetailPanel/HeroDetailMargin/HeroDetailVBox"]
@@ -427,8 +480,9 @@ theme_override_constants/separation = 12
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 14
-text = "주점/길드 모집 후보 (무작위 3명)"
+theme_override_font_sizes/font_size = 13
+text = "술집 모집 후보 (3명)"
+autowrap_mode = 3
 
 [node name="RefreshRecruitButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/술집/TavernHeaderHBox"]
 unique_name_in_owner = true
@@ -447,6 +501,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = ""
+autowrap_mode = 3
 
 [node name="마을" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer"]
 visible = false
@@ -460,23 +515,41 @@ layout_mode = 2
 [node name="Margin" type="MarginContainer" parent="MarginContainer/MainVBox/TownTabContainer/마을/FacilitySummaryPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 10
+theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_bottom = 8
 
-[node name="FacilitySummaryLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/마을/FacilitySummaryPanel/Margin"]
+[node name="HBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/마을/FacilitySummaryPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="FacilitySummaryLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/마을/FacilitySummaryPanel/Margin/HBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 15
-text = "농장 Lv.1 (식량 +10/일)  |  제재소 Lv.1 (자재 +8/일)  |  시민 사기 70/100"
+text = "인구 12/14  |  사기 70  |  반란 0.0  |  예상 정산 +12G"
+autowrap_mode = 3
+
+[node name="FacilityDetailButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/마을/FacilitySummaryPanel/Margin/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(118, 32)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "상세 내역 보기"
 
 [node name="FacilityScroll" type="ScrollContainer" parent="MarginContainer/MainVBox/TownTabContainer/마을"]
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
 
 [node name="FacilityListVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/마을/FacilityScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 10
 
 [node name="UpgradeFarmCard" type="PanelContainer" parent="MarginContainer/MainVBox/TownTabContainer/마을/FacilityScroll/FacilityListVBox"]
@@ -507,6 +580,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "1일 기본 식량 생산량을 증가시킵니다."
+autowrap_mode = 3
 
 [node name="UpgradeFarmButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/마을/FacilityScroll/FacilityListVBox/UpgradeFarmCard/Margin/HBox"]
 unique_name_in_owner = true
@@ -542,6 +616,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "1일 기본 자재 생산량을 증가시킵니다."
+autowrap_mode = 3
 
 [node name="UpgradeMillButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/마을/FacilityScroll/FacilityListVBox/UpgradeMillCard/Margin/HBox"]
 unique_name_in_owner = true
@@ -577,12 +652,19 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "자원을 투자해 시민 사기를 회복시킵니다."
+autowrap_mode = 3
 
 [node name="BoostMoraleButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/마을/FacilityScroll/FacilityListVBox/BoostMoraleCard/Margin/HBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(210, 48)
 layout_mode = 2
 text = "사기 진작 투자"
+
+[node name="DynamicFacilityCardsVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/마을/FacilityScroll/FacilityListVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
 
 [node name="FacilityStatusLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/마을"]
 unique_name_in_owner = true
@@ -602,23 +684,41 @@ layout_mode = 2
 [node name="Margin" type="MarginContainer" parent="MarginContainer/MainVBox/TownTabContainer/성벽/WallSummaryPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 10
+theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_bottom = 8
 
-[node name="WallSummaryLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/성벽/WallSummaryPanel/Margin"]
+[node name="HBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/성벽/WallSummaryPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="WallSummaryLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/성벽/WallSummaryPanel/Margin/HBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 15
-text = "성벽 Lv.1 (100/100)  |  기본 포탑 ATK 14  |  커스텀 타워 0/3 슬롯 장착"
+text = "성벽 Lv.1 (100/100)  |  기본 포탑 ATK 14  |  커스텀 타워 0/3  |  예상 속성 [없음]"
+autowrap_mode = 3
+
+[node name="WallDetailButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/성벽/WallSummaryPanel/Margin/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(118, 32)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "방어 상세 보기"
 
 [node name="WallScroll" type="ScrollContainer" parent="MarginContainer/MainVBox/TownTabContainer/성벽"]
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
 
 [node name="WallListVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/성벽/WallScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 10
 
 [node name="RepairWallCard" type="PanelContainer" parent="MarginContainer/MainVBox/TownTabContainer/성벽/WallScroll/WallListVBox"]
@@ -779,23 +879,41 @@ layout_mode = 2
 [node name="Margin" type="MarginContainer" parent="MarginContainer/MainVBox/TownTabContainer/대장간/BlacksmithSummaryPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 10
+theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_bottom = 8
 
-[node name="BlacksmithSummaryLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/대장간/BlacksmithSummaryPanel/Margin"]
+[node name="HBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/대장간/BlacksmithSummaryPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BlacksmithSummaryLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/대장간/BlacksmithSummaryPanel/Margin/HBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 14
-text = "대장간 · 일반/연구 해금 장비 및 성벽 커스텀 포탑을 제작합니다. (네임드 전용 장비는 대장간 제작 불가 · 던전/이벤트 획득)"
+text = "대장간 · 제작 가능 0종  |  보유 장비 0개  |  자재 40 · 골드 100"
+autowrap_mode = 3
+
+[node name="BlacksmithDetailButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/대장간/BlacksmithSummaryPanel/Margin/HBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 32)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "ⓘ 제작 안내"
 
 [node name="BlacksmithScroll" type="ScrollContainer" parent="MarginContainer/MainVBox/TownTabContainer/대장간"]
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
 
 [node name="BlacksmithRootVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/대장간/BlacksmithScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 12
 
 [node name="BlacksmithCard" type="PanelContainer" parent="MarginContainer/MainVBox/TownTabContainer/대장간/BlacksmithScroll/BlacksmithRootVBox"]
@@ -879,7 +997,7 @@ text = ""
 [node name="연구소" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer"]
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 metadata/_tab_index = 5
 
 [node name="ResearchSummaryPanel" type="PanelContainer" parent="MarginContainer/MainVBox/TownTabContainer/연구소"]
@@ -888,31 +1006,131 @@ layout_mode = 2
 [node name="Margin" type="MarginContainer" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSummaryPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 10
+theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_bottom = 8
 
-[node name="ResearchSummaryLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSummaryPanel/Margin"]
-unique_name_in_owner = true
+[node name="HBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSummaryPanel/Margin"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 15
-text = "연구소 · 완료 0 / 0건 (성벽 포탑 및 고급 장비 대장간 제작 설계 해금)"
+theme_override_constants/separation = 12
 
-[node name="ResearchScroll" type="ScrollContainer" parent="MarginContainer/MainVBox/TownTabContainer/연구소"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="ResearchListVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchScroll"]
+[node name="ResearchSummaryLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSummaryPanel/Margin/HBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+mouse_filter = 1
+theme_override_font_sizes/font_size = 14
+text = "연구소 · 완료 0/0  |  진행 중: 없음  |  AP 3/3"
+autowrap_mode = 3
+
+[node name="ResearchLegendLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSummaryPanel/Margin/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.84, 0.94, 1)
+theme_override_font_sizes/font_size = 12
+text = "✔ 완료   ⏳ 진행중   ◆ 연구가능   🔒 잠금"
+horizontal_alignment = 2
+
+[node name="ResearchSplitHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/연구소"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="ResearchTreePanel" type="PanelContainer" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSplitHBox"]
+custom_minimum_size = Vector2(540, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.65
+
+[node name="ResearchTreeScroll" type="ScrollContainer" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSplitHBox/ResearchTreePanel"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+
+[node name="ResearchTreeCanvas" type="Control" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSplitHBox/ResearchTreePanel/ResearchTreeScroll"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(780, 620)
+layout_mode = 2
+
+[node name="ResearchBranchBgLayer" type="Control" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSplitHBox/ResearchTreePanel/ResearchTreeScroll/ResearchTreeCanvas"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ResearchEdgesLayer" type="Control" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSplitHBox/ResearchTreePanel/ResearchTreeScroll/ResearchTreeCanvas"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ResearchNodesLayer" type="Control" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSplitHBox/ResearchTreePanel/ResearchTreeScroll/ResearchTreeCanvas"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
+
+[node name="ResearchDetailPanel" type="PanelContainer" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSplitHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.95
+
+[node name="Margin" type="MarginContainer" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSplitHBox/ResearchDetailPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSplitHBox/ResearchDetailPanel/Margin"]
+layout_mode = 2
 theme_override_constants/separation = 10
+
+[node name="ResearchDetailScroll" type="ScrollContainer" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSplitHBox/ResearchDetailPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="ResearchDetailVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSplitHBox/ResearchDetailPanel/Margin/VBox/ResearchDetailScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="ResearchExecuteButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/연구소/ResearchSplitHBox/ResearchDetailPanel/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "연구 실행"
+autowrap_mode = 3
 
 [node name="ResearchStatusLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/연구소"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 text = ""
+autowrap_mode = 3
 
 [node name="FooterHBox" type="HBoxContainer" parent="MarginContainer/MainVBox"]
 layout_mode = 2
@@ -920,16 +1138,25 @@ theme_override_constants/separation = 16
 
 [node name="FooterStatusLabel" type="Label" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 0)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 text = "다음 페이즈: 평일 오펜스"
+autowrap_mode = 3
+
+[node name="SkipDeployRestButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(215, 46)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "출정 생략 · 영지 휴식"
 
 [node name="ReadyDeployButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(290, 48)
+custom_minimum_size = Vector2(240, 46)
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 16
 text = "출정 준비 완료 (다음 페이즈로)"
 
 [node name="EquipPickerOverlay" type="ColorRect" parent="."]
@@ -983,7 +1210,10 @@ layout_mode = 2
 
 [node name="Scroll" type="ScrollContainer" parent="EquipPickerOverlay/CenterContainer/PickerPanel/Margin/VBox"]
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
 
 [node name="EquipPickerListVBox" type="VBoxContainer" parent="EquipPickerOverlay/CenterContainer/PickerPanel/Margin/VBox/Scroll"]
 unique_name_in_owner = true
@@ -1028,7 +1258,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="DeployPanel" type="PanelContainer" parent="DungeonDeployOverlay/CenterContainer"]
-custom_minimum_size = Vector2(960, 640)
+custom_minimum_size = Vector2(940, 580)
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="DungeonDeployOverlay/CenterContainer/DeployPanel"]
@@ -1064,7 +1294,10 @@ layout_mode = 2
 
 [node name="DeployMembersScroll" type="ScrollContainer" parent="DungeonDeployOverlay/CenterContainer/DeployPanel/Margin/VBox"]
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
 
 [node name="DeployMembersVBox" type="VBoxContainer" parent="DungeonDeployOverlay/CenterContainer/DeployPanel/Margin/VBox/DeployMembersScroll"]
 unique_name_in_owner = true
@@ -1086,9 +1319,16 @@ theme_override_constants/separation = 12
 
 [node name="DeployCancelButton" type="Button" parent="DungeonDeployOverlay/CenterContainer/DeployPanel/Margin/VBox/ButtonsHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(180, 44)
+custom_minimum_size = Vector2(150, 44)
 layout_mode = 2
 text = "취소 (마을로)"
+
+[node name="DeploySkipRestButton" type="Button" parent="DungeonDeployOverlay/CenterContainer/DeployPanel/Margin/VBox/ButtonsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "출정 생략 · 영지 휴식 (중상 요양)"
 
 [node name="DeployConfirmButton" type="Button" parent="DungeonDeployOverlay/CenterContainer/DeployPanel/Margin/VBox/ButtonsHBox"]
 unique_name_in_owner = true

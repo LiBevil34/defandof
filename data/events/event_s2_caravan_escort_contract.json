@@ -1,0 +1,32 @@
+{
+	"description": "풍성한 물자를 실은 상단이 성문까지 안전한 호위와 통행 허가를 요청합니다.",
+	"event_category": "NORMAL",
+	"id": "event_s2_caravan_escort_contract",
+	"max_stage": 5,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"food": 10,
+			"gold": 30,
+			"morale": 4
+		},
+		"text": "통행세를 받고 교역 장터를 연다"
+	},
+	"option_b": {
+		"deltas": {
+			"materials": 14
+		},
+		"grant_item_id": "item_wall_repair_kit",
+		"text": "자재와 성벽 보수 키트를 현물로 받는다"
+	},
+	"option_c": {
+		"ap_delta": 1,
+		"deltas": {
+			"food": -8,
+			"morale": 7
+		},
+		"text": "상단 호위를 지원해 명성과 행동력을 얻는다"
+	},
+	"title": "남부 교역상단의 호위 요청"
+}

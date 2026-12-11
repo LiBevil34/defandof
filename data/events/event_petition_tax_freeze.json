@@ -1,0 +1,36 @@
+{
+	"description": "시장 상인들이 물자 조달 부담을 호소하며 2일간 세율을 낮춰 고정해 줄 것을 탄원합니다.",
+	"event_category": "NORMAL",
+	"id": "event_petition_tax_freeze",
+	"max_stage": 5,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"materials": 8,
+			"morale": 10,
+			"unrest": -2
+		},
+		"force_policy_days": 2,
+		"force_tax_policy": "LOW",
+		"text": "2일간 [저세율] 조례로 고정해 민심을 얻는다"
+	},
+	"option_b": {
+		"deltas": {
+			"gold": -15,
+			"materials": 16
+		},
+		"text": "세율은 유지하되 공방 자재 계약을 맺는다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 35,
+			"morale": -9,
+			"unrest": 1
+		},
+		"force_policy_days": 1,
+		"force_tax_policy": "HIGH",
+		"text": "방위비 충당을 위해 [중과세]를 1일간 강제 징수한다"
+	},
+	"title": "상인 조합 건의: 전시 감세 조례 청원"
+}

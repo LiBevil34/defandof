@@ -60,6 +60,7 @@ func get_slot_summary(slot_index: int) -> Dictionary:
 		"phase": int(gd.get("current_phase", GlobalData.GamePhase.MANAGEMENT)),
 		"gold": int(res.get("gold", 0)),
 		"food": int(res.get("food", 0)),
+		"fine_food": int(res.get("fine_food", 0)),
 		"materials": int(res.get("materials", 0)),
 		"wall_hp": int(gd.get("wall_hp", 100)),
 		"wall_max_hp": int(gd.get("wall_max_hp", 100)),
@@ -67,11 +68,9 @@ func get_slot_summary(slot_index: int) -> Dictionary:
 	}
 
 
-func save_to_slot(slot_index: int) -> bool:
+func build_save_payload(slot_index: int) -> Dictionary:
 	var idx: int = clampi(slot_index, 1, MAX_SLOTS)
-	active_slot = idx
-
-	var payload: Dictionary = {
+	return {
 		"version": 1,
 		"slot": idx,
 		"saved_at": Time.get_datetime_string_from_system(false, true),
@@ -80,12 +79,38 @@ func save_to_slot(slot_index: int) -> bool:
 			"current_day": GlobalData.current_day,
 			"last_management_day": GlobalData.last_management_day,
 			"last_settled_day": GlobalData.last_settled_day,
+			"daily_train_count": GlobalData.daily_train_count,
+			"skipped_expedition_today": GlobalData.skipped_expedition_today,
+			"miracle_survival_rate_override": GlobalData.miracle_survival_rate_override,
 			"resources": GlobalData.resources.duplicate(true),
 			"citizen_morale": GlobalData.citizen_morale,
 			"population": GlobalData.population,
 			"max_population": GlobalData.max_population,
+			"pop_jobs": GlobalData.pop_jobs.duplicate(true),
+			"prev_night_guards": GlobalData.prev_night_guards,
+			"selected_field_dungeon_id": GlobalData.selected_field_dungeon_id,
+			"completed_beginner_goals": GlobalData.completed_beginner_goals.duplicate(),
+			"unity_buff_days": GlobalData.unity_buff_days,
+			"unity_buff_reason": GlobalData.unity_buff_reason,
+			"last_forecast_day": GlobalData.last_forecast_day,
+			"active_forecast_crisis": GlobalData.active_forecast_crisis.duplicate(true),
+			"work_directive": GlobalData.work_directive,
+			"tax_policy": GlobalData.tax_policy,
+			"ration_policy": GlobalData.ration_policy,
+			"auto_substitute_fine_food": GlobalData.auto_substitute_fine_food,
+			"last_feast_day": GlobalData.last_feast_day,
+			"pending_refugees": GlobalData.pending_refugees,
+			"last_refugee_arrival_day": GlobalData.last_refugee_arrival_day,
+			"rebellion_risk_accum": GlobalData.rebellion_risk_accum,
+			"merchant_present": GlobalData.merchant_present,
+			"next_merchant_day": GlobalData.next_merchant_day,
+			"merchant_last_rolled_day": GlobalData.merchant_last_rolled_day,
+			"merchant_offers": GlobalData.merchant_offers.duplicate(true),
+			"last_supply_caravan_day": GlobalData.last_supply_caravan_day,
+			"town_ap": GlobalData.town_ap,
 			"farm_level": GlobalData.farm_level,
 			"lumber_mill_level": GlobalData.lumber_mill_level,
+			"housing_level": GlobalData.housing_level,
 			"wall_max_hp": GlobalData.wall_max_hp,
 			"wall_hp": GlobalData.wall_hp,
 			"wall_level": GlobalData.wall_level,
@@ -97,14 +122,33 @@ func save_to_slot(slot_index: int) -> bool:
 			"owned_towers": GlobalData.owned_towers.duplicate(),
 			"equipped_tower_slots": GlobalData.equipped_tower_slots.duplicate(),
 			"completed_research_ids": GlobalData.completed_research_ids.duplicate(),
+			"active_research_id": GlobalData.active_research_id,
+			"active_research_days_left": GlobalData.active_research_days_left,
 			"territory_debuff_name": GlobalData.territory_debuff_name,
 			"territory_debuff_rate": GlobalData.territory_debuff_rate,
 			"territory_debuff_days": GlobalData.territory_debuff_days,
 			"rebellion_risk": GlobalData.rebellion_risk,
 			"rebellion_suppression_active": GlobalData.rebellion_suppression_active,
+			"uprising_cooldown_days": GlobalData.uprising_cooldown_days,
+			"forced_directive_key": GlobalData.forced_directive_key,
+			"forced_directive_days": GlobalData.forced_directive_days,
+			"forced_tax_key": GlobalData.forced_tax_key,
+			"forced_tax_days": GlobalData.forced_tax_days,
+			"forced_ration_key": GlobalData.forced_ration_key,
+			"forced_ration_days": GlobalData.forced_ration_days,
+			"forced_schedule_mode": GlobalData.forced_schedule_mode,
 			"bad_choice_streak": GlobalData.bad_choice_streak,
 			"field_dungeon_state": GlobalData.field_dungeon_state.duplicate(true),
+			"active_mini_dungeon_state": GlobalData.active_mini_dungeon_state.duplicate(true),
+			"active_dungeon_difficulty_bonus": GlobalData.active_dungeon_difficulty_bonus,
+			"dungeon_threat_enemy_mult": GlobalData.dungeon_threat_enemy_mult,
+			"dungeon_run_spd_bonus": GlobalData.dungeon_run_spd_bonus,
 			"upcoming_defense_elements": GlobalData.upcoming_defense_elements.duplicate(),
+			"played_story_ids": GlobalData.played_story_ids.duplicate(),
+			"story_flags": GlobalData.story_flags.duplicate(true),
+			"resolved_once_event_ids": GlobalData.resolved_once_event_ids.duplicate(),
+			"policy_event_deck_ids": GlobalData.policy_event_deck_ids.duplicate(),
+			"last_policy_event_id": GlobalData.last_policy_event_id,
 			"dungeon_floor": GlobalData.dungeon_floor,
 			"next_hero_uid": GlobalData.next_hero_uid,
 			"hero_roster": GlobalData.hero_roster.duplicate(true),
@@ -127,6 +171,12 @@ func save_to_slot(slot_index: int) -> bool:
 		},
 	}
 
+
+func save_to_slot(slot_index: int) -> bool:
+	var idx: int = clampi(slot_index, 1, MAX_SLOTS)
+	active_slot = idx
+
+	var payload: Dictionary = build_save_payload(idx)
 	var file := FileAccess.open(get_slot_path(idx), FileAccess.WRITE)
 	if file == null:
 		return false
@@ -150,11 +200,14 @@ func load_from_slot(slot_index: int) -> bool:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return false
 
-	var data: Dictionary = parsed
+	return apply_save_payload(parsed as Dictionary, idx)
+
+
+func apply_save_payload(data: Dictionary, slot_index: int = -1) -> bool:
 	var gd: Dictionary = data.get("global_data", {})
 	var tm: Dictionary = data.get("time_manager", {})
-
-	active_slot = idx
+	if slot_index >= 1:
+		active_slot = clampi(slot_index, 1, MAX_SLOTS)
 
 	TimeManager.current_year = int(tm.get("current_year", 1))
 	TimeManager.current_month = int(tm.get("current_month", 1))
@@ -164,10 +217,67 @@ func load_from_slot(slot_index: int) -> bool:
 	GlobalData.current_day = int(gd.get("current_day", 1))
 	GlobalData.last_management_day = int(gd.get("last_management_day", -1))
 	GlobalData.last_settled_day = int(gd.get("last_settled_day", -1))
+	GlobalData.daily_train_count = maxi(0, int(gd.get("daily_train_count", 0)))
+	GlobalData.skipped_expedition_today = bool(gd.get("skipped_expedition_today", false))
+	GlobalData.miracle_survival_rate_override = float(gd.get("miracle_survival_rate_override", -1.0))
 	GlobalData.resources = gd.get("resources", GlobalData.resources).duplicate(true)
+	if not GlobalData.resources.has("fine_food"):
+		GlobalData.resources["fine_food"] = 2
 	GlobalData.citizen_morale = int(gd.get("citizen_morale", 70))
-	GlobalData.population = int(gd.get("population", 10))
-	GlobalData.max_population = int(gd.get("max_population", 20))
+	GlobalData.population = maxi(0, int(gd.get("population", 10)))
+	GlobalData.housing_level = maxi(1, int(gd.get("housing_level", 1)))
+	GlobalData.max_population = int(gd.get("max_population", GlobalData.get_max_population_for_level(GlobalData.housing_level)))
+	var raw_jobs: Variant = gd.get("pop_jobs", {})
+	if typeof(raw_jobs) == TYPE_DICTIONARY and not (raw_jobs as Dictionary).is_empty():
+		var jd: Dictionary = raw_jobs
+		GlobalData.pop_jobs = {
+			"farmers": maxi(0, int(jd.get("farmers", 0))),
+			"gatherers": maxi(0, int(jd.get("gatherers", 0))),
+			"artisans": maxi(0, int(jd.get("artisans", 0))),
+			"guards": maxi(0, int(jd.get("guards", 0))),
+		}
+	else:
+		GlobalData.pop_jobs = {"farmers": 3, "gatherers": 3, "artisans": 2, "guards": 1}
+	GlobalData.normalize_pop_jobs()
+	GlobalData.prev_night_guards = maxi(0, int(gd.get("prev_night_guards", int(GlobalData.pop_jobs.get("guards", 0)))))
+	GlobalData.selected_field_dungeon_id = str(gd.get("selected_field_dungeon_id", ""))
+	GlobalData.completed_beginner_goals.clear()
+	for bgid in gd.get("completed_beginner_goals", []):
+		GlobalData.completed_beginner_goals.append(str(bgid))
+	GlobalData.beginner_goal_banner_text = ""
+	GlobalData.unity_buff_days = maxi(0, int(gd.get("unity_buff_days", 0)))
+	GlobalData.unity_buff_reason = str(gd.get("unity_buff_reason", ""))
+	GlobalData.unity_banner_message = ""
+	GlobalData.last_forecast_day = int(gd.get("last_forecast_day", -10))
+	var raw_fc: Variant = gd.get("active_forecast_crisis", {})
+	GlobalData.active_forecast_crisis = (raw_fc as Dictionary).duplicate(true) if typeof(raw_fc) == TYPE_DICTIONARY else {}
+	GlobalData.last_forecast_result_banner = ""
+	# 이전 세션의 강제 조례 잠금이 로드된 세이브 정책 복원을 막지 않도록 잠금 해제 후 적용
+	GlobalData.forced_directive_key = ""
+	GlobalData.forced_directive_days = 0
+	GlobalData.forced_tax_key = ""
+	GlobalData.forced_tax_days = 0
+	GlobalData.forced_ration_key = ""
+	GlobalData.forced_ration_days = 0
+	GlobalData.set_work_directive(str(gd.get("work_directive", "NORMAL")))
+	GlobalData.set_tax_policy(str(gd.get("tax_policy", "NORMAL")))
+	GlobalData.set_ration_policy(str(gd.get("ration_policy", "NORMAL")))
+	GlobalData.auto_substitute_fine_food = bool(gd.get("auto_substitute_fine_food", true))
+	GlobalData.last_feast_day = int(gd.get("last_feast_day", -1))
+	GlobalData.pending_refugees = maxi(0, int(gd.get("pending_refugees", 0)))
+	GlobalData.last_refugee_arrival_day = maxi(0, int(gd.get("last_refugee_arrival_day", 0)))
+	GlobalData.rebellion_risk_accum = float(gd.get("rebellion_risk_accum", 0.0))
+	GlobalData.merchant_present = bool(gd.get("merchant_present", false))
+	GlobalData.next_merchant_day = maxi(1, int(gd.get("next_merchant_day", GlobalData.current_day + 3)))
+	GlobalData.merchant_last_rolled_day = int(gd.get("merchant_last_rolled_day", -1))
+	GlobalData.merchant_offers.clear()
+	var raw_moffers: Variant = gd.get("merchant_offers", [])
+	if typeof(raw_moffers) == TYPE_ARRAY:
+		for mo in raw_moffers:
+			if typeof(mo) == TYPE_DICTIONARY:
+				GlobalData.merchant_offers.append((mo as Dictionary).duplicate(true))
+	GlobalData.last_supply_caravan_day = int(gd.get("last_supply_caravan_day", -10))
+	GlobalData.town_ap = clampi(int(gd.get("town_ap", GlobalData.MAX_TOWN_AP)), 0, GlobalData.MAX_TOWN_AP)
 	GlobalData.farm_level = maxi(1, int(gd.get("farm_level", 1)))
 	GlobalData.lumber_mill_level = maxi(1, int(gd.get("lumber_mill_level", 1)))
 	GlobalData.wall_max_hp = int(gd.get("wall_max_hp", 100))
@@ -192,16 +302,48 @@ func load_from_slot(slot_index: int) -> bool:
 	GlobalData.completed_research_ids.clear()
 	for rid in gd.get("completed_research_ids", []):
 		GlobalData.completed_research_ids.append(str(rid))
+	GlobalData.active_research_id = str(gd.get("active_research_id", ""))
+	GlobalData.active_research_days_left = maxi(0, int(gd.get("active_research_days_left", 0)))
 
 	GlobalData.territory_debuff_name = str(gd.get("territory_debuff_name", ""))
 	GlobalData.territory_debuff_rate = float(gd.get("territory_debuff_rate", 0.0))
 	GlobalData.territory_debuff_days = maxi(0, int(gd.get("territory_debuff_days", 0)))
 	GlobalData.rebellion_risk = clampi(int(gd.get("rebellion_risk", 0)), 0, 10)
 	GlobalData.rebellion_suppression_active = bool(gd.get("rebellion_suppression_active", false))
+	GlobalData.uprising_cooldown_days = maxi(0, int(gd.get("uprising_cooldown_days", 0)))
+	GlobalData.forced_directive_key = str(gd.get("forced_directive_key", ""))
+	GlobalData.forced_directive_days = maxi(0, int(gd.get("forced_directive_days", 0)))
+	GlobalData.forced_tax_key = str(gd.get("forced_tax_key", ""))
+	GlobalData.forced_tax_days = maxi(0, int(gd.get("forced_tax_days", 0)))
+	GlobalData.forced_ration_key = str(gd.get("forced_ration_key", ""))
+	GlobalData.forced_ration_days = maxi(0, int(gd.get("forced_ration_days", 0)))
+	GlobalData.forced_schedule_mode = str(gd.get("forced_schedule_mode", ""))
 	GlobalData.bad_choice_streak = maxi(0, int(gd.get("bad_choice_streak", 0)))
 
 	var raw_fstate: Variant = gd.get("field_dungeon_state", {})
 	GlobalData.field_dungeon_state = (raw_fstate as Dictionary).duplicate(true) if typeof(raw_fstate) == TYPE_DICTIONARY else {}
+
+	var raw_mstate: Variant = gd.get("active_mini_dungeon_state", {})
+	GlobalData.active_mini_dungeon_state = (raw_mstate as Dictionary).duplicate(true) if typeof(raw_mstate) == TYPE_DICTIONARY else {}
+	GlobalData.active_dungeon_difficulty_bonus = float(gd.get("active_dungeon_difficulty_bonus", 0.0))
+	GlobalData.dungeon_threat_enemy_mult = maxf(0.5, float(gd.get("dungeon_threat_enemy_mult", 1.0)))
+	GlobalData.dungeon_run_spd_bonus = int(gd.get("dungeon_run_spd_bonus", 0))
+
+	GlobalData.played_story_ids.clear()
+	for sid in gd.get("played_story_ids", []):
+		GlobalData.played_story_ids.append(str(sid))
+
+	var raw_sflags: Variant = gd.get("story_flags", {})
+	GlobalData.story_flags = (raw_sflags as Dictionary).duplicate(true) if typeof(raw_sflags) == TYPE_DICTIONARY else {}
+
+	GlobalData.resolved_once_event_ids.clear()
+	for eid in gd.get("resolved_once_event_ids", []):
+		GlobalData.resolved_once_event_ids.append(str(eid))
+
+	GlobalData.policy_event_deck_ids.clear()
+	for peid in gd.get("policy_event_deck_ids", []):
+		GlobalData.policy_event_deck_ids.append(str(peid))
+	GlobalData.last_policy_event_id = str(gd.get("last_policy_event_id", ""))
 
 	GlobalData.upcoming_defense_elements.clear()
 	for el in gd.get("upcoming_defense_elements", []):
@@ -211,9 +353,10 @@ func load_from_slot(slot_index: int) -> bool:
 	GlobalData.next_hero_uid = maxi(1, int(gd.get("next_hero_uid", 1)))
 	GlobalData.next_equip_inst_id = maxi(1, int(gd.get("next_equip_inst_id", 1)))
 
-	var raw_inv: Variant = gd.get("equipment_inventory", [])
+	var has_inv_key: bool = gd.has("equipment_inventory") and typeof(gd.get("equipment_inventory")) == TYPE_ARRAY
 	GlobalData.equipment_inventory.clear()
-	if typeof(raw_inv) == TYPE_ARRAY and not (raw_inv as Array).is_empty():
+	if has_inv_key:
+		var raw_inv: Array = gd.get("equipment_inventory", [])
 		var max_inst_id: int = 0
 		for eq_item in raw_inv:
 			if typeof(eq_item) == TYPE_DICTIONARY:
@@ -222,15 +365,16 @@ func load_from_slot(slot_index: int) -> bool:
 				GlobalData.equipment_inventory.append({
 					"inst_id": iid,
 					"equip_id": str(eq_item.get("equip_id", "")),
+					"upgrade_level": clampi(int(eq_item.get("upgrade_level", 0)), 0, GlobalData.MAX_EQUIP_UPGRADE_LEVEL),
 				})
 		GlobalData.next_equip_inst_id = maxi(GlobalData.next_equip_inst_id, max_inst_id + 1)
 	else:
 		GlobalData.init_starter_equipment()
 
-	var raw_items: Variant = gd.get("item_inventory", {})
+	var has_items_key: bool = gd.has("item_inventory") and typeof(gd.get("item_inventory")) == TYPE_DICTIONARY
 	GlobalData.item_inventory.clear()
-	if typeof(raw_items) == TYPE_DICTIONARY and not (raw_items as Dictionary).is_empty():
-		var item_dict: Dictionary = raw_items
+	if has_items_key:
+		var item_dict: Dictionary = gd.get("item_inventory", {})
 		for iid in item_dict:
 			var cnt: int = int(item_dict[iid])
 			if cnt > 0:
@@ -247,11 +391,17 @@ func load_from_slot(slot_index: int) -> bool:
 				var inst: Dictionary = GlobalData.create_hero_instance(item)
 				if item.has("uid"):
 					inst["uid"] = int(item["uid"])
+				# 구버전 세이브 폴백: race 누락 시 템플릿 기본값 또는 human으로 보정
+				if not item.has("race") or str(item.get("race", "")).strip_edges().is_empty():
+					inst["race"] = GlobalData.get_hero_race_id(inst)
+				else:
+					inst["race"] = DataManager.normalize_race_id(item.get("race", "human"))
 				max_uid = maxi(max_uid, int(inst["uid"]))
 				GlobalData.hero_roster.append(inst)
 		GlobalData.next_hero_uid = maxi(GlobalData.next_hero_uid, max_uid + 1)
 	else:
 		GlobalData.init_starter_roster()
+	GlobalData.starter_initialized = true
 
 	GlobalData.auto_battle_mode = clampi(int(gd.get("auto_battle_mode", GlobalData.AutoBattleMode.MANUAL)), 0, 2)
 	GlobalData.battle_speed_mult = clampf(float(gd.get("battle_speed_mult", 1.0)), 1.0, 3.0)

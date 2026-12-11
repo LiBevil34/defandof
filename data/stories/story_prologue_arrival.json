@@ -1,0 +1,94 @@
+{
+	"id": "story_prologue_arrival",
+	"title": "서막 · 변경의 성채 부임",
+	"description": "새 게임 시작 시 변경 요새의 첫 아침과 기본 수비 지침을 전달하는 프롤로그 컷신입니다.",
+	"trigger_type": "NEW_GAME_START",
+	"trigger_year": 1,
+	"trigger_season": "",
+	"trigger_day": 1,
+	"trigger_phase": "MANAGEMENT",
+	"trigger_hero_id": "",
+	"play_once": true,
+	"priority": 100,
+	"steps": [
+		{
+			"type": "NARRATION",
+			"bg_key": "management_bg",
+			"text": "왕국 북부 변경의 최전선 성채. 끝없는 안개 너머에서 마물과 반란군의 기척이 피어오르고 있습니다."
+		},
+		{
+			"type": "DIALOGUE",
+			"speaker": "정찰대원 리안",
+			"portrait_id": "hero_scout",
+			"side": "LEFT",
+			"text": "지휘관님, 무사히 성채에 도착하셨군요! 앞으로 5일마다 성벽을 노리는 대규모 공세가 밀려옵니다."
+		},
+		{
+			"type": "DIALOGUE",
+			"speaker": "수비대 방패병",
+			"portrait_id": "hero_shieldbearer",
+			"side": "RIGHT",
+			"text": "평일에는 내정과 마을 정비 후 외곽 던전을 정찰해 적 전초기지를 꺾어두어야 성벽 디펜스가 한결 수월해집니다."
+		},
+		{
+			"type": "CHOICE",
+			"speaker": "지휘관",
+			"portrait_id": "hero_knight",
+			"side": "LEFT",
+			"text": "첫 부임 명령을 내리십시오.",
+			"options": [
+				{
+					"label": "성벽 정비와 물자 비축을 최우선으로 삼는다 (자재 +12, 사기 +4)",
+					"deltas": { "materials": 12, "morale": 4 },
+					"set_flag": "prologue_focus_defense",
+					"jump_label": "branch_defense"
+				},
+				{
+					"label": "선봉 정찰대와 보급로를 먼저 확보한다 (골드 +25, 식량 +12)",
+					"deltas": { "gold": 25, "food": 12 },
+					"set_flag": "prologue_focus_offense",
+					"jump_label": "branch_offense"
+				}
+			]
+		},
+		{
+			"type": "LABEL",
+			"name": "branch_defense"
+		},
+		{
+			"type": "DIALOGUE",
+			"speaker": "수비대 방패병",
+			"portrait_id": "hero_shieldbearer",
+			"side": "RIGHT",
+			"text": "현명한 판단이십니다! 확보한 자재로 성벽과 포탑을 튼튼히 보강하겠습니다."
+		},
+		{
+			"type": "JUMP",
+			"target": "prologue_end"
+		},
+		{
+			"type": "LABEL",
+			"name": "branch_offense"
+		},
+		{
+			"type": "DIALOGUE",
+			"speaker": "정찰대원 리안",
+			"portrait_id": "hero_scout",
+			"side": "LEFT",
+			"text": "알겠습니다! 보급 상자와 전초기지 위치를 미리 파악해 두겠습니다."
+		},
+		{
+			"type": "LABEL",
+			"name": "prologue_end"
+		},
+		{
+			"type": "EFFECT",
+			"grant_item_id": "item_hp_potion_small",
+			"set_flag": "prologue_completed"
+		},
+		{
+			"type": "NARRATION",
+			"text": "지휘 본부로부터 응급 치유 물약 1개를 보급받았습니다. 이제 첫 내정을 시작합니다."
+		}
+	]
+}

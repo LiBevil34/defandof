@@ -3,24 +3,43 @@
 	"event_category": "REBELLION",
 	"min_stage": 1,
 	"max_stage": 6,
-	"title": "성내 무장 폭동 발발!",
-	"description": "거듭된 가혹한 정책과 누적된 불만 끝에 분노한 시민들이 광장과 성벽 관문을 점거했습니다! 즉각 대처하지 않으면 성벽이 크게 파손됩니다.",
+	"title": "성내 대규모 무장 봉기 발발!",
+	"description": "예고 없이 폭발한 민심이 광장과 성문을 동시에 장악했습니다! 즉각 수습하지 않으면 성채 기능이 마비됩니다.",
 	"option_a": {
-		"text": "긴급 사면령을 내리고 식량·금을 배상해 폭동을 평화롭게 진정시킨다",
+		"text": "대사면령과 막대한 배상금을 지급하고 3일간 휴식·감세 조례를 약속한다",
 		"deltas": {
-			"food": -22,
-			"gold": -35,
-			"morale": 22,
-			"unrest": -5
-		}
+			"food": -40,
+			"gold": -65,
+			"materials": -25,
+			"morale": 16,
+			"unrest": -6
+		},
+		"force_work_directive": "REST",
+		"force_tax_policy": "LOW",
+		"force_policy_days": 3
 	},
 	"option_b": {
-		"text": "경비대를 투입해 무력으로 진압한다 (성벽·자재 큰 피해 발생)",
+		"text": "경비대 총동원으로 봉기를 무력 진압하고 성문을 봉쇄한다",
 		"deltas": {
-			"materials": -16,
-			"wall_hp": -22,
-			"morale": -12,
-			"unrest": -3
-		}
+			"materials": -25,
+			"wall_hp": -35,
+			"morale": -18,
+			"unrest": -4
+		},
+		"population": -3,
+		"forced_schedule": "TOWN_LOCKDOWN"
+	},
+	"option_c": {
+		"text": "장인 길드와 타협해 성채 자재를 내주고 3일간 특식 배급을 보장한다",
+		"deltas": {
+			"food": -25,
+			"wood": -18,
+			"stone": -18,
+			"morale": -8,
+			"unrest": -4
+		},
+		"ap_delta": -2,
+		"force_ration_policy": "GENEROUS",
+		"force_policy_days": 3
 	}
 }

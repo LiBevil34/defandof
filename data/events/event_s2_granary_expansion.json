@@ -1,0 +1,31 @@
+{
+	"description": "가을 비축 식량이 썩지 않도록 곡창 지붕과 통풍구를 손봐야 합니다.",
+	"event_category": "NORMAL",
+	"id": "event_s2_granary_expansion",
+	"max_stage": 4,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"food": 22,
+			"morale": 4,
+			"wood": -10
+		},
+		"text": "목재를 넉넉히 써서 완벽히 방습 처리한다"
+	},
+	"option_b": {
+		"deltas": {
+			"food": 8,
+			"wall_hp": 14
+		},
+		"text": "임시 천막만 치고 성벽 수리를 우선한다"
+	},
+	"option_c": {
+		"deltas": {
+			"food": -8,
+			"gold": 26
+		},
+		"text": "남은 재고 식량을 헐값에 처분한다"
+	},
+	"title": "곡창 방습 지붕 보수"
+}

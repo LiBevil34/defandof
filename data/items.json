@@ -1,125 +1,290 @@
 {
-	"version": 1,
 	"items": [
 		{
-			"id": "item_hp_potion_small",
-			"name": "응급 치유 물약",
+			"buy_cost": {
+				"gold": 16.0
+			},
 			"description": "아군 1명의 체력을 즉시 45 회복합니다. (던전 탐색·전투 공용)",
-			"rarity": "N",
+			"duration": 1.0,
+			"id": "item_hp_potion_small",
 			"item_type": "HEAL_HP",
-			"target_scope": "SINGLE_ALLY",
+			"name": "응급 치유 물약",
 			"power": 45.0,
-			"duration": 1,
-			"usable_in_combat": true,
-			"usable_in_dungeon": true,
-			"buy_cost": {
-				"gold": 12
-			}
-		},
-		{
-			"id": "item_hp_potion_large",
-			"name": "상급 회복 영약",
-			"description": "아군 1명의 체력을 즉시 110 회복하고 상태이상을 정화합니다.",
-			"rarity": "R",
-			"item_type": "HEAL_HP",
+			"rarity": "N",
 			"target_scope": "SINGLE_ALLY",
-			"power": 110.0,
-			"duration": 1,
 			"usable_in_combat": true,
-			"usable_in_dungeon": true,
-			"buy_cost": {
-				"gold": 25
-			}
+			"usable_in_dungeon": true
 		},
 		{
-			"id": "item_party_elixir",
-			"name": "축복의 성수",
-			"description": "아군 전원의 체력을 즉시 65 회복합니다.",
-			"rarity": "SR",
-			"item_type": "HEAL_ALL_HP",
-			"target_scope": "ALL_ALLIES",
-			"power": 65.0,
-			"duration": 1,
+			"buy_cost": {
+				"gold": 32.0
+			},
+			"description": "아군 1명의 체력을 즉시 110 회복하고 상태이상을 정화합니다.",
+			"duration": 1.0,
+			"id": "item_hp_potion_large",
+			"item_type": "HEAL_HP",
+			"name": "상급 회복 영약",
+			"power": 110.0,
+			"rarity": "R",
+			"target_scope": "SINGLE_ALLY",
 			"usable_in_combat": true,
-			"usable_in_dungeon": true,
+			"usable_in_dungeon": true
+		},
+		{
+			"buy_cost": {
+				"gold": 50.0
+			},
+			"description": "아군 전원의 체력을 즉시 65 회복합니다.",
+			"duration": 1.0,
+			"id": "item_party_elixir",
+			"item_type": "HEAL_ALL_HP",
+			"name": "축복의 성수",
+			"power": 65.0,
+			"rarity": "SR",
+			"target_scope": "ALL_ALLIES",
+			"usable_in_combat": true,
+			"usable_in_dungeon": true
+		},
+		{
+			"buy_cost": {
+				"gold": 30.0
+			},
+			"description": "출정 파티 전원의 피로도를 30 감소시킵니다. (던전 이동 중 사용)",
+			"duration": 1.0,
+			"id": "item_stamina_tonic",
+			"item_type": "RECOVER_FATIGUE",
+			"name": "활력의 강장제",
+			"power": 30.0,
+			"rarity": "R",
+			"target_scope": "ALL_ALLIES",
+			"usable_in_combat": false,
+			"usable_in_dungeon": true
+		},
+		{
+			"buy_cost": {
+				"gold": 18.0
+			},
+			"description": "원정 중 파티 전원의 피로도를 15 회복합니다. (던전 이동 중 간편 사용)",
+			"duration": 1.0,
+			"id": "item_emergency_rations",
+			"item_type": "RECOVER_FATIGUE",
+			"name": "비상 건조 군량",
+			"power": 15.0,
+			"rarity": "N",
+			"target_scope": "ALL_ALLIES",
+			"usable_in_combat": false,
+			"usable_in_dungeon": true
+		},
+		{
+			"buy_cost": {
+				"gold": 28.0
+			},
+			"description": "전투 중 아군 전체 공격력을 3턴(지속) 동안 +25% 증가시킵니다.",
+			"duration": 3.0,
+			"id": "item_war_elixir",
+			"item_type": "BUFF_ATK",
+			"name": "광전사의 비약",
+			"power": 0.25,
+			"rarity": "R",
+			"target_scope": "ALL_ALLIES",
+			"usable_in_combat": true,
+			"usable_in_dungeon": false
+		},
+		{
+			"buy_cost": {
+				"gold": 28.0
+			},
+			"description": "전투 중 아군 전체 방어력을 3턴(지속) 동안 +35% 증가시킵니다.",
+			"duration": 3.0,
+			"id": "item_aegis_brew",
+			"item_type": "BUFF_DEF",
+			"name": "철벽의 수호약",
+			"power": 0.35,
+			"rarity": "R",
+			"target_scope": "ALL_ALLIES",
+			"usable_in_combat": true,
+			"usable_in_dungeon": false
+		},
+		{
+			"buy_cost": {
+				"gold": 34.0
+			},
+			"description": "전투 중 모든 적에게 즉시 45의 화염 고정 피해를 입힙니다.",
+			"duration": 1.0,
+			"id": "item_fire_flask",
+			"item_type": "DAMAGE_ENEMY",
+			"name": "알케미스트 화염병",
+			"power": 45.0,
+			"rarity": "R",
+			"target_scope": "ALL_ENEMIES",
+			"usable_in_combat": true,
+			"usable_in_dungeon": false
+		},
+		{
+			"buy_cost": {
+				"gold": 42.0
+			},
+			"description": "전투 중 모든 적에게 30의 피해와 함께 둔화·기절(STUN) 함정을 발동시킵니다.",
+			"duration": 2.0,
+			"id": "item_caltrops_trap",
+			"item_type": "STUN_ENEMIES",
+			"name": "천둥 쐐기 마름쇠",
+			"power": 30.0,
+			"rarity": "SR",
+			"target_scope": "ALL_ENEMIES",
+			"usable_in_combat": true,
+			"usable_in_dungeon": false
+		},
+		{
+			"buy_cost": {
+				"gold": 48.0
+			},
+			"description": "아군 전원에게 상태이상 정화 및 피해 흡수 보호막 +50을 부여합니다.",
+			"duration": 3.0,
+			"id": "item_holy_scroll",
+			"item_type": "SHIELD_ALL",
+			"name": "수호 결계 두루마리",
+			"power": 50.0,
+			"rarity": "SR",
+			"target_scope": "ALL_ALLIES",
+			"usable_in_combat": true,
+			"usable_in_dungeon": false
+		},
+		{
+			"buy_cost": {
+				"gold": 30.0
+			},
+			"description": "아군 전원의 해로운 상태이상을 모두 정화하고 체력을 25 회복합니다.",
+			"duration": 1.0,
+			"id": "item_purify_water",
+			"item_type": "CLEANSE",
+			"name": "성스러운 정화수",
+			"power": 25.0,
+			"rarity": "R",
+			"target_scope": "ALL_ALLIES",
+			"usable_in_combat": true,
+			"usable_in_dungeon": false
+		},
+		{
+			"buy_cost": {
+				"gold": 56.0
+			},
+			"description": "전투 불능(HP 0) 상태인 아군 1명을 최대 체력의 30%로 소생시키고 [중상] 상태를 해제합니다.",
+			"duration": 1.0,
+			"id": "item_revive_elixir",
+			"item_type": "REVIVE_ALLY",
+			"name": "구호의 성수",
+			"power": 0.3,
+			"rarity": "SR",
+			"target_scope": "SINGLE_ALLY",
+			"usable_in_combat": true,
+			"usable_in_dungeon": true
+		},
+		{
+			"buy_cost": {
+				"gold": 40.0
+			},
+			"description": "[디펜스 전용] 성벽 방어전 중 성벽 내구도를 즉시 45 긴급 수리합니다.",
+			"duration": 1.0,
+			"id": "item_wall_repair_kit",
+			"item_type": "REPAIR_WALL",
+			"name": "성벽 긴급 보수 키트",
+			"power": 45.0,
+			"rarity": "R",
+			"target_scope": "ALL_ALLIES",
+			"usable_in_combat": true,
+			"usable_in_dungeon": false
+		},
+		{
+			"buy_cost": {
+				"gold": 52.0
+			},
+			"description": "[디펜스 전용] 모든 성벽 포탑 재사용 대기시간을 즉시 초기화하고 8초간 발사 속도를 2배(+100%)로 가속합니다.",
+			"duration": 1.0,
+			"id": "item_tower_overdrive_scroll",
+			"item_type": "OVERDRIVE_TOWERS",
+			"name": "마도 포탑 과부하 주문서",
+			"power": 8.0,
+			"rarity": "SR",
+			"target_scope": "ALL_ALLIES",
+			"usable_in_combat": true,
+			"usable_in_dungeon": false
+		},
+		{
+			"buy_cost": {
+				"gold": 18
+			},
+			"description": "아군 1명의 마나(MP)를 즉시 35 회복합니다. (던전 탐색·전투 공용)",
+			"duration": 1,
+			"id": "item_mana_potion_small",
+			"item_type": "RESTORE_MANA",
+			"name": "하급 마나 물약",
+			"power": 35.0,
+			"rarity": "N",
+			"target_scope": "SINGLE_ALLY",
+			"usable_in_combat": true,
+			"usable_in_dungeon": true
+		},
+		{
 			"buy_cost": {
 				"gold": 40
-			}
-		},
-		{
-			"id": "item_stamina_tonic",
-			"name": "활력의 강장제",
-			"description": "출정 파티 전원의 피로도를 30 감소시킵니다. (던전 이동 중 사용)",
-			"rarity": "R",
-			"item_type": "RECOVER_FATIGUE",
-			"target_scope": "ALL_ALLIES",
-			"power": 30.0,
+			},
+			"description": "아군 1명의 마나(MP)를 즉시 85 회복합니다. (던전 탐색·전투 공용)",
 			"duration": 1,
-			"usable_in_combat": false,
-			"usable_in_dungeon": true,
-			"buy_cost": {
-				"gold": 24
-			}
-		},
-		{
-			"id": "item_war_elixir",
-			"name": "광전사의 비약",
-			"description": "전투 중 아군 전체 공격력을 3턴(지속) 동안 +25% 증가시킵니다.",
-			"rarity": "R",
-			"item_type": "BUFF_ATK",
-			"target_scope": "ALL_ALLIES",
-			"power": 0.25,
-			"duration": 3,
-			"usable_in_combat": true,
-			"usable_in_dungeon": false,
-			"buy_cost": {
-				"gold": 22
-			}
-		},
-		{
-			"id": "item_aegis_brew",
-			"name": "철벽의 수호약",
-			"description": "전투 중 아군 전체 방어력을 3턴(지속) 동안 +35% 증가시킵니다.",
-			"rarity": "R",
-			"item_type": "BUFF_DEF",
-			"target_scope": "ALL_ALLIES",
-			"power": 0.35,
-			"duration": 3,
-			"usable_in_combat": true,
-			"usable_in_dungeon": false,
-			"buy_cost": {
-				"gold": 22
-			}
-		},
-		{
-			"id": "item_fire_flask",
-			"name": "알케미스트 화염병",
-			"description": "전투 중 모든 적에게 즉시 45의 화염 고정 피해를 입힙니다.",
-			"rarity": "R",
-			"item_type": "DAMAGE_ENEMY",
-			"target_scope": "ALL_ENEMIES",
-			"power": 45.0,
-			"duration": 1,
-			"usable_in_combat": true,
-			"usable_in_dungeon": false,
-			"buy_cost": {
-				"gold": 26
-			}
-		},
-		{
-			"id": "item_holy_scroll",
-			"name": "수호 결계 두루마리",
-			"description": "아군 전원에게 상태이상 정화 및 피해 흡수 보호막 +50을 부여합니다.",
+			"id": "item_mana_potion_large",
+			"item_type": "RESTORE_MANA",
+			"name": "순수 에테르 영약",
+			"power": 85.0,
 			"rarity": "SR",
-			"item_type": "SHIELD_ALL",
-			"target_scope": "ALL_ALLIES",
-			"power": 50.0,
-			"duration": 3,
+			"target_scope": "SINGLE_ALLY",
 			"usable_in_combat": true,
-			"usable_in_dungeon": false,
+			"usable_in_dungeon": true
+		},
+		{
 			"buy_cost": {
-				"gold": 38
-			}
+				"gold": 55
+			},
+			"description": "아군 전원의 마나(MP)를 즉시 45 회복합니다. (던전 탐색·전투 공용)",
+			"duration": 1,
+			"id": "item_ether_incense",
+			"item_type": "RESTORE_ALL_MANA",
+			"name": "마력 환류의 향로",
+			"power": 45.0,
+			"rarity": "SR",
+			"target_scope": "ALL_ALLIES",
+			"usable_in_combat": true,
+			"usable_in_dungeon": true
+		},
+		{
+			"buy_cost": {
+				"gold": 35
+			},
+			"description": "전투 중 아군 전체에 3턴(지속) 동안 매 턴 MP재생 +10 및 마법공격(AP) +15% 버프를 부여합니다.",
+			"duration": 3,
+			"id": "item_arcane_elixir",
+			"item_type": "BUFF_MANA_REGEN",
+			"name": "비전 각성 비약",
+			"power": 10.0,
+			"rarity": "R",
+			"target_scope": "ALL_ALLIES",
+			"usable_in_combat": true,
+			"usable_in_dungeon": false
+		},
+		{
+			"buy_cost": {
+				"gold": 45
+			},
+			"description": "던전 탐색 중 현재 위치(빈 통로·정리된 구역)에 영구 안전지대(결계)를 설치합니다. 매복 차단, 1회 소규모 정비(파티 HP +15%·피로 -10), 안전지대 간 텔레포트(피로 2)가 가능합니다.",
+			"duration": 1,
+			"id": "item_safe_beacon",
+			"item_type": "PLACE_SAFE_ZONE",
+			"name": "휴대용 결계석",
+			"power": 1.0,
+			"rarity": "R",
+			"target_scope": "SELF",
+			"usable_in_combat": false,
+			"usable_in_dungeon": true
 		}
-	]
+	],
+	"version": 1.0
 }

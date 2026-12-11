@@ -1,0 +1,31 @@
+{
+	"description": "창고 정산 결과 숨겨졌던 잉여 곡물과 상한 곡물이 동시에 발견되었습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s1_6_grain_audit",
+	"max_stage": 6,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"food": 10,
+			"morale": 8,
+			"unrest": -1
+		},
+		"text": "온전한 곡물을 시민들에게 고루 나눠 사기를 높인다"
+	},
+	"option_b": {
+		"deltas": {
+			"food": 16
+		},
+		"grant_item_id": "item_emergency_rations",
+		"text": "비상 비축고에 전량 넣고 건조 군량도 챙긴다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 24,
+			"materials": 10
+		},
+		"text": "잉여분을 상단에 팔아 자재와 골드를 확보한다"
+	},
+	"title": "창고지기 식량 장부 재감사"
+}

@@ -1,0 +1,32 @@
+{
+	"description": "안개 낀 밤에 늑대 떼와 첩자가 성벽 밑까지 접근하는 일이 잦아졌습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s1_6_night_beacon_patrol",
+	"max_stage": 6,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"gold": -12,
+			"morale": 6,
+			"unrest": -2
+		},
+		"text": "순찰 수당을 주고 치안을 철저히 다진다"
+	},
+	"option_b": {
+		"deltas": {
+			"materials": -8
+		},
+		"grant_item_id": "item_caltrops_trap",
+		"text": "함정 마름쇠를 곳곳에 깔아 기습에 대비한다"
+	},
+	"option_c": {
+		"deltas": {
+			"food": 16,
+			"gold": 12,
+			"morale": -2
+		},
+		"text": "사냥 몫을 순찰대에게 줘 식량과 가죽을 거둔다"
+	},
+	"title": "야간 외곽 횃불 순찰대 편성"
+}

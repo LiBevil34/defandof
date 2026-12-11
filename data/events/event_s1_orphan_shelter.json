@@ -1,0 +1,33 @@
+{
+	"description": "성 밖에 머물던 떠돌이 가족들이 정식 시민 등록을 희망하고 있습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s1_orphan_shelter",
+	"max_stage": 4,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"food": -6,
+			"morale": 6,
+			"wood": -8
+		},
+		"population": 2,
+		"text": "정식 시민으로 받아들이고 목재를 지원한다"
+	},
+	"option_b": {
+		"deltas": {
+			"gold": 10,
+			"materials": 14,
+			"morale": -2
+		},
+		"text": "임시 일용직으로만 고용해 자재를 채운다"
+	},
+	"option_c": {
+		"deltas": {
+			"food": -4,
+			"morale": 3
+		},
+		"text": "식량 지원만 해주고 인근 마을로 안내한다"
+	},
+	"title": "외곽 난민 천막촌 정착 지원"
+}

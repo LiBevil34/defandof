@@ -1,0 +1,31 @@
+{
+	"description": "정찰병과 성벽 사이의 연락 속도를 높일 비둘기 둥지를 만들자고 합니다.",
+	"event_category": "NORMAL",
+	"id": "event_s1_scouting_pigeons",
+	"max_stage": 3,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"ap_delta": 1,
+		"deltas": {
+			"food": -6,
+			"morale": 5,
+			"wood": -8
+		},
+		"text": "목재와 식량을 투자해 둥지를 완공한다"
+	},
+	"option_b": {
+		"deltas": {
+			"gold": 12,
+			"morale": 2
+		},
+		"text": "소규모로 시작해 자금만 아낀다"
+	},
+	"option_c": {
+		"deltas": {
+			"food": 14
+		},
+		"text": "사냥꾼들에게 식량 조달 임무를 겸하게 한다"
+	},
+	"title": "전서구 비둘기 탑 설치"
+}

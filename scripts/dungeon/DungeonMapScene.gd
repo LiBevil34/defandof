@@ -7,6 +7,7 @@ extends Control
 ##    - 노드 타입: BATTLE, ELITE, MYSTERY(?), CAMP(식량 소모 피로 회복), TREASURE(드랍 장비 파밍), BOSS(클리어 시 외곽 귀환)
 
 signal combat_requested(is_boss: bool, atk_bonus: int, hp_bonus: int, is_elite: bool, encounter_type: String)
+signal combat_threat_prepared(enemy_stat_mult: float, threat_level: int)
 signal return_to_town_requested()
 
 @export var managed_externally: bool = false
@@ -39,6 +40,11 @@ enum FieldTileType {
 	MINI_DUNGEON_PORTAL,
 	BOSS,
 	EXIT,
+	TRAP,
+	GATHER,
+	SHRINE,
+	VAULT,
+	SAFE_ZONE,
 }
 
 enum RogueRoomType {
@@ -62,6 +68,11 @@ const FIELD_TILE_LABELS: Dictionary = {
 	FieldTileType.MINI_DUNGEON_PORTAL: "미니 던전",
 	FieldTileType.BOSS: "외곽 보스방",
 	FieldTileType.EXIT: "귀환 포탈",
+	FieldTileType.TRAP: "함정 구역",
+	FieldTileType.GATHER: "자원 채집지",
+	FieldTileType.SHRINE: "고대의 제단",
+	FieldTileType.VAULT: "비밀 보관고",
+	FieldTileType.SAFE_ZONE: "안전지대(결계)",
 }
 
 const FIELD_TILE_COLORS: Dictionary = {
@@ -75,6 +86,11 @@ const FIELD_TILE_COLORS: Dictionary = {
 	FieldTileType.MINI_DUNGEON_PORTAL: Color(0.68, 0.44, 0.16, 1.0),
 	FieldTileType.BOSS: Color(0.62, 0.18, 0.72, 1.0),
 	FieldTileType.EXIT: Color(0.22, 0.54, 0.68, 1.0),
+	FieldTileType.TRAP: Color(0.68, 0.28, 0.22, 1.0),
+	FieldTileType.GATHER: Color(0.26, 0.56, 0.30, 1.0),
+	FieldTileType.SHRINE: Color(0.30, 0.50, 0.74, 1.0),
+	FieldTileType.VAULT: Color(0.72, 0.48, 0.22, 1.0),
+	FieldTileType.SAFE_ZONE: Color(0.16, 0.56, 0.88, 1.0),
 }
 
 const ENTRY_DIR_LABELS: Dictionary = {
@@ -128,6 +144,7 @@ const CALENDAR_SCENE: PackedScene = preload("res://scenes/ui/CalendarOverlay.tsc
 @onready var threat_label: Label = %ThreatLabel
 @onready var buff_label: Label = %BuffLabel
 @onready var status_label: Label = %StatusLabel
+@onready var explore_detail_button: Button = %ExploreDetailButton
 @onready var dungeon_bag_button: Button = %DungeonBagButton
 @onready var calendar_button: Button = %CalendarButton
 @onready var center_camera_button: Button = %CenterCameraButton
@@ -168,8 +185,10 @@ var _entry_direction: String = "WEST"
 var _field_tiles: Dictionary = {} # Vector2i -> Dictionary
 var _field_buttons: Dictionary = {} # Vector2i -> Button
 var _player_pos: Vector2i = Vector2i(0, 6)
+var _prev_field_pos: Vector2i = Vector2i(-1, -1)
 var _active_portal_pos: Vector2i = Vector2i(-1, -1)
 var _threat_level: int = 0
+var _ambush_cooldown_steps: int = 0
 
 # 터치·마우스 드래그 패닝 상태
 var _is_dragging: bool = false
@@ -179,12 +198,15 @@ var _drag_start_grid_pos: Vector2 = Vector2.ZERO
 var _suppress_tile_click: bool = false
 var _bag_target_hero_uid: int = -1
 var _calendar_modal: Control = null
+var _explore_detail_overlay: ColorRect = null
+var _explore_detail_body_label: Label = null
 
 # MINI_ROGUE 상태
 var _rogue_nodes: Array[Dictionary] = []
 var _rogue_node_views: Dictionary = {}
 var _rogue_edges: Array[Dictionary] = []
 var _rogue_current_id: int = 0
+var _prev_rogue_node_id: int = -1
 var _rogue_cleared_ids: Array[int] = []
 var _rogue_traveled_edges: Array[Vector2i] = []
 
@@ -192,6 +214,7 @@ var _rogue_traveled_edges: Array[Vector2i] = []
 var _awaiting_modal: bool = false
 var _run_atk_bonus: int = 0
 var _run_hp_bonus: int = 0
+var _run_spd_bonus: int = 0
 var _pending_combat_context: String = "" # "OUTPOST", "FIELD_BOSS", "AMBUSH", "ROGUE_BATTLE", "ROGUE_ELITE", "ROGUE_BOSS"
 var _debug_reveal_all: bool = false
 var _void_tile_style: StyleBoxEmpty = StyleBoxEmpty.new()
@@ -202,6 +225,10 @@ const BLIND_SPECIAL_TYPES: Array[int] = [
 	FieldTileType.TREASURE,
 	FieldTileType.EVENT,
 	FieldTileType.MINI_DUNGEON_PORTAL,
+	FieldTileType.TRAP,
+	FieldTileType.GATHER,
+	FieldTileType.SHRINE,
+	FieldTileType.VAULT,
 ]
 
 
@@ -214,11 +241,15 @@ func _ready() -> void:
 	GlobalData.party_presets_changed.connect(_on_state_updated)
 	DataManager.data_reloaded.connect(_on_data_reloaded)
 
+	explore_detail_button.pressed.connect(_open_explore_detail_overlay)
+	threat_label.gui_input.connect(_on_header_summary_gui_input)
+	buff_label.gui_input.connect(_on_header_summary_gui_input)
 	dungeon_bag_button.pressed.connect(_open_bag_overlay)
 	calendar_button.pressed.connect(_on_calendar_button_pressed)
 	center_camera_button.pressed.connect(_center_camera_on_player)
 	_calendar_modal = CALENDAR_SCENE.instantiate()
 	add_child(_calendar_modal)
+	_build_explore_detail_overlay()
 	bag_close_button.pressed.connect(_close_bag_overlay)
 	regenerate_button.pressed.connect(func() -> void: generate_new_map(true))
 	return_button.pressed.connect(_on_return_button_pressed)
@@ -226,6 +257,18 @@ func _ready() -> void:
 	map_canvas.resized.connect(_layout_rogue_elements)
 	field_pan_container.resized.connect(_on_pan_container_resized)
 	offense_scene.map_return_requested.connect(_on_offense_return_requested)
+	if offense_scene.has_signal("retreat_requested"):
+		offense_scene.retreat_requested.connect(_on_offense_retreat_requested)
+	var header_panel: PanelContainer = get_node_or_null("MapRoot/HeaderPanel") as PanelContainer
+	if header_panel != null:
+		header_panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.96), AssetManager.COL_BORDER_GOLD, 8, 2, 0))
+	AssetManager.style_cta_button(explore_detail_button, "slate", 6)
+	AssetManager.style_cta_button(dungeon_bag_button, "emerald", 6)
+	AssetManager.style_cta_button(calendar_button, "azure", 6)
+	AssetManager.style_cta_button(center_camera_button, "azure", 6)
+	AssetManager.style_cta_button(regenerate_button, "slate", 6)
+	AssetManager.style_cta_button(return_button, "gold", 6)
+
 	bag_overlay.visible = false
 
 	generate_new_map(false)
@@ -266,6 +309,8 @@ func _on_return_button_pressed() -> void:
 
 func _on_retreat_to_field_grid() -> void:
 	_mode = ExploreMode.FIELD_GRID
+	GlobalData.clear_active_mini_dungeon_state()
+	_sync_active_dungeon_difficulty_bonus()
 	_close_modal()
 	_set_status("외곽 그리드로 철수했습니다.")
 	_refresh_all_ui()
@@ -292,6 +337,15 @@ func generate_new_map(force_regenerate: bool = false) -> void:
 	_pending_combat_context = ""
 	_active_portal_pos = Vector2i(-1, -1)
 	event_overlay.visible = false
+	var header_panel: PanelContainer = get_node_or_null("MapRoot/HeaderPanel") as PanelContainer
+	if header_panel != null:
+		header_panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.96), AssetManager.COL_BORDER_GOLD, 8, 2, 0))
+	AssetManager.style_cta_button(dungeon_bag_button, "emerald", 6)
+	AssetManager.style_cta_button(calendar_button, "azure", 6)
+	AssetManager.style_cta_button(center_camera_button, "azure", 6)
+	AssetManager.style_cta_button(regenerate_button, "slate", 6)
+	AssetManager.style_cta_button(return_button, "gold", 6)
+
 	bag_overlay.visible = false
 	offense_scene.visible = false
 	map_root.visible = true
@@ -300,17 +354,37 @@ func generate_new_map(force_regenerate: bool = false) -> void:
 		GlobalData.clear_field_dungeon_state()
 
 	if not GlobalData.field_dungeon_state.is_empty() and _restore_field_state_from_global():
-		_set_status("이전 평일 던전 탐사(%s 진입) 이어서 진행! (드래그로 지도 탐색 가능)" % ENTRY_DIR_LABELS.get(_entry_direction, _entry_direction))
+		var restored_mini: bool = _restore_mini_rogue_state_from_global()
+		_sync_active_dungeon_difficulty_bonus()
+		if restored_mini:
+			_set_status("이전 미니 던전(%s) 탐사 이어서 진행!" % str(_active_mini_dungeon.get("name", "지하 던전")))
+		else:
+			_set_status("이전 평일 던전 탐사(%s 진입) 이어서 진행! (드래그/WASD로 이동 가능)" % ENTRY_DIR_LABELS.get(_entry_direction, _entry_direction))
 		_refresh_all_ui()
 		call_deferred("_center_camera_on_player")
 		return
 
 	_run_atk_bonus = 0
 	_run_hp_bonus = 0
+	_run_spd_bonus = 0
+	GlobalData.dungeon_run_spd_bonus = 0
+	GlobalData.dungeon_threat_enemy_mult = 1.0
 	_threat_level = 0
+	_ambush_cooldown_steps = 0
+	_prev_field_pos = Vector2i(-1, -1)
+	_prev_rogue_node_id = -1
 
-	var field_pool: Array[Dictionary] = DataManager.get_dungeons_by_type("FIELD_GRID")
-	if not field_pool.is_empty():
+	var field_pool: Array[Dictionary] = _pick_matching_dungeons("FIELD_GRID")
+	var chosen_field: Dictionary = {}
+	var preferred_id: String = GlobalData.selected_field_dungeon_id.strip_edges()
+	if not preferred_id.is_empty():
+		for ud in GlobalData.get_unlocked_field_dungeons():
+			if str(ud.get("id", "")) == preferred_id:
+				chosen_field = ud
+				break
+	if not chosen_field.is_empty():
+		_active_field_dungeon = chosen_field
+	elif not field_pool.is_empty():
 		_active_field_dungeon = field_pool[randi() % field_pool.size()]
 	else:
 		_active_field_dungeon = {
@@ -321,7 +395,7 @@ func generate_new_map(force_regenerate: bool = false) -> void:
 			"drop_equipment_ids": ["eq_iron_sword", "eq_leather_armor", "eq_swift_charm", "eq_hunter_bow"],
 		}
 
-	var mini_pool: Array[Dictionary] = DataManager.get_dungeons_by_type("MINI_ROGUE")
+	var mini_pool: Array[Dictionary] = _pick_matching_dungeons("MINI_ROGUE")
 	if not mini_pool.is_empty():
 		_active_mini_dungeon = mini_pool[randi() % mini_pool.size()]
 	else:
@@ -332,6 +406,7 @@ func generate_new_map(force_regenerate: bool = false) -> void:
 			"drop_equipment_ids": ["eq_hunter_bow", "eq_steel_bulwark"],
 		}
 
+	_sync_active_dungeon_difficulty_bonus()
 	_build_field_grid()
 	_save_field_state_to_global()
 	var exp_bonus: Dictionary = GlobalData.get_party_exploration_bonuses()
@@ -395,6 +470,7 @@ func _build_field_grid() -> void:
 				"identity_known": true,
 				"scout_rolled": false,
 				"ambush_armed": false,
+				"safe_rest_used": false,
 				"element": dominant_elems[randi() % dominant_elems.size()],
 			}
 
@@ -435,22 +511,34 @@ func _build_field_grid() -> void:
 	var scale_factor: float = maxf(1.0, float(_grid_width * _grid_height) / 90.0)
 	var assign_plan: Array[Dictionary] = [
 		{"type": FieldTileType.MINI_DUNGEON_PORTAL, "count": clampi(roundi(2.0 * scale_factor), 2, 5)},
-		{"type": FieldTileType.TREASURE, "count": clampi(roundi(3.5 * scale_factor), 4, 8)},
+		{"type": FieldTileType.TREASURE, "count": clampi(roundi(3.0 * scale_factor), 3, 7)},
 		{"type": FieldTileType.OUTPOST, "count": clampi(roundi(3.0 * scale_factor), 4, 7)},
-		{"type": FieldTileType.SUPPLY, "count": clampi(roundi(3.0 * scale_factor), 4, 7)},
-		{"type": FieldTileType.EVENT, "count": clampi(roundi(3.0 * scale_factor), 3, 7)},
+		{"type": FieldTileType.SUPPLY, "count": clampi(roundi(2.5 * scale_factor), 3, 6)},
+		{"type": FieldTileType.EVENT, "count": clampi(roundi(2.5 * scale_factor), 3, 6)},
+		{"type": FieldTileType.TRAP, "count": clampi(roundi(2.5 * scale_factor), 2, 6)},
+		{"type": FieldTileType.GATHER, "count": clampi(roundi(2.5 * scale_factor), 2, 5)},
+		{"type": FieldTileType.SHRINE, "count": clampi(roundi(1.5 * scale_factor), 1, 3)},
+		{"type": FieldTileType.VAULT, "count": clampi(roundi(1.5 * scale_factor), 1, 3)},
 	]
+	var blocked_vaults: Dictionary = {}
 	for entry in assign_plan:
 		var t_type: FieldTileType = entry["type"]
 		var cnt: int = int(entry["count"])
-		for _i in range(cnt):
-			if candidates.is_empty():
-				break
-			var p: Vector2i = candidates.pop_back()
+		var placed: int = 0
+		var idx: int = candidates.size() - 1
+		while placed < cnt and idx >= 0:
+			var p: Vector2i = candidates[idx]
+			idx -= 1
+			if t_type == FieldTileType.VAULT:
+				if p == approach_pos or not _is_exit_reachable_blocking(start_pos, exit_pos, blocked_vaults, p):
+					continue
+				blocked_vaults[p] = true
+			candidates.erase(p)
 			_field_tiles[p]["type"] = t_type
-			# 특수 타일의 65~75%는 진입 전까지 '? 미확인 구역'(identity_known=false)으로 숨김
+			# 척후병·시야 패시브가 없으면 미확인 특수 구역은 전부 '? 미확인 구역'으로 은닉
 			if BLIND_SPECIAL_TYPES.has(int(t_type)):
-				_field_tiles[p]["identity_known"] = (randf() < 0.30)
+				_field_tiles[p]["identity_known"] = false
+			placed += 1
 
 	_reveal_around(_player_pos)
 	_create_field_grid_buttons()
@@ -753,9 +841,29 @@ func _run_bfs_from(start_pos: Vector2i) -> Dictionary:
 	return visited
 
 
+func _is_exit_reachable_blocking(start_pos: Vector2i, exit_pos: Vector2i, blocked_set: Dictionary, candidate_block: Vector2i) -> bool:
+	var visited: Dictionary = {start_pos: true}
+	var queue: Array[Vector2i] = [start_pos]
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	while not queue.is_empty():
+		var cur: Vector2i = queue.pop_front()
+		if cur == exit_pos:
+			return true
+		for d in dirs:
+			var nxt: Vector2i = cur + d
+			if visited.has(nxt) or not _field_tiles.has(nxt):
+				continue
+			if nxt == candidate_block or blocked_set.has(nxt):
+				continue
+			if int(_field_tiles[nxt]["type"]) == FieldTileType.WALL:
+				continue
+			visited[nxt] = true
+			queue.append(nxt)
+	return false
+
+
 func _create_field_grid_buttons() -> void:
-	for child in field_grid.get_children():
-		child.queue_free()
+	GlobalData.clear_children(field_grid)
 	_field_buttons.clear()
 	field_grid.columns = _grid_width
 
@@ -779,6 +887,30 @@ func _create_field_grid_buttons() -> void:
 	field_grid.size = Vector2(total_w, total_h)
 
 
+func _pick_matching_dungeons(d_type: String) -> Array[Dictionary]:
+	var all_list: Array[Dictionary] = DataManager.get_dungeons_by_type(d_type)
+	if all_list.is_empty():
+		return []
+	var cur_stage: int = TimeManager.get_event_stage() if TimeManager != null else 1
+	var cur_season: String = TimeManager.get_season_key() if TimeManager != null else ""
+	var exact_matches: Array[Dictionary] = []
+	var stage_matches: Array[Dictionary] = []
+	for d in all_list:
+		var min_s: int = int(d.get("min_stage", 1))
+		var max_s: int = int(d.get("max_stage", 99))
+		if cur_stage < min_s or cur_stage > max_s:
+			continue
+		stage_matches.append(d)
+		var seasons: Array = d.get("preferred_seasons", [])
+		if seasons.is_empty() or seasons.has(cur_season):
+			exact_matches.append(d)
+	if not exact_matches.is_empty():
+		return exact_matches
+	if not stage_matches.is_empty():
+		return stage_matches
+	return all_list
+
+
 func _save_field_state_to_global() -> void:
 	var tiles_arr: Array = []
 	for pos in _field_tiles:
@@ -795,6 +927,7 @@ func _save_field_state_to_global() -> void:
 			"identity_known": bool(t.get("identity_known", true)),
 			"scout_rolled": bool(t.get("scout_rolled", false)),
 			"ambush_armed": bool(t.get("ambush_armed", false)),
+			"safe_rest_used": bool(t.get("safe_rest_used", false)),
 			"element": str(t.get("element", "FIRE")),
 		})
 	GlobalData.set_field_dungeon_state({
@@ -804,13 +937,88 @@ func _save_field_state_to_global() -> void:
 		"entry_direction": _entry_direction,
 		"player_x": _player_pos.x,
 		"player_y": _player_pos.y,
+		"prev_field_x": _prev_field_pos.x,
+		"prev_field_y": _prev_field_pos.y,
 		"threat_level": _threat_level,
+		"ambush_cooldown_steps": _ambush_cooldown_steps,
 		"run_atk_bonus": _run_atk_bonus,
 		"run_hp_bonus": _run_hp_bonus,
+		"run_spd_bonus": _run_spd_bonus,
 		"active_field_dungeon": _active_field_dungeon.duplicate(true),
 		"active_mini_dungeon": _active_mini_dungeon.duplicate(true),
 		"tiles": tiles_arr,
 	})
+
+
+func _save_mini_rogue_state_to_global() -> void:
+	if _mode != ExploreMode.MINI_ROGUE or _rogue_nodes.is_empty():
+		return
+	var nodes_arr: Array = []
+	for n in _rogue_nodes:
+		var norm: Vector2 = n.get("norm_pos", Vector2.ZERO)
+		nodes_arr.append({
+			"id": int(n.get("id", 0)),
+			"type": int(n.get("type", 0)),
+			"layer": int(n.get("layer", 0)),
+			"norm_x": norm.x,
+			"norm_y": norm.y,
+			"next_ids": (n.get("next_ids", []) as Array).duplicate(),
+		})
+	var edges_arr: Array = []
+	for e in _rogue_edges:
+		edges_arr.append({"from": int(e.get("from", 0)), "to": int(e.get("to", 0))})
+	var traveled_arr: Array = []
+	for tv in _rogue_traveled_edges:
+		traveled_arr.append({"x": tv.x, "y": tv.y})
+	GlobalData.set_active_mini_dungeon_state({
+		"portal_x": _active_portal_pos.x,
+		"portal_y": _active_portal_pos.y,
+		"current_id": _rogue_current_id,
+		"prev_node_id": _prev_rogue_node_id,
+		"cleared_ids": _rogue_cleared_ids.duplicate(),
+		"nodes": nodes_arr,
+		"edges": edges_arr,
+		"traveled_edges": traveled_arr,
+		"dungeon_meta": _active_mini_dungeon.duplicate(true),
+	})
+
+
+func _restore_mini_rogue_state_from_global() -> bool:
+	var st: Dictionary = GlobalData.active_mini_dungeon_state
+	var raw_nodes: Variant = st.get("nodes", [])
+	if typeof(raw_nodes) != TYPE_ARRAY or (raw_nodes as Array).is_empty():
+		return false
+	_rogue_nodes.clear()
+	for rn in (raw_nodes as Array):
+		if typeof(rn) != TYPE_DICTIONARY:
+			continue
+		var norm := Vector2(float(rn.get("norm_x", 0.5)), float(rn.get("norm_y", 0.5)))
+		_rogue_nodes.append({
+			"id": int(rn.get("id", 0)),
+			"type": int(rn.get("type", 0)) as RogueRoomType,
+			"layer": int(rn.get("layer", 0)),
+			"norm_pos": norm,
+			"next_ids": (rn.get("next_ids", []) as Array).duplicate(),
+		})
+	_rogue_edges.clear()
+	for re in st.get("edges", []):
+		if typeof(re) == TYPE_DICTIONARY:
+			_rogue_edges.append({"from": int(re.get("from", 0)), "to": int(re.get("to", 0))})
+	_rogue_cleared_ids.clear()
+	for cid in st.get("cleared_ids", []):
+		_rogue_cleared_ids.append(int(cid))
+	_rogue_traveled_edges.clear()
+	for tv in st.get("traveled_edges", []):
+		if typeof(tv) == TYPE_DICTIONARY:
+			_rogue_traveled_edges.append(Vector2i(int(tv.get("x", 0)), int(tv.get("y", 0))))
+	_active_portal_pos = Vector2i(int(st.get("portal_x", -1)), int(st.get("portal_y", -1)))
+	_rogue_current_id = int(st.get("current_id", 0))
+	_prev_rogue_node_id = int(st.get("prev_node_id", -1))
+	if typeof(st.get("dungeon_meta", null)) == TYPE_DICTIONARY and not (st["dungeon_meta"] as Dictionary).is_empty():
+		_active_mini_dungeon = (st["dungeon_meta"] as Dictionary).duplicate(true)
+	_mode = ExploreMode.MINI_ROGUE
+	_build_rogue_views()
+	return true
 
 
 func _restore_field_state_from_global() -> bool:
@@ -824,9 +1032,14 @@ func _restore_field_state_from_global() -> bool:
 	_layout_style = clampi(int(st.get("layout_style", 0)), 0, 2) as DungeonLayoutStyle
 	_entry_direction = str(st.get("entry_direction", "WEST"))
 	_player_pos = Vector2i(int(st.get("player_x", 0)), int(st.get("player_y", 5)))
+	_prev_field_pos = Vector2i(int(st.get("prev_field_x", -1)), int(st.get("prev_field_y", -1)))
 	_threat_level = int(st.get("threat_level", 0))
+	_ambush_cooldown_steps = maxi(0, int(st.get("ambush_cooldown_steps", 0)))
 	_run_atk_bonus = int(st.get("run_atk_bonus", 0))
 	_run_hp_bonus = int(st.get("run_hp_bonus", 0))
+	_run_spd_bonus = int(st.get("run_spd_bonus", 0))
+	GlobalData.dungeon_run_spd_bonus = _run_spd_bonus
+	GlobalData.dungeon_threat_enemy_mult = float(get_threat_tier_info()["enemy_mult"])
 	_active_field_dungeon = (st.get("active_field_dungeon", {}) as Dictionary).duplicate(true)
 	_active_mini_dungeon = (st.get("active_mini_dungeon", {}) as Dictionary).duplicate(true)
 
@@ -846,6 +1059,7 @@ func _restore_field_state_from_global() -> bool:
 			"identity_known": bool(raw_t.get("identity_known", true)),
 			"scout_rolled": bool(raw_t.get("scout_rolled", false)),
 			"ambush_armed": bool(raw_t.get("ambush_armed", false)),
+			"safe_rest_used": bool(raw_t.get("safe_rest_used", false)),
 			"element": str(raw_t.get("element", "FIRE")),
 		}
 
@@ -862,14 +1076,47 @@ func _reveal_around(center: Vector2i, min_radius: int = -1) -> void:
 	var vision_bonus: int = int(exp_bonus.get("vision_bonus", 0))
 	for dy in range(-radius, radius + 1):
 		for dx in range(-radius, radius + 1):
+			var m_dist: int = absi(dx) + absi(dy)
+			if radius <= 1:
+				if m_dist > 1:
+					continue
+			else:
+				var c_dist: int = maxi(absi(dx), absi(dy))
+				if m_dist > radius and c_dist > radius - 1:
+					continue
 			var p := Vector2i(center.x + dx, center.y + dy)
 			if _field_tiles.has(p):
 				var t: Dictionary = _field_tiles[p]
 				t["revealed"] = true
 				if BLIND_SPECIAL_TYPES.has(int(t.get("type", 0))) and not bool(t.get("scout_rolled", false)):
 					t["scout_rolled"] = true
-					if not bool(t.get("identity_known", false)) and vision_bonus > 0 and randf() < 0.25 * float(vision_bonus):
+					if not bool(t.get("identity_known", false)) and vision_bonus > 0 and randf() < minf(0.85, 0.45 * float(vision_bonus)):
 						t["identity_known"] = true
+
+
+## 현재 위협도(0~100)에 따른 기탐사 타일 매복 확률 (기본 8% ~ 12%, 척후 감지 -50%, 종족 매복 경감 추가 반영)
+func get_ambush_chance() -> float:
+	var base: float = clampf(0.08 + float(_threat_level) * 0.0004, 0.08, 0.12)
+	var exp_bonus: Dictionary = GlobalData.get_party_exploration_bonuses()
+	if bool(exp_bonus.get("danger_sense", false)):
+		base *= 0.50
+	var race_red: float = clampf(float(exp_bonus.get("race_ambush_reduce_pct", 0.0)), 0.0, 0.50)
+	if race_red > 0.001:
+		base *= (1.0 - race_red)
+	return base
+
+
+## 위협도 구간(25/50/75/100)에 따른 경고 단계 및 적 스탯 배율
+func get_threat_tier_info() -> Dictionary:
+	if _threat_level >= 100:
+		return {"tier": 4, "tag": "[극한: 적 총력전 +25%]", "enemy_mult": 1.25, "color": Color(1.0, 0.30, 0.28)}
+	if _threat_level >= 75:
+		return {"tier": 3, "tag": "[위험: 적 강화 +18%]", "enemy_mult": 1.18, "color": Color(1.0, 0.52, 0.30)}
+	if _threat_level >= 50:
+		return {"tier": 2, "tag": "[위험: 적 강화 +15%]", "enemy_mult": 1.15, "color": Color(1.0, 0.70, 0.32)}
+	if _threat_level >= 25:
+		return {"tier": 1, "tag": "[경계: 매복율↑ · 적 +5%]", "enemy_mult": 1.05, "color": Color(0.95, 0.86, 0.45)}
+	return {"tier": 0, "tag": "[평온]", "enemy_mult": 1.00, "color": Color(0.65, 0.90, 0.72)}
 
 
 func _has_deployable_hero() -> bool:
@@ -881,8 +1128,57 @@ func _has_deployable_hero() -> bool:
 	return false
 
 
+func _sync_active_dungeon_difficulty_bonus() -> void:
+	var active_dun: Dictionary = _active_mini_dungeon if _mode == ExploreMode.MINI_ROGUE else _active_field_dungeon
+	GlobalData.active_dungeon_difficulty_bonus = maxf(0.0, float(active_dun.get("difficulty_bonus", 0.0)))
+
+
 func _input(event: InputEvent) -> void:
-	if not visible or not map_root.visible or _mode != ExploreMode.FIELD_GRID or _awaiting_modal or bag_overlay.visible:
+	if not is_visible_in_tree() or not map_root.visible or offense_scene.visible:
+		_is_dragging = false
+		return
+	if _calendar_modal != null and _calendar_modal.visible:
+		_is_dragging = false
+		return
+
+	if event is InputEventKey and event.pressed and not event.echo:
+		var kev: InputEventKey = event
+		if bag_overlay.visible:
+			if kev.keycode == KEY_B or kev.keycode == KEY_ESCAPE:
+				_close_bag_overlay()
+				get_viewport().set_input_as_handled()
+			return
+		if _awaiting_modal:
+			return
+		if kev.keycode == KEY_B:
+			_open_bag_overlay()
+			get_viewport().set_input_as_handled()
+			return
+		if _mode == ExploreMode.FIELD_GRID:
+			if kev.keycode == KEY_M:
+				_center_camera_on_player()
+				get_viewport().set_input_as_handled()
+				return
+			var step_dir := Vector2i.ZERO
+			match kev.keycode:
+				KEY_W, KEY_UP:
+					step_dir = Vector2i(0, -1)
+				KEY_S, KEY_DOWN:
+					step_dir = Vector2i(0, 1)
+				KEY_A, KEY_LEFT:
+					step_dir = Vector2i(-1, 0)
+				KEY_D, KEY_RIGHT:
+					step_dir = Vector2i(1, 0)
+			if step_dir != Vector2i.ZERO:
+				var dest_pos: Vector2i = _player_pos + step_dir
+				if _field_tiles.has(dest_pos):
+					_on_field_tile_pressed(dest_pos)
+				else:
+					_set_status("지도 경계를 벗어날 수 없습니다.")
+				get_viewport().set_input_as_handled()
+				return
+
+	if _mode != ExploreMode.FIELD_GRID or _awaiting_modal or bag_overlay.visible:
 		_is_dragging = false
 		return
 
@@ -980,10 +1276,16 @@ func _on_field_tile_pressed(pos: Vector2i) -> void:
 	if tile.is_empty():
 		return
 
-	# 현재 서 있는 포탈/출구 재클릭 허용
+	# 현재 서 있는 안전지대/포탈/출구/제단/보관고 재클릭 허용
 	if dist == 0:
-		if tile["type"] == FieldTileType.MINI_DUNGEON_PORTAL and not bool(tile["cleared"]):
+		if _is_safe_zone_tile(tile):
+			_open_safe_zone_modal(pos, tile)
+		elif tile["type"] == FieldTileType.MINI_DUNGEON_PORTAL and not bool(tile["cleared"]):
 			_open_portal_modal(pos)
+		elif tile["type"] == FieldTileType.SHRINE and not bool(tile["cleared"]):
+			_trigger_shrine_modal(pos, tile)
+		elif tile["type"] == FieldTileType.VAULT and not bool(tile["cleared"]):
+			_open_vault_modal(pos, tile)
 		elif tile["type"] == FieldTileType.EXIT:
 			if bool(tile.get("boss_defeated", false)):
 				_open_exit_modal()
@@ -993,7 +1295,26 @@ func _on_field_tile_pressed(pos: Vector2i) -> void:
 		return
 
 	if dist != 1:
-		_set_status("인접한 타일(상하좌우 1칸)로만 이동할 수 있습니다.")
+		var cur_tile: Dictionary = _field_tiles.get(_player_pos, {})
+		if _is_safe_zone_tile(cur_tile) and _is_safe_zone_tile(tile) and bool(tile.get("revealed", false)):
+			_open_safe_zone_teleport_modal(pos)
+			return
+		var target_safe: bool = (
+			bool(tile.get("revealed", false))
+			and int(tile["type"]) != FieldTileType.WALL
+			and (
+				int(tile["type"]) == FieldTileType.EMPTY
+				or int(tile["type"]) == FieldTileType.START
+				or int(tile["type"]) == FieldTileType.SAFE_ZONE
+				or bool(tile.get("cleared", false))
+			)
+		)
+		if target_safe:
+			var safe_path: Array[Vector2i] = _find_safe_revealed_path(_player_pos, pos)
+			if safe_path.size() >= 2:
+				_execute_fast_travel_along_path(safe_path)
+				return
+		_set_status("인접 1칸 이동, 안전지대 간 텔레포트, 또는 밝혀진 안전 통로 클릭으로 빠른 이동이 가능합니다.")
 		return
 
 	if int(tile["type"]) == FieldTileType.WALL:
@@ -1001,7 +1322,14 @@ func _on_field_tile_pressed(pos: Vector2i) -> void:
 		return
 
 	if not _has_deployable_hero():
-		_show_info_modal("파티 전원 탈진/전투불능!", "출정 가능한 영웅이 없습니다 (피로도 100 [탈진] 또는 전투불능).\n우측 상단 [귀환] 버튼으로 마을로 복귀해 휴식하세요.")
+		_show_choice_modal(
+			"파티 전원 탈진/전투불능!",
+			"출정 가능한 영웅이 없습니다 (피로도 100 [탈진] 또는 전투불능).\n가방의 회복 포션을 사용하거나 마을로 복귀해 휴식하세요.",
+			[
+				{"label": "마을(정산)로 즉시 귀환", "action": _on_confirm_return_to_town},
+				{"label": "포션/정비 확인", "action": _close_modal},
+			]
+		)
 		return
 
 	var was_cleared: bool = bool(tile.get("cleared", false))
@@ -1009,46 +1337,45 @@ func _on_field_tile_pressed(pos: Vector2i) -> void:
 	var exp_bonus: Dictionary = GlobalData.get_party_exploration_bonuses()
 	var has_danger_sense: bool = bool(exp_bonus.get("danger_sense", false))
 
-	# 기탐사(지나온) 타일 매복 인카운터 판정
-	if was_cleared and t_type_int != FieldTileType.START and t_type_int != FieldTileType.EXIT and bool(tile.get("ambush_armed", false)):
-		if has_danger_sense:
-			var tile_lbl: String = str(FIELD_TILE_LABELS.get(t_type_int, "지나온 구역"))
-			_show_choice_modal(
-				"⚠ 매복 감지! (척후 정찰)",
-				"정리했던 [%s] 구역에 적의 매복 기척이 포착되었습니다!\n어떻게 대응하시겠습니까?" % tile_lbl,
-				[
-					{
-						"label": "★ 매복 간파 · 선제 기습! (아군 전원 1턴 SPD +10)",
-						"action": _on_ambush_choice_engage.bind(pos, "AMBUSH_ALLY"),
-					},
-					{
-						"label": "정면 돌파 교전 (일반 조우)",
-						"action": _on_ambush_choice_engage.bind(pos, "NORMAL"),
-					},
-					{
-						"label": "우회하기 (이동 취소 · 피로도 미소모)",
-						"action": _on_ambush_choice_evade.bind(tile_lbl),
-					},
-				]
-			)
-			return
-		else:
-			tile["ambush_armed"] = false
+	# 기탐사(지나온) 타일 매복 인카운터 판정 (안전지대/출발지/출구 제외 + 매복 5보 쿨다운 적용)
+	if was_cleared and not _is_safe_zone_tile(tile) and t_type_int != FieldTileType.EXIT and bool(tile.get("ambush_armed", false)):
+		tile["ambush_armed"] = false
+		if _ambush_cooldown_steps <= 0:
 			_execute_field_step_to(pos)
+			_ambush_cooldown_steps = 5
+			_save_field_state_to_global()
 			_pending_combat_context = "AMBUSH"
-			_set_status("⚠ 지나온 길에서 적의 매복 기습을 받았습니다!")
+			if has_danger_sense:
+				_set_status("⚠ 적의 매복 기습! [위험 감지] 발동 — 진형 혼란 면제 & 적 선제 피해 -30%!")
+			else:
+				_set_status("⚠ 지나온 길에서 적의 매복 기습을 받았습니다!")
 			_launch_offense_combat(false, false, "AMBUSH_ENEMY")
 			return
 
+	# 잠긴 비밀 보관고(VAULT)는 미해제 상태에서 일반 이동 불가 -> 해정/강제 개방 모달 우선
+	if t_type_int == FieldTileType.VAULT and not was_cleared:
+		tile["revealed"] = true
+		tile["identity_known"] = true
+		_open_vault_modal(pos, tile)
+		return
+
 	var was_known_before: bool = bool(tile.get("identity_known", false))
 	var sample_note: String = _execute_field_step_to(pos)
+
+	if _is_safe_zone_tile(tile):
+		tile["cleared"] = true
+		_save_field_state_to_global()
+		_refresh_field_grid_ui()
+		var sz_hint: String = "현재 타일을 다시 클릭하면 소규모 정비(1회) 및 안전지대 텔레포트를 이용할 수 있습니다."
+		_set_status("✦ [%s] 도착! %s%s" % [FIELD_TILE_LABELS.get(tile["type"], "안전지대"), sz_hint, sample_note])
+		return
 
 	if was_cleared and tile["type"] != FieldTileType.EXIT:
 		_set_status("이미 정리된 [%s] 지점입니다.%s" % [FIELD_TILE_LABELS[tile["type"]], sample_note])
 		return
 
 	match int(tile["type"]):
-		FieldTileType.EMPTY, FieldTileType.START:
+		FieldTileType.EMPTY, FieldTileType.START, FieldTileType.SAFE_ZONE:
 			tile["cleared"] = true
 			_save_field_state_to_global()
 			_set_status("황무지 정찰 완료. 주변 시야를 확보했습니다.%s" % sample_note)
@@ -1068,6 +1395,14 @@ func _on_field_tile_pressed(pos: Vector2i) -> void:
 			_trigger_mystery_event(tile)
 		FieldTileType.MINI_DUNGEON_PORTAL:
 			_open_portal_modal(pos)
+		FieldTileType.TRAP:
+			_trigger_trap_tile(tile)
+		FieldTileType.GATHER:
+			_trigger_gather_tile(tile)
+		FieldTileType.SHRINE:
+			_trigger_shrine_modal(pos, tile)
+		FieldTileType.VAULT:
+			_open_vault_modal(pos, tile)
 		FieldTileType.EXIT:
 			if bool(tile.get("boss_defeated", false)):
 				_open_exit_modal()
@@ -1076,21 +1411,312 @@ func _on_field_tile_pressed(pos: Vector2i) -> void:
 				_launch_offense_combat(true, false, "NORMAL")
 
 
-## 1칸 이동 실행: 이전 타일 기탐사 매복 롤링, 시야 개방, 위협도 및 직군별 이동 피로도 반영
+func _is_safe_zone_tile(t: Dictionary) -> bool:
+	if t.is_empty():
+		return false
+	var tt: int = int(t.get("type", -1))
+	return tt == FieldTileType.SAFE_ZONE or tt == FieldTileType.START
+
+
+func _get_all_safe_zone_positions() -> Array[Vector2i]:
+	var start_list: Array[Vector2i] = []
+	var placed_list: Array[Vector2i] = []
+	for p in _field_tiles:
+		var t: Dictionary = _field_tiles[p]
+		if not bool(t.get("revealed", false)):
+			continue
+		var tt: int = int(t.get("type", -1))
+		if tt == FieldTileType.START:
+			start_list.append(p)
+		elif tt == FieldTileType.SAFE_ZONE:
+			placed_list.append(p)
+	placed_list.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.y < b.y if a.y != b.y else a.x < b.x
+	)
+	var out: Array[Vector2i] = []
+	for p in start_list:
+		out.append(p)
+	for p in placed_list:
+		out.append(p)
+	return out
+
+
+func _open_safe_zone_modal(pos: Vector2i, tile: Dictionary) -> void:
+	var is_start: bool = int(tile.get("type", -1)) == FieldTileType.START
+	var title_txt: String = "✦ 출발 거점 (안전지대)" if is_start else "✦ 안전지대 (결계)"
+	var rest_used: bool = bool(tile.get("safe_rest_used", false))
+	var safe_zones: Array[Vector2i] = _get_all_safe_zone_positions()
+	var desc_lines: PackedStringArray = [
+		"결계로 보호받는 영구 안전지대입니다. (매복 발생 불가)",
+		"• 소규모 정비 (파티 전원 HP +15% · 피로도 -10): %s" % ("이미 사용 완료" if rest_used else "1회 이용 가능"),
+		"• 연결된 안전지대 네트워크: 총 %d곳" % safe_zones.size(),
+	]
+	if safe_zones.size() >= 2:
+		desc_lines.append("• 다른 안전지대로 [피로도 +2]를 소모해 즉시 텔레포트할 수 있습니다.")
+	else:
+		desc_lines.append("• [휴대용 결계석]으로 다른 구역에 안전지대를 추가 설치하면 안전지대 간 텔레포트가 개방됩니다.")
+
+	var choices: Array[Dictionary] = []
+	if not rest_used:
+		choices.append({
+			"label": "✦ 소규모 정비 (파티 HP +15% · 피로도 -10 / 1회 한정)",
+			"action": _on_safe_zone_rest_pressed.bind(pos),
+		})
+	for sz_pos in safe_zones:
+		if sz_pos == pos:
+			continue
+		var sz_tile: Dictionary = _field_tiles.get(sz_pos, {})
+		var sz_name: String = "출발 거점" if int(sz_tile.get("type", -1)) == FieldTileType.START else "안전지대(결계)"
+		choices.append({
+			"label": "⚡ 안전지대 텔레포트 → %s (%d, %d) [피로도 +2]" % [sz_name, sz_pos.x, sz_pos.y],
+			"action": _on_safe_zone_teleport_pressed.bind(sz_pos),
+		})
+	choices.append({"label": "닫기", "action": _close_modal})
+	_show_choice_modal(title_txt, "\n".join(desc_lines), choices)
+
+
+func _open_safe_zone_teleport_modal(dest_pos: Vector2i) -> void:
+	var dest_tile: Dictionary = _field_tiles.get(dest_pos, {})
+	if dest_tile.is_empty():
+		return
+	var dest_name: String = "출발 거점" if int(dest_tile.get("type", -1)) == FieldTileType.START else "안전지대(결계)"
+	_show_choice_modal(
+		"⚡ 안전지대 텔레포트",
+		"현재 안전지대의 결계 공명을 통해 [%s (%d, %d)] 지점으로 즉시 이동합니다.\n\n• 소모 비용: 출정 파티 전원 피로도 +2\n• 매복 및 위협도 증가 없이 안전하게 이동합니다." % [dest_name, dest_pos.x, dest_pos.y],
+		[
+			{"label": "⚡ 안전지대 텔레포트 (피로도 2 소모)", "action": _on_safe_zone_teleport_pressed.bind(dest_pos)},
+			{"label": "취소", "action": _close_modal},
+		]
+	)
+
+
+func _on_safe_zone_rest_pressed(pos: Vector2i) -> void:
+	if not _field_tiles.has(pos):
+		_close_modal()
+		return
+	var tile: Dictionary = _field_tiles[pos]
+	if bool(tile.get("safe_rest_used", false)):
+		_close_modal()
+		return
+	tile["safe_rest_used"] = true
+	var healed_cnt: int = 0
+	for h in GlobalData.get_active_party_heroes():
+		var uid: int = int(h.get("uid", -1))
+		if uid <= 0:
+			continue
+		if int(h.get("hp", 0)) > 0:
+			var max_hp: int = maxi(1, roundi(GlobalData.get_effective_stat(h, "max_hp")))
+			var heal_amt: int = maxi(1, roundi(float(max_hp) * 0.15))
+			GlobalData.heal_hero(uid, heal_amt)
+			healed_cnt += 1
+		GlobalData.recover_hero_fatigue(uid, 10)
+	_save_field_state_to_global()
+	_close_modal()
+	_set_status("✦ 안전지대 소규모 정비 완료! 파티 %d명 HP +15%% 회복 · 전원 피로도 -10!" % healed_cnt)
+
+
+func _on_safe_zone_teleport_pressed(dest_pos: Vector2i) -> void:
+	_close_modal()
+	if not _field_tiles.has(dest_pos):
+		return
+	if not _has_deployable_hero():
+		_set_status("출정 가능한 영웅이 없어 텔레포트할 수 없습니다.")
+		return
+	for h in GlobalData.get_active_party_heroes():
+		var uid: int = int(h.get("uid", -1))
+		if uid > 0 and int(h.get("hp", 0)) > 0:
+			GlobalData.add_hero_fatigue(uid, 2)
+	_prev_field_pos = _player_pos
+	_player_pos = dest_pos
+	var dest_tile: Dictionary = _field_tiles[dest_pos]
+	dest_tile["visited"] = true
+	dest_tile["identity_known"] = true
+	_reveal_around(dest_pos)
+	_save_field_state_to_global()
+	_refresh_all_ui()
+	call_deferred("_center_camera_on_player")
+	var dest_name: String = "출발 거점" if int(dest_tile.get("type", -1)) == FieldTileType.START else "안전지대(결계)"
+	_set_status("⚡ 안전지대 텔레포트 완료! [%s (%d, %d)] 도착 (파티 피로도 +2)" % [dest_name, dest_pos.x, dest_pos.y])
+
+
+func _is_tile_safe_for_fast_travel(t: Dictionary) -> bool:
+	if t.is_empty():
+		return false
+	if not bool(t.get("revealed", false)):
+		return false
+	var tt: int = int(t.get("type", FieldTileType.WALL))
+	if tt == FieldTileType.WALL:
+		return false
+	return tt == FieldTileType.EMPTY or tt == FieldTileType.START or tt == FieldTileType.SAFE_ZONE or bool(t.get("cleared", false))
+
+
+func _find_safe_revealed_path(start_pos: Vector2i, goal_pos: Vector2i) -> Array[Vector2i]:
+	var queue: Array[Vector2i] = [start_pos]
+	var came_from: Dictionary = {start_pos: Vector2i(-1, -1)}
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	var found: bool = false
+
+	while not queue.is_empty():
+		var cur: Vector2i = queue.pop_front()
+		if cur == goal_pos:
+			found = true
+			break
+		for d in dirs:
+			var nxt: Vector2i = cur + d
+			if came_from.has(nxt):
+				continue
+			var nt: Dictionary = _field_tiles.get(nxt, {})
+			if not _is_tile_safe_for_fast_travel(nt):
+				continue
+			came_from[nxt] = cur
+			queue.append(nxt)
+
+	var path: Array[Vector2i] = []
+	if not found:
+		return path
+	var step: Vector2i = goal_pos
+	while step != Vector2i(-1, -1):
+		path.append(step)
+		step = came_from.get(step, Vector2i(-1, -1))
+	path.reverse()
+	return path
+
+
+func _execute_fast_travel_along_path(path: Array[Vector2i]) -> void:
+	var steps_taken: int = 0
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	var stop_reason: String = ""
+
+	for i in range(1, path.size()):
+		if not _has_deployable_hero():
+			stop_reason = "파티 전원 탈진/전투불능으로 이동을 중단했습니다."
+			break
+		var step_pos: Vector2i = path[i]
+		var step_tile: Dictionary = _field_tiles.get(step_pos, {})
+		if step_tile.is_empty():
+			break
+
+		# 이동 예정 칸에 매복이 장전되어 있으면 즉시 일반 1칸 이동 로직으로 넘겨 매복 처리 (안전지대 및 5보 쿨다운 중에는 면제)
+		var was_cleared: bool = bool(step_tile.get("cleared", false))
+		var st_type: int = int(step_tile.get("type", FieldTileType.EMPTY))
+		if was_cleared and not _is_safe_zone_tile(step_tile) and st_type != FieldTileType.EXIT and bool(step_tile.get("ambush_armed", false)):
+			if _ambush_cooldown_steps > 0:
+				step_tile["ambush_armed"] = false
+			else:
+				_save_field_state_to_global()
+				_refresh_field_grid_ui()
+				_on_field_tile_pressed(step_pos)
+				return
+
+		# 이동 직전 인접 미탐색 상태 기록 (새로 밝혀진 위협/이벤트 포착 시 안전 정지)
+		var unrevealed_before: Dictionary = {}
+		for d in dirs:
+			var np: Vector2i = step_pos + d
+			var nt: Dictionary = _field_tiles.get(np, {})
+			if not nt.is_empty() and not bool(nt.get("revealed", false)):
+				unrevealed_before[np] = true
+
+		_execute_field_step_to(step_pos)
+		steps_taken += 1
+		if st_type == FieldTileType.EMPTY or st_type == FieldTileType.START or st_type == FieldTileType.SAFE_ZONE:
+			step_tile["cleared"] = true
+
+		# 이동 도중 미탐색 구역에서 위협/특수 지점이 인접 포착되면 즉시 정지
+		if i < path.size() - 1:
+			var detected_lbl: String = ""
+			for np in unrevealed_before:
+				var nt: Dictionary = _field_tiles.get(np, {})
+				if nt.is_empty() or not bool(nt.get("revealed", false)):
+					continue
+				var ntype: int = int(nt.get("type", FieldTileType.EMPTY))
+				if ntype in [FieldTileType.OUTPOST, FieldTileType.BOSS, FieldTileType.TRAP, FieldTileType.EVENT, FieldTileType.MINI_DUNGEON_PORTAL, FieldTileType.VAULT]:
+					detected_lbl = str(FIELD_TILE_LABELS.get(ntype, "특수 지점"))
+					break
+			if not detected_lbl.is_empty():
+				stop_reason = "⚠ 빠른 이동 중 인접 구역에서 [%s] 포착! 안전 정지 (%d칸 이동)" % [detected_lbl, steps_taken]
+				break
+
+	_save_field_state_to_global()
+	_refresh_field_grid_ui()
+	_center_camera_on_player()
+	if not stop_reason.is_empty():
+		_set_status(stop_reason)
+	elif steps_taken > 0:
+		_set_status("★ 안전 통로 빠른 이동 완료 (%d칸 이동 · 피로도 정상 합산)" % steps_taken)
+
+
+func _get_compass_direction_kr(from_pos: Vector2i, to_pos: Vector2i) -> String:
+	var dx: int = to_pos.x - from_pos.x
+	var dy: int = to_pos.y - from_pos.y
+	if dx == 0 and dy == 0:
+		return "현재 위치"
+	var ns: String = "북" if dy < 0 else ("남" if dy > 0 else "")
+	var ew: String = "동" if dx > 0 else ("서" if dx < 0 else "")
+	if not ns.is_empty() and not ew.is_empty():
+		if absi(dx) >= absi(dy) * 2:
+			return ew
+		if absi(dy) >= absi(dx) * 2:
+			return ns
+		return ns + ew
+	return ns + ew
+
+
+func _build_compass_hint_text() -> String:
+	if _mode != ExploreMode.FIELD_GRID or _field_tiles.is_empty():
+		return ""
+	var nearest_outpost := Vector2i(-1, -1)
+	var nearest_outpost_dist: int = 9999
+	var remaining_outposts: int = 0
+	var nearest_goal := Vector2i(-1, -1)
+	var nearest_goal_dist: int = 9999
+	var goal_name: String = "출구"
+
+	for pos in _field_tiles:
+		var t: Dictionary = _field_tiles[pos]
+		var tt: int = int(t.get("type", FieldTileType.EMPTY))
+		var cleared: bool = bool(t.get("cleared", false))
+		var dist: int = absi(pos.x - _player_pos.x) + absi(pos.y - _player_pos.y)
+		if tt == FieldTileType.OUTPOST and not cleared:
+			remaining_outposts += 1
+			if dist < nearest_outpost_dist:
+				nearest_outpost_dist = dist
+				nearest_outpost = pos
+		elif (tt == FieldTileType.BOSS and not cleared) or tt == FieldTileType.EXIT:
+			if dist < nearest_goal_dist:
+				nearest_goal_dist = dist
+				nearest_goal = pos
+				goal_name = "보스" if (tt == FieldTileType.BOSS or not bool(t.get("boss_defeated", false))) else "출구"
+
+	var parts: PackedStringArray = []
+	if remaining_outposts > 0 and nearest_outpost.x >= 0:
+		parts.append("전초기지(%d): %s %d칸" % [remaining_outposts, _get_compass_direction_kr(_player_pos, nearest_outpost), nearest_outpost_dist])
+	else:
+		parts.append("전초기지: 모두 격파")
+	if nearest_goal.x >= 0:
+		parts.append("%s: %s %d칸" % [goal_name, _get_compass_direction_kr(_player_pos, nearest_goal), nearest_goal_dist])
+	return "🧭 " + " · ".join(parts)
+
+
+## 1칸 이동 실행: 매복 쿨다운 감소, 이전 타일 기탐사 매복 롤링, 시야 개방, 위협도 및 직군별 이동 피로도 반영
 func _execute_field_step_to(pos: Vector2i) -> String:
+	_ambush_cooldown_steps = maxi(0, _ambush_cooldown_steps - 1)
 	var prev_pos: Vector2i = _player_pos
+	_prev_field_pos = prev_pos
 	if _field_tiles.has(prev_pos):
 		var prev_tile: Dictionary = _field_tiles[prev_pos]
 		var prev_type: int = int(prev_tile.get("type", FieldTileType.EMPTY))
-		if bool(prev_tile.get("cleared", false)) and prev_type != FieldTileType.START and prev_type != FieldTileType.EXIT:
-			prev_tile["ambush_armed"] = (randf() < 0.10)
+		if _ambush_cooldown_steps <= 0 and bool(prev_tile.get("cleared", false)) and not _is_safe_zone_tile(prev_tile) and prev_type != FieldTileType.EXIT:
+			prev_tile["ambush_armed"] = (randf() < get_ambush_chance())
+		elif _is_safe_zone_tile(prev_tile):
+			prev_tile["ambush_armed"] = false
 
 	var tile: Dictionary = _field_tiles[pos]
 	_player_pos = pos
 	tile["visited"] = true
 	tile["identity_known"] = true
 	_reveal_around(pos)
-	_threat_level = mini(100, _threat_level + 5)
+	var step_threat: int = 3 if GlobalData.get_calendar_difficulty_mult() <= 1.15 else 4
+	_threat_level = mini(100, _threat_level + step_threat)
 	var f_changes: Array[Dictionary] = GlobalData.apply_party_move_fatigue()
 	var sample_note: String = ""
 	if not f_changes.is_empty():
@@ -1115,20 +1741,6 @@ func _execute_field_step_to(pos: Vector2i) -> String:
 	_refresh_all_ui()
 	call_deferred("_center_camera_on_player")
 	return sample_note
-
-
-func _on_ambush_choice_engage(pos: Vector2i, encounter_type: String) -> void:
-	_close_modal()
-	if _field_tiles.has(pos):
-		_field_tiles[pos]["ambush_armed"] = false
-	_execute_field_step_to(pos)
-	_pending_combat_context = "AMBUSH"
-	_launch_offense_combat(false, false, encounter_type)
-
-
-func _on_ambush_choice_evade(tile_lbl: String) -> void:
-	_close_modal()
-	_set_status("척후 감지로 [%s] 구역의 매복을 사전에 회피했습니다." % tile_lbl)
 
 
 func _trigger_supply_tile(tile: Dictionary) -> void:
@@ -1159,9 +1771,15 @@ func _trigger_treasure_tile(tile: Dictionary) -> void:
 	var sup_mult: float = float(exp_b.get("supply_bonus_mult", 1.0))
 	var gold_mult: float = float(exp_b.get("gold_bonus_mult", 1.0))
 	var gold_gain: int = roundi(float(randi_range(22, 48)) * sup_mult * gold_mult)
-	GlobalData.apply_deltas({"gold": gold_gain})
+	var fine_gain: int = 1 if randf() < 0.45 else 0
+	var treas_deltas: Dictionary = {"gold": gold_gain}
+	if fine_gain > 0:
+		treas_deltas["fine_food"] = fine_gain
+	GlobalData.apply_deltas(treas_deltas)
 
 	var reward_lines: PackedStringArray = ["골드 +%d" % gold_gain]
+	if fine_gain > 0:
+		reward_lines.append("★ 고급 식량 +%d (진귀한 보존 식자재)" % fine_gain)
 	# 소비 아이템 / 포션 1~2개 획득
 	if not DataManager.items.is_empty():
 		var item_rolls: int = 2 if randf() < 0.45 else 1
@@ -1183,6 +1801,270 @@ func _trigger_treasure_tile(tile: Dictionary) -> void:
 	_show_info_modal(
 		"★ 보물 상자 발견!",
 		"외곽 미궁에 숨겨진 보물 상자를 열었습니다!\n\n[획득 보상]\n• " + "\n• ".join(reward_lines)
+	)
+
+
+func _trigger_trap_tile(tile: Dictionary) -> void:
+	tile["cleared"] = true
+	var exp_b: Dictionary = GlobalData.get_party_exploration_bonuses()
+	var can_disarm: bool = bool(exp_b.get("trap_disarm", false)) or bool(exp_b.get("has_scout", false))
+	if can_disarm:
+		var mat_gain: int = randi_range(12, 22)
+		var gold_gain: int = randi_range(16, 30)
+		GlobalData.apply_deltas({"materials": mat_gain, "gold": gold_gain})
+		_save_field_state_to_global()
+		_refresh_field_grid_ui()
+		var who: String = str(exp_b.get("disarm_hero_name", ""))
+		var who_tag: String = who if not who.is_empty() else "척후/해체 전문가"
+		_set_status("⚙ [%s]의 사전 대응으로 함정 자동 해체! (자재 +%d, 골드 +%d)" % [who_tag, mat_gain, gold_gain])
+		_show_info_modal(
+			"⚙ 함정 자동 해체 성공!",
+			"[%s]의 함정 해체·정찰 능력으로 매설된 칼날 덫을 무사히 해체했습니다!\n\n• 부품 회수: 자재 +%d\n• 숨겨진 전리품: 골드 +%d" % [who_tag, mat_gain, gold_gain]
+		)
+		return
+
+	var is_early_year1: bool = GlobalData.get_calendar_difficulty_mult() <= 1.15
+	var trap_hp_ratio: float = 0.07 if is_early_year1 else 0.10
+	var trap_min_dmg: int = 3 if is_early_year1 else 4
+	var trap_fatigue: int = 4 if is_early_year1 else 6
+	var dmg_logs: PackedStringArray = []
+	for h in GlobalData.get_active_party_heroes():
+		var uid: int = int(h.get("uid", -1))
+		var cur_hp: int = int(h.get("hp", 0))
+		if uid <= 0 or cur_hp <= 0:
+			continue
+		var max_hp: int = maxi(1, roundi(GlobalData.get_effective_stat(h, "max_hp")))
+		var dmg: int = maxi(trap_min_dmg, roundi(float(max_hp) * trap_hp_ratio))
+		var new_hp: int = maxi(1, cur_hp - dmg)
+		GlobalData.set_hero_hp(uid, new_hp)
+		GlobalData.add_hero_fatigue(uid, trap_fatigue)
+		dmg_logs.append("%s: HP -%d (%d/%d), 피로 +%d" % [str(h.get("name", "영웅")), cur_hp - new_hp, new_hp, max_hp, trap_fatigue])
+
+	_save_field_state_to_global()
+	_refresh_all_ui()
+	_set_status("⚠ 함정 발동! 파티 전원 피해 및 피로도 +%d!" % trap_fatigue)
+	_show_info_modal(
+		"⚠ 함정 발동!",
+		"바닥의 숨겨진 가시 덫이 작동해 파티가 피해를 입었습니다!\n(TIP: 척후병·공병대장·연금술사·의적 동행 시 자동 해체)\n\n" + "\n".join(dmg_logs)
+	)
+
+
+func _trigger_gather_tile(tile: Dictionary) -> void:
+	tile["cleared"] = true
+	var exp_b: Dictionary = GlobalData.get_party_exploration_bonuses()
+	var sup_mult: float = float(exp_b.get("supply_bonus_mult", 1.0))
+	var race_gath: float = float(exp_b.get("race_gather_hunt_bonus_pct", 0.0))
+	var total_gath_mult: float = sup_mult * (1.0 + race_gath)
+	var wood_gain: int = roundi(float(randi_range(16, 28)) * total_gath_mult)
+	var stone_gain: int = roundi(float(randi_range(12, 22)) * total_gath_mult)
+	var gather_fine: int = 1 if randf() < minf(0.85, 0.35 + race_gath) else 0
+	var g_deltas: Dictionary = {"wood": wood_gain, "stone": stone_gain}
+	if gather_fine > 0:
+		g_deltas["fine_food"] = gather_fine
+	GlobalData.apply_deltas(g_deltas)
+
+	for h in GlobalData.get_active_party_heroes():
+		var uid: int = int(h.get("uid", -1))
+		if uid > 0 and int(h.get("hp", 0)) > 0:
+			GlobalData.add_hero_fatigue(uid, 2)
+
+	var potion_note: String = ""
+	if race_gath > 0.001:
+		potion_note += "\n• 종족 채집·사냥 보너스 적용 (+%d%%)" % roundi(race_gath * 100.0)
+	if gather_fine > 0:
+		potion_note += "\n• 야생 사냥감·특산 식자재 확보: 고급 식량 +%d" % gather_fine
+	var gather_item_pool: Array[String] = ["item_hp_potion_small", "item_hp_potion_large", "item_stamina_tonic", "item_party_elixir"]
+	var valid_items: Array[Dictionary] = []
+	for pid in gather_item_pool:
+		var tpl: Dictionary = DataManager.get_item(pid)
+		if not tpl.is_empty():
+			valid_items.append(tpl)
+	if valid_items.is_empty():
+		valid_items = DataManager.items
+	if not valid_items.is_empty():
+		var picked: Dictionary = valid_items[randi() % valid_items.size()]
+		GlobalData.add_item(str(picked.get("id", "")), 1)
+		potion_note += "\n• 약초·물자 회수: [%s] %s x1" % [str(picked.get("rarity", "N")), str(picked.get("name", "포션"))]
+
+	_save_field_state_to_global()
+	_refresh_all_ui()
+	_set_status("⛏ 자원 채집 완료! 목재 +%d, 석재 +%d%s" % [wood_gain, stone_gain, (", 고급 식량 +%d" % gather_fine) if gather_fine > 0 else ""])
+	_show_info_modal(
+		"⛏ 자원 채집지 수확!",
+		"폐허의 목재·광맥·약초 군락에서 건설 및 회복 물자를 채집했습니다. (파티 피로 +2)\n\n• 목재 +%d\n• 석재 +%d%s" % [wood_gain, stone_gain, potion_note]
+	)
+
+
+func _trigger_shrine_modal(pos: Vector2i, _tile: Dictionary) -> void:
+	var cur_gold: int = GlobalData.get_resource("gold")
+	var afflicted_uid: int = -1
+	var afflicted_name: String = ""
+	var afflicted_temp_name: String = ""
+	for h in GlobalData.get_active_party_heroes():
+		var negs: Array = GlobalData.get_hero_temperaments_by_category(h)["negative"]
+		if not negs.is_empty():
+			afflicted_uid = int(h.get("uid", -1))
+			afflicted_name = str(h.get("name", "영웅"))
+			afflicted_temp_name = str(GlobalData.get_temperament_info(str(negs[0])).get("name", str(negs[0])))
+			break
+	if afflicted_uid < 0:
+		for h in GlobalData.hero_roster:
+			var negs: Array = GlobalData.get_hero_temperaments_by_category(h)["negative"]
+			if not negs.is_empty():
+				afflicted_uid = int(h.get("uid", -1))
+				afflicted_name = str(h.get("name", "영웅"))
+				afflicted_temp_name = str(GlobalData.get_temperament_info(str(negs[0])).get("name", str(negs[0])))
+				break
+
+	var rare_items: Array[Dictionary] = []
+	for it in DataManager.items:
+		if str(it.get("rarity", "N")) in ["R", "SR", "SSR"]:
+			rare_items.append(it)
+	var shop_item: Dictionary = rare_items[randi() % rare_items.size()] if not rare_items.is_empty() else (DataManager.items[0] if not DataManager.items.is_empty() else {})
+	var shop_item_id: String = str(shop_item.get("id", ""))
+	var shop_item_label: String = "[%s] %s" % [str(shop_item.get("rarity", "R")), str(shop_item.get("name", "희귀 영약"))] if not shop_item.is_empty() else "희귀 소비 아이템"
+
+	var cure_label: String = "② 성수 정화 [골드 35]: %s의 [%s] 즉시 제거" % [afflicted_name, afflicted_temp_name] if afflicted_uid > 0 else "② 성수 정화 [골드 35]: (치료할 후유증 없음)"
+	var choices: Array[Dictionary] = [
+		{
+			"label": "①-A 피의 서약: 파티 전원 HP -10%% → 당일 던전 버프 (ATK +6, SPD +3)",
+			"disabled": false,
+			"action": _on_shrine_buff_hp.bind(pos),
+		},
+		{
+			"label": "①-B 황금 봉헌 [골드 30] → 당일 던전 버프 (ATK +6, SPD +3)",
+			"disabled": cur_gold < 30,
+			"action": _on_shrine_buff_gold.bind(pos),
+		},
+		{
+			"label": cure_label,
+			"disabled": (afflicted_uid <= 0) or (cur_gold < 35),
+			"action": _on_shrine_cure_trauma.bind(pos, afflicted_uid),
+		},
+		{
+			"label": "③ 방랑 상인 거래 [골드 30]: %s x1 구매" % shop_item_label,
+			"disabled": shop_item_id.is_empty() or (cur_gold < 30),
+			"action": _on_shrine_buy_item.bind(pos, shop_item_id),
+		},
+		{
+			"label": "떠나기 (나중에 다시 이용)",
+			"disabled": false,
+			"action": _close_modal,
+		},
+	]
+	_show_choice_modal(
+		"⛩ 고대의 제단 & 방랑 상인",
+		"고대의 신성 제단 곁에 떠돌이 상인이 진을 치고 있습니다.\n원하는 축복이나 거래를 선택하세요. (현재 보유 골드: %d)" % cur_gold,
+		choices
+	)
+
+
+func _on_shrine_buff_hp(pos: Vector2i) -> void:
+	if _field_tiles.has(pos):
+		_field_tiles[pos]["cleared"] = true
+	for h in GlobalData.get_active_party_heroes():
+		var uid: int = int(h.get("uid", -1))
+		var cur_hp: int = int(h.get("hp", 0))
+		if uid <= 0 or cur_hp <= 0:
+			continue
+		var max_hp: int = maxi(1, roundi(GlobalData.get_effective_stat(h, "max_hp")))
+		var cost_hp: int = maxi(2, roundi(float(max_hp) * 0.10))
+		GlobalData.set_hero_hp(uid, maxi(1, cur_hp - cost_hp))
+	_run_atk_bonus += 6
+	_run_spd_bonus += 3
+	GlobalData.dungeon_run_spd_bonus = _run_spd_bonus
+	_save_field_state_to_global()
+	_close_modal()
+	_show_info_modal("⛩ 피의 서약 완료!", "생명력을 바쳐 제단의 전투 축복을 받았습니다!\n당일 던전 내 아군 전원 ATK +6, SPD +3 (누적 ATK +%d, SPD +%d)" % [_run_atk_bonus, _run_spd_bonus])
+
+
+func _on_shrine_buff_gold(pos: Vector2i) -> void:
+	if not GlobalData.spend_resources({"gold": 30}):
+		return
+	if _field_tiles.has(pos):
+		_field_tiles[pos]["cleared"] = true
+	_run_atk_bonus += 6
+	_run_spd_bonus += 3
+	GlobalData.dungeon_run_spd_bonus = _run_spd_bonus
+	_save_field_state_to_global()
+	_close_modal()
+	_show_info_modal("⛩ 황금 봉헌 완료!", "제단에 공물을 바쳐 전투 축복을 얻었습니다!\n당일 던전 내 아군 전원 ATK +6, SPD +3 (누적 ATK +%d, SPD +%d)" % [_run_atk_bonus, _run_spd_bonus])
+
+
+func _on_shrine_cure_trauma(pos: Vector2i, hero_uid: int) -> void:
+	var res: Dictionary = GlobalData.cure_hero_negative_temperament(hero_uid, {"gold": 35})
+	if not bool(res.get("cured", false)):
+		return
+	if _field_tiles.has(pos):
+		_field_tiles[pos]["cleared"] = true
+	_save_field_state_to_global()
+	_close_modal()
+	_show_info_modal("⛩ 제단 성수 정화 완료!", "영웅의 [%s] 후유증(부정 기질)이 깨끗이 정화되었습니다!" % str(res.get("removed_name", "부정 기질")))
+
+
+func _on_shrine_buy_item(pos: Vector2i, item_id: String) -> void:
+	if item_id.is_empty() or not GlobalData.spend_resources({"gold": 30}):
+		return
+	GlobalData.add_item(item_id, 1)
+	if _field_tiles.has(pos):
+		_field_tiles[pos]["cleared"] = true
+	_save_field_state_to_global()
+	_close_modal()
+	var it: Dictionary = DataManager.get_item(item_id)
+	_show_info_modal("🎒 희귀 아이템 구매 완료!", "[%s] %s x1을 획득해 탐험 가방에 보관했습니다!" % [str(it.get("rarity", "R")), str(it.get("name", item_id))])
+
+
+func _open_vault_modal(pos: Vector2i, _tile: Dictionary) -> void:
+	var exp_b: Dictionary = GlobalData.get_party_exploration_bonuses()
+	var has_disarm: bool = bool(exp_b.get("trap_disarm", false))
+	var disarm_hero: String = str(exp_b.get("disarm_hero_name", "해체 전문가"))
+	var vault_cost := {"gold": 40, "materials": 20}
+	var can_pay: bool = GlobalData.can_afford(vault_cost)
+	var choices: Array[Dictionary] = []
+	if has_disarm:
+		choices.append({
+			"label": "★ [%s] 정밀 해정으로 무료 개방 (TRAP_DISARM 특성)" % disarm_hero,
+			"disabled": false,
+			"action": _on_vault_unlock_confirmed.bind(pos, true),
+		})
+	choices.append({
+		"label": "자물쇠 강제 개방 (골드 40, 자재 20 투입)",
+		"disabled": not can_pay,
+		"action": _on_vault_unlock_confirmed.bind(pos, false),
+	})
+	choices.append({
+		"label": "잠금 유지 · 돌아서기",
+		"disabled": false,
+		"action": _close_modal,
+	})
+	_show_choice_modal(
+		"🔒 잠긴 비밀 보관고",
+		"두꺼운 룬 자물쇠로 봉인된 고대 비밀 보관고입니다.\n일반 이동으로는 들어갈 수 없으며, 자원을 투입해 강제 개방하거나 TRAP_DISARM 특성 영웅(공병대장/연금술사/의적)이 무료로 해정해야 합니다.\n\n[예상 보상] SR/SSR 고등급 장비 확정 + 대량 골드·자재",
+		choices
+	)
+
+
+func _on_vault_unlock_confirmed(pos: Vector2i, is_free: bool) -> void:
+	var vault_cost := {"gold": 40, "materials": 20}
+	if not is_free:
+		if not GlobalData.spend_resources(vault_cost):
+			return
+	_close_modal()
+	if pos != _player_pos:
+		_execute_field_step_to(pos)
+	if _field_tiles.has(pos):
+		_field_tiles[pos]["cleared"] = true
+	var gold_gain: int = randi_range(60, 100)
+	var mat_gain: int = randi_range(25, 40)
+	GlobalData.apply_deltas({"gold": gold_gain, "materials": mat_gain})
+	var drop_tpl: Dictionary = _roll_high_tier_equipment_drop()
+	var eq_line: String = "\n• ★ 고등급 장비: [%s] %s" % [str(drop_tpl.get("rarity", "SR")), str(drop_tpl.get("name", "고등급 장비"))] if not drop_tpl.is_empty() else ""
+	_save_field_state_to_global()
+	_refresh_all_ui()
+	_set_status("🔓 비밀 보관고 개방 성공! 골드 +%d, 자재 +%d 획득" % [gold_gain, mat_gain])
+	_show_info_modal(
+		"🔓 비밀 보관고 전리품 획득!",
+		"%s으로 비밀 보관고를 열었습니다!\n\n[획득 전리품]\n• 골드 +%d\n• 자재 +%d%s" % ["해정 전문가의 손길" if is_free else "강제 돌파", gold_gain, mat_gain, eq_line]
 	)
 
 
@@ -1230,11 +2112,16 @@ func _open_exit_modal() -> void:
 func _enter_mini_rogue(portal_pos: Vector2i) -> void:
 	_mode = ExploreMode.MINI_ROGUE
 	_active_portal_pos = portal_pos
+	var mini_pool: Array[Dictionary] = _pick_matching_dungeons("MINI_ROGUE")
+	if not mini_pool.is_empty():
+		_active_mini_dungeon = mini_pool[randi() % mini_pool.size()]
+	_sync_active_dungeon_difficulty_bonus()
 	_rogue_nodes.clear()
 	_rogue_edges.clear()
 	_rogue_cleared_ids.clear()
 	_rogue_traveled_edges.clear()
 	_rogue_current_id = 0
+	_prev_rogue_node_id = -1
 
 	var depth: int = clampi(int(_active_mini_dungeon.get("depth", 5)), 4, 6)
 	var mid_layers: int = depth - 2
@@ -1290,6 +2177,7 @@ func _enter_mini_rogue(portal_pos: Vector2i) -> void:
 
 	_rogue_cleared_ids.append(0)
 	_build_rogue_views()
+	_save_mini_rogue_state_to_global()
 	_set_status("[%s] 진입 완료! 연결된 다음 분기 노드를 선택해 파밍하세요." % str(_active_mini_dungeon.get("name", "미니 던전")))
 	_refresh_all_ui()
 
@@ -1328,10 +2216,8 @@ func _get_rogue_node(node_id: int) -> Dictionary:
 
 
 func _build_rogue_views() -> void:
-	for child in lines_layer.get_children():
-		child.queue_free()
-	for child in nodes_layer.get_children():
-		child.queue_free()
+	GlobalData.clear_children(lines_layer)
+	GlobalData.clear_children(nodes_layer)
 	_rogue_node_views.clear()
 
 	for edge in _rogue_edges:
@@ -1408,9 +2294,11 @@ func _on_rogue_node_pressed(node_id: int) -> void:
 	if target.is_empty():
 		return
 
+	_prev_rogue_node_id = _rogue_current_id
 	_rogue_traveled_edges.append(Vector2i(_rogue_current_id, node_id))
 	_rogue_current_id = node_id
 	_threat_level = mini(100, _threat_level + 4)
+	_save_mini_rogue_state_to_global()
 	_refresh_all_ui()
 
 	match int(target["type"]):
@@ -1436,27 +2324,60 @@ func _on_rogue_node_pressed(node_id: int) -> void:
 # ==========================================
 func _launch_offense_combat(is_boss: bool, is_elite: bool, encounter_type: String = "NORMAL") -> void:
 	if not _has_deployable_hero():
-		_show_info_modal("출정 불가!", "전투에 나설 수 있는 영웅이 없습니다 (전원 탈진 또는 전투불능).\n마을로 귀환해 휴식하세요.")
+		_show_choice_modal(
+			"출정 불가!",
+			"전투에 나설 수 있는 영웅이 없습니다 (전원 탈진 또는 전투불능).\n마을로 귀환해 휴식하세요.",
+			[
+				{"label": "마을(정산)로 즉시 귀환", "action": _on_confirm_return_to_town},
+				{"label": "닫기", "action": _close_modal},
+			]
+		)
 		return
+
+	var threat_mult: float = float(get_threat_tier_info().get("enemy_mult", 1.0))
+	GlobalData.dungeon_threat_enemy_mult = threat_mult
+	GlobalData.dungeon_run_spd_bonus = _run_spd_bonus
+	combat_threat_prepared.emit(threat_mult, _threat_level)
 
 	if managed_externally:
 		combat_requested.emit(is_boss, _run_atk_bonus, _run_hp_bonus, is_elite, encounter_type)
 	else:
 		map_root.visible = false
 		offense_scene.visible = true
-		offense_scene.start_battle(is_boss, _run_atk_bonus, _run_hp_bonus, is_elite, encounter_type)
+		offense_scene.start_battle(is_boss, _run_atk_bonus, _run_hp_bonus, is_elite, encounter_type, threat_mult)
 
 
 func _on_offense_return_requested(victory: bool, is_boss: bool) -> void:
 	if not victory:
 		offense_scene.visible = false
 		map_root.visible = true
-		_set_status("전투 패배... 아군이 전멸했습니다.")
-		_refresh_all_ui()
+		_set_status("전투 패배 · 긴급 퇴각 완료! 파티가 부상 상태로 마을로 송환됩니다.")
+		_finish_dungeon_expedition()
 		return
 	on_external_combat_victory(is_boss)
 	offense_scene.visible = false
 	map_root.visible = true
+
+
+func _on_offense_retreat_requested() -> void:
+	on_external_combat_retreated()
+	offense_scene.visible = false
+	map_root.visible = true
+
+
+func on_external_combat_retreated() -> void:
+	_pending_combat_context = ""
+	if _mode == ExploreMode.FIELD_GRID:
+		if _prev_field_pos != Vector2i(-1, -1) and _field_tiles.has(_prev_field_pos):
+			_player_pos = _prev_field_pos
+		_save_field_state_to_global()
+		_set_status("전술 후퇴 완료! 직전 안전 타일로 물러났습니다. (파티 피로도 증가)")
+	else:
+		if _prev_rogue_node_id >= 0 and not _get_rogue_node(_prev_rogue_node_id).is_empty():
+			_rogue_current_id = _prev_rogue_node_id
+		_save_mini_rogue_state_to_global()
+		_set_status("미니 던전 전술 후퇴! 직전 분기 노드로 물러났습니다.")
+	_refresh_all_ui()
 
 
 func on_external_combat_victory(is_boss: bool) -> void:
@@ -1465,6 +2386,7 @@ func on_external_combat_victory(is_boss: bool) -> void:
 			_field_tiles[_player_pos]["cleared"] = true
 		if _pending_combat_context == "OUTPOST":
 			GlobalData.outpost_weakened_stacks += 1
+			GlobalData.complete_beginner_goal("goal_outpost")
 			# 전초기지 점령 시 정찰 조명탄(반경 2 시야 개방) + 인접 바위 장벽 1곳 붕괴로 비밀 우회로 개통
 			_reveal_around(_player_pos, 2)
 			var broken_note: String = ""
@@ -1486,9 +2408,10 @@ func on_external_combat_victory(is_boss: bool) -> void:
 				_field_tiles[_player_pos]["cleared"] = true
 			GlobalData.record_boss_defeated()
 			GlobalData.record_dungeon_cleared()
-			GlobalData.apply_deltas({"gold": 120, "materials": 45, "food": 25})
+			var boss_fine: int = 2
+			GlobalData.apply_deltas({"gold": 120, "materials": 45, "food": 25, "fine_food": boss_fine})
 			var boss_drop: Dictionary = _roll_high_tier_equipment_drop()
-			var b_msg: String = "귀환 포탈을 수호하던 던전 보스를 격파했습니다!\n대량 보상: 골드 +120, 자재 +45, 식량 +25"
+			var b_msg: String = "귀환 포탈을 수호하던 던전 보스를 격파했습니다!\n대량 보상: 골드 +120, 자재 +45, 일반 식량 +25, ★ 고급 식량 +%d" % boss_fine
 			if not DataManager.items.is_empty():
 				var sr_items: Array[Dictionary] = []
 				for it in DataManager.items:
@@ -1519,15 +2442,19 @@ func on_external_combat_victory(is_boss: bool) -> void:
 
 	if is_boss or _pending_combat_context == "ROGUE_BOSS":
 		_pending_combat_context = ""
+		GlobalData.clear_active_mini_dungeon_state()
 		GlobalData.record_boss_defeated()
 		GlobalData.record_dungeon_cleared()
+		var mini_fine: int = 1
+		GlobalData.apply_deltas({"fine_food": mini_fine})
 		var drop_tpl: Dictionary = _roll_equipment_drop(_active_mini_dungeon.get("drop_equipment_ids", []))
 		if _field_tiles.has(_active_portal_pos):
 			_field_tiles[_active_portal_pos]["cleared"] = true
 		_mode = ExploreMode.FIELD_GRID
+		_sync_active_dungeon_difficulty_bonus()
 		_save_field_state_to_global()
 		_refresh_all_ui()
-		var drop_msg: String = "미니 던전 [%s]의 최종 수호자를 격파하고 클리어했습니다!" % str(_active_mini_dungeon.get("name", "지하묘지"))
+		var drop_msg: String = "미니 던전 [%s]의 최종 수호자를 격파하고 클리어했습니다!\n★ 클리어 특전: 고급 식량 +%d" % [str(_active_mini_dungeon.get("name", "지하묘지")), mini_fine]
 		if not drop_tpl.is_empty():
 			drop_msg += "\n\n★ 클리어 보상 장비 획득:\n[%s] %s" % [str(drop_tpl.get("rarity", "N")), str(drop_tpl.get("name", ""))]
 		drop_msg += "\n\n바로 외곽 던전으로 복귀하거나 가방/포션으로 정비할 수 있습니다."
@@ -1545,6 +2472,7 @@ func on_external_combat_victory(is_boss: bool) -> void:
 	if _pending_combat_context == "ROGUE_ELITE":
 		_pending_combat_context = ""
 		var elite_drop: Dictionary = _roll_equipment_drop(_active_mini_dungeon.get("drop_equipment_ids", []))
+		_save_mini_rogue_state_to_global()
 		_refresh_all_ui()
 		if not elite_drop.is_empty():
 			_show_info_modal(
@@ -1556,6 +2484,7 @@ func on_external_combat_victory(is_boss: bool) -> void:
 		return
 
 	_pending_combat_context = ""
+	_save_mini_rogue_state_to_global()
 	_set_status("전투 승리! 다음 분기 노드를 선택하세요.")
 	_refresh_all_ui()
 
@@ -1698,16 +2627,28 @@ func _trigger_mystery_event(field_tile: Dictionary) -> void:
 	if not field_tile.is_empty():
 		field_tile["cleared"] = true
 		_save_field_state_to_global()
-	var events: Array[Dictionary] = DataManager.dungeon_events
+	var all_events: Array[Dictionary] = DataManager.dungeon_events
+	var cur_stage: int = TimeManager.get_event_stage() if TimeManager != null else 1
+	var events: Array[Dictionary] = []
+	for d_ev in all_events:
+		var min_s: int = int(d_ev.get("min_stage", 1))
+		var max_s: int = int(d_ev.get("max_stage", 99))
+		if cur_stage >= min_s and cur_stage <= max_s:
+			events.append(d_ev)
+	if events.is_empty():
+		events = all_events
 	if events.is_empty():
 		GlobalData.apply_deltas({"gold": 25})
 		_show_info_modal("? 미지 조우", "낡은 상자에서 골드 25를 발견했습니다.")
 		return
 
 	var ev: Dictionary = events[randi() % events.size()]
+	var ev_story_id: String = str(ev.get("story_id", "")).strip_edges()
 	var choices_data: Array = ev.get("choices", [])
 	if choices_data.is_empty():
 		_show_info_modal(str(ev.get("title", "? 이벤트")), str(ev.get("description", "")))
+		if not ev_story_id.is_empty():
+			GlobalData.request_story(ev_story_id)
 		return
 
 	var modal_choices: Array[Dictionary] = []
@@ -1733,6 +2674,52 @@ func _trigger_mystery_event(field_tile: Dictionary) -> void:
 			"label": btn_label,
 			"disabled": not can_pay,
 			"action": _on_mystery_choice_picked.bind(ch, cost),
+		})
+
+	var has_fine_food_choice: bool = false
+	for raw_ch in choices_data:
+		var ch_rew: Dictionary = (raw_ch as Dictionary).get("rewards", {})
+		if int(ch_rew.get("fine_food", 0)) > 0:
+			has_fine_food_choice = true
+			break
+	if not has_fine_food_choice:
+		var exp_b_ev: Dictionary = GlobalData.get_party_exploration_bonuses()
+		var has_hunter_bonus: bool = bool(exp_b_ev.get("has_scout", false))
+		var race_hunt_bonus: float = float(exp_b_ev.get("race_gather_hunt_bonus_pct", 0.0))
+		var has_race_hunt: bool = race_hunt_bonus > 0.001
+		var hunt_fine: int = 2 if (has_hunter_bonus or has_race_hunt) else 1
+		var hunt_food: int = 8 if has_race_hunt else 5
+		var hunt_fat: int = 4 if has_hunter_bonus else (5 if has_race_hunt else 6)
+		var race_tag: String = " [종족 사냥 보너스]" if has_race_hunt else ""
+		var hunt_ch: Dictionary = {
+			"text": "주변 야생 사냥 및 특산 채집 시도%s (고급 식량 +%d, 일반 식량 +%d, 피로도 +%d)" % [race_tag, hunt_fine, hunt_food, hunt_fat],
+			"rewards": {"fine_food": hunt_fine, "food": hunt_food},
+			"fatigue_delta": hunt_fat,
+			"result_text": "야생 사냥과 희귀 식자재 채집에 성공했습니다!%s (고급 식량 +%d, 일반 식량 +%d, 파티 피로도 +%d)" % [race_tag, hunt_fine, hunt_food, hunt_fat],
+		}
+		modal_choices.append({
+			"label": str(hunt_ch["text"]),
+			"disabled": false,
+			"action": _on_mystery_choice_picked.bind(hunt_ch, {}),
+		})
+
+	var has_refugee_choice: bool = false
+	for raw_ch in choices_data:
+		var ch_rew: Dictionary = (raw_ch as Dictionary).get("rewards", {})
+		if int(ch_rew.get("population", 0)) > 0:
+			has_refugee_choice = true
+			break
+	if not has_refugee_choice:
+		var escort_ch: Dictionary = {
+			"text": "고립된 유랑민 호송 (+인구 2명 성으로 편입, 파티 피로도 +5)",
+			"rewards": {"population": 2},
+			"fatigue_delta": 5,
+			"result_text": "고립된 유랑민 2명을 성으로 안전히 호송했습니다! (성내 인구 +2, 파티 피로도 +5)",
+		}
+		modal_choices.append({
+			"label": str(escort_ch["text"]),
+			"disabled": false,
+			"action": _on_mystery_choice_picked.bind(escort_ch, {}),
 		})
 
 	_show_choice_modal(str(ev.get("title", "? 이벤트")), str(ev.get("description", "")), modal_choices)
@@ -1766,6 +2753,17 @@ func _apply_event_choice_effects(ch: Dictionary) -> void:
 			_run_atk_bonus += int(val)
 		elif key == "hp_bonus":
 			_run_hp_bonus += int(val)
+		elif key == "population":
+			GlobalData.add_population(int(val), true)
+		elif key == "grant_item_id":
+			var it_id: String = str(val).strip_edges()
+			if not it_id.is_empty():
+				GlobalData.add_item(it_id, 1)
+				var it_tpl: Dictionary = DataManager.get_item(it_id)
+				drop_log += "\n아이템 획득: [%s] %s x1" % [str(it_tpl.get("rarity", "N")), str(it_tpl.get("name", it_id))]
+		elif key == "unrest":
+			if int(val) != 0:
+				GlobalData.add_rebellion_risk(int(val))
 		else:
 			res_deltas[key] = int(val)
 
@@ -1775,12 +2773,17 @@ func _apply_event_choice_effects(ch: Dictionary) -> void:
 	if f_delta < 0:
 		GlobalData.recover_all_roster_fatigue(absi(f_delta))
 	elif f_delta > 0:
-		for h in GlobalData.hero_roster:
+		var party_targets: Array[Dictionary] = GlobalData.get_active_party_heroes()
+		if party_targets.is_empty():
+			party_targets = GlobalData.hero_roster
+		for h in party_targets:
 			if int(h.get("hp", 0)) > 0:
 				GlobalData.add_hero_fatigue(int(h.get("uid", -1)), f_delta)
 
 	if _mode == ExploreMode.MINI_ROGUE and not _rogue_cleared_ids.has(_rogue_current_id):
 		_rogue_cleared_ids.append(_rogue_current_id)
+	if _mode == ExploreMode.MINI_ROGUE:
+		_save_mini_rogue_state_to_global()
 
 	GlobalData.record_event_resolved()
 	_close_modal()
@@ -1791,6 +2794,9 @@ func _apply_event_choice_effects(ch: Dictionary) -> void:
 	var result_text: String = raw_res if not raw_res.is_empty() else ("선택 완료! (%s)" % auto_summary if not auto_summary.is_empty() else "선택 결과를 적용했습니다.")
 	result_text += drop_log
 	_show_info_modal("이벤트 결과", result_text)
+	var ch_story_id: String = str(ch.get("story_id", "")).strip_edges()
+	if not ch_story_id.is_empty():
+		GlobalData.request_story(ch_story_id)
 
 
 func _trigger_camp_modal() -> void:
@@ -1826,26 +2832,33 @@ func _on_camp_rest_food(camp_cost: Dictionary) -> void:
 	var camp_mult: float = float(GlobalData.get_party_exploration_bonuses().get("camp_bonus_mult", 1.0))
 	var fat_rec: int = roundi(35.0 * camp_mult)
 	var hp_rec: int = roundi(20.0 * camp_mult)
+	var mp_rec: int = roundi(35.0 * camp_mult)
 	GlobalData.recover_all_roster_fatigue(fat_rec)
 	for h in GlobalData.hero_roster:
 		var uid: int = int(h.get("uid", -1))
 		if uid > 0 and int(h.get("hp", 0)) > 0:
 			var max_hp: int = roundi(GlobalData.get_effective_stat(h, "max_hp"))
 			GlobalData.set_hero_hp(uid, mini(max_hp, int(h.get("hp", 0)) + hp_rec))
+			GlobalData.restore_hero_mana(uid, mp_rec)
 	if not _rogue_cleared_ids.has(_rogue_current_id):
 		_rogue_cleared_ids.append(_rogue_current_id)
 	_close_modal()
-	_show_info_modal("야영 휴식 완료", "따뜻한 식사와 휴식으로 파티 피로도가 %d 감소하고 체력이 +%d 회복되었습니다!" % [fat_rec, hp_rec])
+	_show_info_modal("야영 휴식 완료", "따뜻한 식사와 휴식으로 파티 피로도가 %d 감소하고 체력 +%d · 마나 +%d 회복되었습니다!" % [fat_rec, hp_rec, mp_rec])
 
 
 func _on_camp_rest_free() -> void:
 	var camp_mult: float = float(GlobalData.get_party_exploration_bonuses().get("camp_bonus_mult", 1.0))
 	var fat_rec: int = roundi(15.0 * camp_mult)
+	var mp_free: int = roundi(18.0 * camp_mult)
 	GlobalData.recover_all_roster_fatigue(fat_rec)
+	for h in GlobalData.hero_roster:
+		var uid: int = int(h.get("uid", -1))
+		if uid > 0 and int(h.get("hp", 0)) > 0:
+			GlobalData.restore_hero_mana(uid, mp_free)
 	if not _rogue_cleared_ids.has(_rogue_current_id):
 		_rogue_cleared_ids.append(_rogue_current_id)
 	_close_modal()
-	_show_info_modal("간단한 휴식 완료", "잠시 숨을 고르며 파티 피로도가 %d 감소했습니다." % fat_rec)
+	_show_info_modal("간단한 휴식 완료", "잠시 숨을 고르며 파티 피로도가 %d 감소하고 마나가 +%d 회복되었습니다." % [fat_rec, mp_free])
 
 
 func _trigger_treasure_modal() -> void:
@@ -1856,22 +2869,35 @@ func _trigger_treasure_modal() -> void:
 	var gold_mult: float = float(exp_b.get("gold_bonus_mult", 1.0))
 	var gold_gain: int = roundi(float(randi_range(30, 55)) * sup_mult * gold_mult)
 	var mat_gain: int = roundi(float(randi_range(12, 22)) * sup_mult)
-	GlobalData.apply_deltas({"gold": gold_gain, "materials": mat_gain})
+	var mini_t_fine: int = 1 if randf() < 0.55 else 0
+	var mt_deltas: Dictionary = {"gold": gold_gain, "materials": mat_gain}
+	if mini_t_fine > 0:
+		mt_deltas["fine_food"] = mini_t_fine
+	GlobalData.apply_deltas(mt_deltas)
 	var drop_tpl: Dictionary = _roll_equipment_drop(_active_mini_dungeon.get("drop_equipment_ids", []))
-	var msg: String = "미니 던전의 보물 상자를 열었습니다!\n골드 +%d, 자재 +%d 획득!" % [gold_gain, mat_gain]
+	var fine_txt: String = (", ★ 고급 식량 +%d" % mini_t_fine) if mini_t_fine > 0 else ""
+	var msg: String = "미니 던전의 보물 상자를 열었습니다!\n골드 +%d, 자재 +%d%s 획득!" % [gold_gain, mat_gain, fine_txt]
 	if not drop_tpl.is_empty():
 		msg += "\n\n★ 파밍 장비 획득:\n[%s] %s" % [str(drop_tpl.get("rarity", "N")), str(drop_tpl.get("name", ""))]
 	_show_info_modal("보물 상자 발견!", msg)
 
 
 func _format_delta_dict(d: Dictionary) -> String:
-	var key_names := {"gold": "골드", "food": "식량", "materials": "자재", "morale": "사기", "wall_hp": "성벽HP", "wall_atk_bonus": "성벽화력", "drop_random_equip": "랜덤장비"}
+	var key_names := {"gold": "골드", "food": "일반 식량", "fine_food": "고급 식량", "materials": "자재", "wood": "목재", "stone": "석재", "population": "인구", "morale": "사기", "wall_hp": "성벽HP", "wall_atk_bonus": "성벽화력", "drop_random_equip": "랜덤장비"}
 	var parts: PackedStringArray = []
 	for k in d:
-		var lbl: String = str(key_names.get(str(k), str(k)))
-		if str(k) == "drop_random_equip":
+		var ks: String = str(k)
+		if ks == "unrest":
+			continue
+		var lbl: String = str(key_names.get(ks, ks))
+		if ks == "drop_random_equip":
 			if bool(d[k]):
 				parts.append(lbl)
+		elif ks == "grant_item_id":
+			var it_id: String = str(d[k]).strip_edges()
+			if not it_id.is_empty():
+				var it_tpl: Dictionary = DataManager.get_item(it_id)
+				parts.append("아이템:%s" % str(it_tpl.get("name", it_id)))
 		elif int(d[k]) != 0:
 			parts.append("%s %+d" % [lbl, int(d[k])])
 	return ", ".join(parts)
@@ -1881,8 +2907,7 @@ func _format_delta_dict(d: Dictionary) -> String:
 # 모달 제어
 # ==========================================
 func _clear_modal_choices() -> void:
-	for child in event_choices_vbox.get_children():
-		child.queue_free()
+	GlobalData.clear_children(event_choices_vbox)
 
 
 func _show_info_modal(title_text: String, desc_text: String) -> void:
@@ -1940,35 +2965,209 @@ func _refresh_all_ui() -> void:
 		_refresh_rogue_ui()
 
 
+func _on_header_summary_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_open_explore_detail_overlay()
+
+
+func _build_explore_detail_overlay() -> void:
+	if _explore_detail_overlay != null:
+		return
+	_explore_detail_overlay = ColorRect.new()
+	_explore_detail_overlay.name = "ExploreDetailOverlay"
+	_explore_detail_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_explore_detail_overlay.color = Color(0.02, 0.03, 0.06, 0.78)
+	_explore_detail_overlay.visible = false
+	_explore_detail_overlay.z_index = 45
+	add_child(_explore_detail_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_explore_detail_overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(700, 480)
+	panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.09, 0.11, 0.17, 0.98), AssetManager.COL_BORDER_GOLD, 10, 2, 0)
+	)
+	center.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 20)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	panel.add_child(margin)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	margin.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "던전 탐험 · 버프 및 패시브 상세"
+	hdr.add_theme_font_size_override("font_size", 19)
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.modulate = Color(0.98, 0.86, 0.48)
+	vb.add_child(hdr)
+
+	vb.add_child(HSeparator.new())
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = false
+	vb.add_child(scroll)
+
+	var body_vb := VBoxContainer.new()
+	body_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body_vb)
+
+	_explore_detail_body_label = Label.new()
+	_explore_detail_body_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_explore_detail_body_label.add_theme_font_size_override("font_size", 14)
+	_explore_detail_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body_vb.add_child(_explore_detail_body_label)
+
+	var close_btn := Button.new()
+	close_btn.custom_minimum_size = Vector2(0, 40)
+	close_btn.text = "닫기"
+	AssetManager.style_cta_button(close_btn, "slate", 7)
+	close_btn.pressed.connect(func() -> void: _explore_detail_overlay.visible = false)
+	vb.add_child(close_btn)
+
+
+func _build_explore_detail_text() -> String:
+	var exp_bonus: Dictionary = GlobalData.get_party_exploration_bonuses()
+	var tier_info: Dictionary = get_threat_tier_info()
+	var cal_mult: float = GlobalData.get_calendar_difficulty_mult()
+	var early_inv: float = GlobalData.get_early_game_inverse_mult()
+	var eff_text: String = GlobalData.format_effective_difficulty_text()
+	var eff_breakdown: String = " (달력 ×%.2f × 초반 역상수 ×%.2f)" % [cal_mult, early_inv] if GlobalData.is_early_game_protection_active() else ""
+	var res_pb: Dictionary = GlobalData.get_research_passive_bonuses()
+	var lines: PackedStringArray = [
+		"■ 탐험 지역 · 위협도",
+		"• 구역: %s (%s · 진입 %s)" % [
+			str(_active_field_dungeon.get("name", "외곽 미궁")),
+			"외곽 미궁" if _mode == ExploreMode.FIELD_GRID else "미니 파밍 던전",
+			str(ENTRY_DIR_LABELS.get(_entry_direction, _entry_direction)),
+		],
+		"• 위협도: %d / 100 %s  |  매복 확률: %.1f%%%s" % [
+			_threat_level,
+			str(tier_info["tag"]),
+			get_ambush_chance() * 100.0,
+			(" (매복 면역 %d보 남음)" % _ambush_cooldown_steps) if _ambush_cooldown_steps > 0 else "",
+		],
+		"• 위험 배율: %s%s  |  전초기지 약화: %d스택  |  활성 안전지대: %d곳" % [
+			eff_text,
+			eff_breakdown,
+			GlobalData.outpost_weakened_stacks,
+			_get_all_safe_zone_positions().size(),
+		],
+		"• 정찰 방위 나침반: %s" % (_build_compass_hint_text() if _mode == ExploreMode.FIELD_GRID else "미니 던전 내부 탐사 중"),
+		"• 다음 디펜스 예상 적 속성: [%s]" % GlobalData.get_upcoming_defense_elements_text(),
+		"",
+		"■ 원정대 버프 · 탐사 패시브",
+		"• 이번 탐험 누적 버프: ATK +%d  |  SPD +%d  |  HP +%d" % [_run_atk_bonus, _run_spd_bonus, _run_hp_bonus],
+		"• 탐색 시야 반경: %d칸 (연구소 +%d)  |  위험 감지: %s" % [
+			int(exp_bonus.get("vision_radius", 1)),
+			int(round(float(res_pb.get("dungeon_vision_bonus", 0.0)))),
+			"활성 (매복확률 -50%% · 진형혼란 면제 · 적 선제피해 -30%%)" if bool(exp_bonus.get("danger_sense", false)) else "비활성",
+		],
+		"• 파티 종족 탐험 특성: %s" % (
+			", ".join(exp_bonus.get("race_bonus_sources", PackedStringArray()))
+			if not (exp_bonus.get("race_bonus_sources", PackedStringArray()) as PackedStringArray).is_empty()
+			else "없음"
+		),
+		"• 연구소 피로도 경감: -%d%%  |  피로 규칙: 80+ [지침](ATK·SPD -15%%) / 100 [탈진](출전 불가)" % [
+			roundi(float(res_pb.get("fatigue_reduce_bonus", 0.0)) * 100.0),
+		],
+		"• 휴대 자원: 일반 식량 %d  |  고급 식량 %d개  |  골드 %dG" % [
+			GlobalData.get_resource("food"), GlobalData.get_resource("fine_food"), GlobalData.get_resource("gold")
+		],
+		"",
+		"■ 출정 파티 패시브 요약 (%d번 파티)" % (GlobalData.selected_party_index + 1),
+	]
+	for hero in GlobalData.get_active_party_heroes():
+		var eq_p: Array[Dictionary] = GlobalData.get_hero_equipment_passives(hero)
+		var eq_names: PackedStringArray = []
+		for ep in eq_p:
+			eq_names.append(str((ep["skill"] as Dictionary).get("name", "")))
+		var eq_str: String = "  |  장비패시브: " + ", ".join(eq_names) if not eq_names.is_empty() else ""
+		lines.append("• %s: [%s] %s%s" % [
+			str(hero.get("name", "영웅")),
+			str(hero.get("passive_name", "기본 소양")),
+			str(hero.get("passive_desc", "-")),
+			eq_str,
+		])
+	return "\n".join(lines)
+
+
+func _open_explore_detail_overlay() -> void:
+	if _explore_detail_overlay == null:
+		_build_explore_detail_overlay()
+	if _explore_detail_body_label != null:
+		_explore_detail_body_label.text = _build_explore_detail_text()
+	_explore_detail_overlay.visible = true
+
+
 func _refresh_header_labels() -> void:
 	var exp_bonus: Dictionary = GlobalData.get_party_exploration_bonuses()
 	if _mode == ExploreMode.FIELD_GRID:
 		title_label.text = str(_active_field_dungeon.get("name", "외곽 황무지 경계선"))
-		var sense_str: String = " · 매복감지" if bool(exp_bonus.get("danger_sense", false)) else ""
-		var dbg_str: String = " · [디버그 전체시야 ON]" if _debug_reveal_all else ""
-		mode_badge_label.text = "[외곽 미궁 · %s 진입 | %d번 파티 | 시야 %d칸%s%s]" % [
-			ENTRY_DIR_LABELS.get(_entry_direction, _entry_direction),
+		var sense_str: String = " · 감지" if bool(exp_bonus.get("danger_sense", false)) else ""
+		var dbg_str: String = " · [전체시야]" if _debug_reveal_all else ""
+		var compass_str: String = _build_compass_hint_text()
+		mode_badge_label.text = "[%d번 파티 · 시야 %d칸%s%s]%s" % [
 			GlobalData.selected_party_index + 1,
 			int(exp_bonus.get("vision_radius", 1)),
 			sense_str,
 			dbg_str,
+			("  " + compass_str) if not compass_str.is_empty() else "",
 		]
+		mode_badge_label.tooltip_text = "외곽 미궁 · %s 진입 | 밝혀진 빈 통로 클릭 시 빠른 이동 가능 | 클릭·[ⓘ 상세]로 상세 확인" % str(ENTRY_DIR_LABELS.get(_entry_direction, _entry_direction))
 		mode_badge_label.modulate = Color(0.55, 0.90, 1.0)
 	else:
 		title_label.text = str(_active_mini_dungeon.get("name", "붉은 지하묘지"))
-		mode_badge_label.text = "[2. 미니 파밍 던전 | %d번 파티]" % (GlobalData.selected_party_index + 1)
+		mode_badge_label.text = "[미니 던전 · %d번 파티]" % (GlobalData.selected_party_index + 1)
+		mode_badge_label.tooltip_text = "미니 파밍 던전 탐험 중"
 		mode_badge_label.modulate = Color(1.0, 0.72, 0.35)
 
-	threat_label.text = "위협도: %d/100 | 전초기지 약화: %d | 예상 디펜스 속성: [%s]" % [
+	var tier_info: Dictionary = get_threat_tier_info()
+	var cal_mult: float = GlobalData.get_calendar_difficulty_mult()
+	var early_inv: float = GlobalData.get_early_game_inverse_mult()
+	var eff_text: String = GlobalData.format_effective_difficulty_text()
+	threat_label.text = "위험 배율: %s  |  위협 %d/100 %s  |  전초기지 -%d" % [
+		eff_text,
 		_threat_level,
+		str(tier_info["tag"]),
 		GlobalData.outpost_weakened_stacks,
+	]
+	var inv_tip: String = "초반 보호 보정: 달력 ×%.2f × 초반 역상수 ×%.2f (21일차부터 1.00)\n" % [cal_mult, early_inv] if GlobalData.is_early_game_protection_active() else ""
+	var cd_tip: String = " (쿨다운 %d보)" % _ambush_cooldown_steps if _ambush_cooldown_steps > 0 else ""
+	threat_label.tooltip_text = "%s매복 확률: %.1f%%%s  |  활성 안전지대: %d곳  |  다음 디펜스 속성: [%s]\n(클릭 시 탐험 상세 창 열기)" % [
+		inv_tip,
+		get_ambush_chance() * 100.0,
+		cd_tip,
+		_get_all_safe_zone_positions().size(),
 		GlobalData.get_upcoming_defense_elements_text(),
 	]
-	buff_label.text = "탐험 버프: ATK +%d / HP +%d | 식량 %d | 골드 %d" % [
+	threat_label.modulate = tier_info["color"]
+
+	buff_label.text = "버프 ATK+%d · SPD+%d · HP+%d  |  식량 %d · 골드 %dG" % [
 		_run_atk_bonus,
+		_run_spd_bonus,
 		_run_hp_bonus,
 		GlobalData.get_resource("food"),
 		GlobalData.get_resource("gold"),
+	]
+	buff_label.tooltip_text = "일반 식량 %d · 고급 식량 %d개 · 골드 %dG\n시야 %d칸 · 매복감지 %s (클릭: 탐험 상세)" % [
+		GlobalData.get_resource("food"),
+		GlobalData.get_resource("fine_food"),
+		GlobalData.get_resource("gold"),
+		int(exp_bonus.get("vision_radius", 1)),
+		"ON" if bool(exp_bonus.get("danger_sense", false)) else "OFF",
 	]
 
 
@@ -1988,6 +3187,16 @@ func _get_field_tile_icon_key(t_type: FieldTileType, boss_done: bool, is_player:
 			return "tile_event"
 		FieldTileType.MINI_DUNGEON_PORTAL:
 			return "tile_portal"
+		FieldTileType.TRAP:
+			return "tile_trap"
+		FieldTileType.GATHER:
+			return "tile_gather"
+		FieldTileType.SHRINE:
+			return "tile_shrine"
+		FieldTileType.SAFE_ZONE:
+			return "tile_shrine"
+		FieldTileType.VAULT:
+			return "tile_vault"
 		FieldTileType.BOSS:
 			return "tile_boss"
 		FieldTileType.EXIT:
@@ -2020,8 +3229,9 @@ func _apply_void_tile_style(btn: Button) -> void:
 
 
 func _refresh_field_grid_ui() -> void:
-	var exp_bonus: Dictionary = GlobalData.get_party_exploration_bonuses()
-	var danger_sense: bool = bool(exp_bonus.get("danger_sense", false))
+	var cur_tile: Dictionary = _field_tiles.get(_player_pos, {})
+	var on_safe_zone: bool = _is_safe_zone_tile(cur_tile)
+	var safe_zone_count: int = _get_all_safe_zone_positions().size()
 	for pos in _field_tiles:
 		var tile: Dictionary = _field_tiles[pos]
 		var btn: Button = _field_buttons.get(pos)
@@ -2032,6 +3242,7 @@ func _refresh_field_grid_ui() -> void:
 		var is_revealed: bool = bool(tile["revealed"])
 		var is_cleared: bool = bool(tile["cleared"])
 		var t_type: FieldTileType = tile["type"]
+		var is_sz: bool = _is_safe_zone_tile(tile)
 
 		# 1) WALL 타일: 회색 장벽 버튼 대신 빈 공간(투명 공백 슬롯)으로 숨겨 던전 방과 통로 윤곽만 드러냄
 		if t_type == FieldTileType.WALL:
@@ -2069,26 +3280,49 @@ func _refresh_field_grid_ui() -> void:
 
 		var icon_key: String = _get_field_tile_icon_key(t_type, boss_done, is_player)
 		btn.icon = AssetManager.get_tile_icon(icon_key) if not icon_key.is_empty() else null
-		var ambush_sensed: bool = (is_cleared and danger_sense and bool(tile.get("ambush_armed", false)) and not is_player)
 
 		if is_player:
-			btn.text = "★ 현재 위치\n[%s]" % type_label
-			_apply_field_tile_style(btn, COLOR_PLAYER_TILE.darkened(0.18), Color(0.45, 0.92, 1.0, 1.0), 2)
-			btn.disabled = _awaiting_modal or (t_type != FieldTileType.MINI_DUNGEON_PORTAL and t_type != FieldTileType.EXIT)
+			if is_sz:
+				var rest_avail: bool = not bool(tile.get("safe_rest_used", false))
+				var sz_sub: String = "정비·텔레포트" if (rest_avail and safe_zone_count >= 2) else ("소규모 정비" if rest_avail else ("텔레포트" if safe_zone_count >= 2 else type_label))
+				btn.text = "✦ 현재 위치\n[%s]" % sz_sub
+				_apply_field_tile_style(btn, Color(0.14, 0.44, 0.72, 1.0), Color(0.45, 0.96, 1.0, 1.0), 3)
+				btn.disabled = _awaiting_modal
+			else:
+				btn.text = "★ 현재 위치\n[%s]" % type_label
+				_apply_field_tile_style(btn, COLOR_PLAYER_TILE.darkened(0.18), Color(0.45, 0.92, 1.0, 1.0), 2)
+				var can_reclick: bool = (t_type == FieldTileType.MINI_DUNGEON_PORTAL or t_type == FieldTileType.EXIT or ((t_type == FieldTileType.SHRINE or t_type == FieldTileType.VAULT) and not is_cleared))
+				btn.disabled = _awaiting_modal or (not can_reclick)
 		elif dist == 1:
-			var status_tag: String = "⚠ 매복 감지!" if ambush_sensed else ("(정리됨)" if is_cleared else ("▶ 보스전" if t_type == FieldTileType.EXIT else "▶ 이동"))
-			btn.text = "%s\n%s" % [type_label, status_tag]
-			var fill_adj: Color = Color(0.42, 0.24, 0.18, 0.95) if ambush_sensed else (COLOR_CLEARED_TILE if is_cleared else tile_color.darkened(0.22))
-			var bord_adj: Color = Color(1.0, 0.55, 0.25, 1.0) if ambush_sensed else (Color(0.32, 0.42, 0.36) if is_cleared else AssetManager.COL_BORDER_GOLD)
-			_apply_field_tile_style(btn, fill_adj, bord_adj, 2 if (not is_cleared or ambush_sensed) else 1)
-			btn.disabled = _awaiting_modal
+			if t_type == FieldTileType.SAFE_ZONE:
+				btn.text = "✦ 안전지대(결계)\n▶ 이동"
+				_apply_field_tile_style(btn, Color(0.14, 0.46, 0.76, 0.96), Color(0.46, 0.92, 1.0, 1.0), 2)
+				btn.disabled = _awaiting_modal
+			else:
+				var status_tag: String = "(정리됨)" if is_cleared else ("🔒 해정/개방" if t_type == FieldTileType.VAULT else ("▶ 보스전" if t_type == FieldTileType.EXIT else "▶ 이동"))
+				btn.text = "%s\n%s" % [type_label, status_tag]
+				var fill_adj: Color = COLOR_CLEARED_TILE if is_cleared else tile_color.darkened(0.22)
+				var bord_adj: Color = Color(0.32, 0.42, 0.36) if is_cleared else AssetManager.COL_BORDER_GOLD
+				_apply_field_tile_style(btn, fill_adj, bord_adj, 2 if not is_cleared else 1)
+				btn.disabled = _awaiting_modal
 		else:
-			var far_tag: String = "⚠ 매복 감지" if ambush_sensed else ("(완료)" if is_cleared else "(식별됨)")
-			btn.text = "%s\n%s" % [type_label, far_tag]
-			var fill_far: Color = Color(0.36, 0.20, 0.16, 0.90) if ambush_sensed else (COLOR_CLEARED_TILE if is_cleared else tile_color.darkened(0.38))
-			var bord_far: Color = Color(0.95, 0.50, 0.22, 0.85) if ambush_sensed else Color(0.24, 0.28, 0.36, 0.8)
-			_apply_field_tile_style(btn, fill_far, bord_far, 1)
-			btn.disabled = true
+			var can_teleport_here: bool = on_safe_zone and is_sz and safe_zone_count >= 2
+			var can_fast_travel: bool = _is_tile_safe_for_fast_travel(tile)
+			if can_teleport_here:
+				btn.text = "✦ %s\n⚡ 텔레포트" % type_label
+				_apply_field_tile_style(btn, Color(0.14, 0.48, 0.80, 0.96), Color(0.50, 0.96, 1.0, 1.0), 2)
+				btn.disabled = _awaiting_modal
+			elif t_type == FieldTileType.SAFE_ZONE:
+				btn.text = "✦ 안전지대(결계)\n(안전 구역)"
+				_apply_field_tile_style(btn, Color(0.12, 0.36, 0.62, 0.92), Color(0.42, 0.82, 1.0, 0.90), 2)
+				btn.disabled = _awaiting_modal
+			else:
+				var far_tag: String = "(완료)" if is_cleared else "(식별됨)"
+				btn.text = "%s\n%s" % [type_label, far_tag]
+				var fill_far: Color = COLOR_CLEARED_TILE if is_cleared else tile_color.darkened(0.38)
+				var bord_far: Color = Color(0.24, 0.28, 0.36, 0.8)
+				_apply_field_tile_style(btn, fill_far, bord_far, 1)
+				btn.disabled = _awaiting_modal or (not can_fast_travel)
 
 		if _debug_reveal_all and not is_revealed:
 			btn.modulate = Color(0.68, 0.78, 0.95, 0.72)
@@ -2206,12 +3440,36 @@ func _refresh_rogue_ui() -> void:
 
 
 func _refresh_party_hud() -> void:
-	for child in party_status_hbox.get_children():
-		child.queue_free()
+	GlobalData.clear_children(party_status_hbox)
 
 	for hero in GlobalData.get_active_party_heroes():
 		var card := PanelContainer.new()
 		card.custom_minimum_size = Vector2(276, 86)
+		card.mouse_filter = Control.MOUSE_FILTER_PASS
+		var h_ad: int = roundi(GlobalData.get_effective_stat(hero, "ad"))
+		var h_ap: int = roundi(GlobalData.get_effective_stat(hero, "ap"))
+		var h_def: int = roundi(GlobalData.get_effective_stat(hero, "def"))
+		var h_spd: int = roundi(GlobalData.get_effective_stat(hero, "speed"))
+		var eq_p_list: Array[Dictionary] = GlobalData.get_hero_equipment_passives(hero)
+		var eq_tip_lines: PackedStringArray = []
+		for ep in eq_p_list:
+			var sk: Dictionary = ep["skill"]
+			eq_tip_lines.append("• [장비] %s: %s" % [str(sk.get("name", "")), str(sk.get("description", ""))])
+		card.tooltip_text = (
+			"[%s][Lv.%d] %s (%s)\n"
+			+ "스탯: AD %d · AP %d · DEF %d · SPD %d\n"
+			+ "패시브 [%s]: %s%s\n"
+			+ "피로 규칙: 80+ [지침](ATK·SPD -15%%) / 100 [탈진](출전 불가)"
+		) % [
+			DataManager.normalize_rarity(hero.get("rarity", "N")),
+			int(hero.get("level", 1)),
+			str(hero.get("name", "영웅")),
+			str(hero.get("job_class", "")),
+			h_ad, h_ap, h_def, h_spd,
+			str(hero.get("passive_name", "기본 소양")),
+			str(hero.get("passive_desc", "-")),
+			("\n" + "\n".join(eq_tip_lines)) if not eq_tip_lines.is_empty() else "",
+		]
 
 		var margin := MarginContainer.new()
 		margin.add_theme_constant_override("margin_left", 8)
@@ -2235,6 +3493,8 @@ func _refresh_party_hud() -> void:
 
 		var hp: int = int(hero.get("hp", 0))
 		var max_hp: int = maxi(1, roundi(GlobalData.get_effective_stat(hero, "max_hp")))
+		var mp: int = int(hero.get("mana", 0))
+		var max_mp: int = maxi(0, roundi(GlobalData.get_effective_stat(hero, "max_mana")))
 		var fatigue: int = int(hero.get("fatigue", 0))
 		var f_state: String = GlobalData.get_hero_fatigue_state_label(hero)
 
@@ -2245,8 +3505,9 @@ func _refresh_party_hud() -> void:
 
 		var hp_lbl := Label.new()
 		hp_lbl.add_theme_font_size_override("font_size", 10)
-		hp_lbl.text = "HP %d/%d  |  피로 %d%% [%s]" % [hp, max_hp, fatigue, f_state]
-		if GlobalData.is_hero_exhausted(hero):
+		var crit_inj_tag: String = " [중상]" if GlobalData.is_hero_critically_injured(hero) else (" [전투불능]" if hp <= 0 else "")
+		hp_lbl.text = "HP %d/%d | MP %d/%d%s\n피로 %d%% [%s]" % [hp, max_hp, mp, max_mp, crit_inj_tag, fatigue, f_state]
+		if hp <= 0 or GlobalData.is_hero_critically_injured(hero) or GlobalData.is_hero_exhausted(hero):
 			hp_lbl.modulate = Color(1.0, 0.35, 0.35)
 		elif GlobalData.is_hero_tired(hero):
 			hp_lbl.modulate = Color(1.0, 0.72, 0.30)
@@ -2284,15 +3545,22 @@ func _open_bag_overlay() -> void:
 
 
 func _close_bag_overlay() -> void:
+	var header_panel: PanelContainer = get_node_or_null("MapRoot/HeaderPanel") as PanelContainer
+	if header_panel != null:
+		header_panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.96), AssetManager.COL_BORDER_GOLD, 8, 2, 0))
+	AssetManager.style_cta_button(dungeon_bag_button, "emerald", 6)
+	AssetManager.style_cta_button(calendar_button, "azure", 6)
+	AssetManager.style_cta_button(center_camera_button, "azure", 6)
+	AssetManager.style_cta_button(regenerate_button, "slate", 6)
+	AssetManager.style_cta_button(return_button, "gold", 6)
+
 	bag_overlay.visible = false
 	_refresh_all_ui()
 
 
 func _refresh_bag_overlay() -> void:
-	for child in bag_hero_hbox.get_children():
-		child.queue_free()
-	for child in bag_items_vbox.get_children():
-		child.queue_free()
+	GlobalData.clear_children(bag_hero_hbox)
+	GlobalData.clear_children(bag_items_vbox)
 
 	var party: Array[Dictionary] = GlobalData.get_active_party_heroes()
 	if _bag_target_hero_uid < 0 or GlobalData.get_hero_by_uid(_bag_target_hero_uid).is_empty():
@@ -2302,13 +3570,17 @@ func _refresh_bag_overlay() -> void:
 	for h in party:
 		var uid: int = int(h.get("uid", -1))
 		var max_hp: int = maxi(1, roundi(GlobalData.get_effective_stat(h, "max_hp")))
+		var max_mp: int = maxi(0, roundi(GlobalData.get_effective_stat(h, "max_mana")))
+		var h_mp: int = int(h.get("mana", max_mp))
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(0, 44)
 		b.add_theme_font_size_override("font_size", 12)
 		var sel: bool = (uid == _bag_target_hero_uid)
-		b.text = "%s%s\nHP %d/%d | 피로 %d%%" % ["▶ " if sel else "", str(h.get("name", "영웅")), int(h.get("hp", 0)), max_hp, int(h.get("fatigue", 0))]
-		b.modulate = Color(0.55, 0.92, 1.0) if sel else Color.WHITE
+		var h_hp: int = int(h.get("hp", 0))
+		var status_tag: String = " [중상]" if GlobalData.is_hero_critically_injured(h) else (" [전투불능]" if h_hp <= 0 else "")
+		b.text = "%s%s%s\nHP %d/%d | MP %d/%d | 피로 %d%%" % ["▶ " if sel else "", str(h.get("name", "영웅")), status_tag, h_hp, max_hp, h_mp, max_mp, int(h.get("fatigue", 0))]
+		b.modulate = Color(0.55, 0.92, 1.0) if sel else (Color(1.0, 0.45, 0.45) if h_hp <= 0 else Color.WHITE)
 		b.pressed.connect(_on_bag_hero_selected.bind(uid))
 		bag_hero_hbox.add_child(b)
 
@@ -2322,27 +3594,54 @@ func _refresh_bag_overlay() -> void:
 
 	for it in owned_items:
 		var iid: String = str(it.get("id", ""))
+		var r: String = DataManager.normalize_rarity(it.get("rarity", "N"))
+		var r_col: Color = DataManager.get_rarity_color(r)
+		var cnt: int = int(it.get("count", 0))
+
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.tooltip_text = "우클릭 · 더블클릭 · 길게 누르기 또는 [ⓘ] 클릭으로 상세 효과 확인"
+		card.add_theme_stylebox_override(
+			"panel",
+			AssetManager.make_panel_style(Color(0.09, 0.11, 0.17, 0.94), Color(r_col.r, r_col.g, r_col.b, 0.55), 6, 1, 0)
+		)
+		var margin := MarginContainer.new()
+		margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		margin.add_theme_constant_override("margin_left", 10)
+		margin.add_theme_constant_override("margin_top", 7)
+		margin.add_theme_constant_override("margin_right", 10)
+		margin.add_theme_constant_override("margin_bottom", 7)
+		card.add_child(margin)
+
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 8)
+		margin.add_child(row)
 
 		var lbl := Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.add_theme_font_size_override("font_size", 13)
-		lbl.text = "[%s] %s (보유 %d개)\n%s" % [
-			str(it.get("rarity", "N")),
-			str(it.get("name", iid)),
-			int(it.get("count", 0)),
-			str(it.get("description", "")),
-		]
+		lbl.modulate = r_col.lightened(0.18)
+		lbl.text = "[%s] %s  (보유 %d개)" % [r, str(it.get("name", iid)), cnt]
 		row.add_child(lbl)
 
+		var inspect_cb: Callable = func() -> void:
+			GlobalData.show_item_detail_popup(it, cnt)
+		GlobalData.bind_inspect_interaction(card, inspect_cb)
+		row.add_child(GlobalData.create_inspect_icon_button(inspect_cb))
+
 		var use_btn := Button.new()
-		use_btn.custom_minimum_size = Vector2(140, 42)
+		use_btn.custom_minimum_size = Vector2(118, 38)
+		use_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		use_btn.text = "사용"
+		AssetManager.style_cta_button(use_btn, "emerald", 6)
 		use_btn.pressed.connect(_on_dungeon_use_item_pressed.bind(iid))
 		row.add_child(use_btn)
-		bag_items_vbox.add_child(row)
+		bag_items_vbox.add_child(card)
 
 
 func _on_bag_hero_selected(uid: int) -> void:
@@ -2367,9 +3666,25 @@ func _on_dungeon_use_item_pressed(item_id: String) -> void:
 	var itype: String = str(it.get("item_type", "HEAL_HP"))
 	var pwr: float = float(it.get("power", 30.0))
 
-	if itype == "HEAL_HP":
+	if itype == "REVIVE_ALLY":
 		var hero: Dictionary = GlobalData.get_hero_by_uid(_bag_target_hero_uid)
 		if hero.is_empty():
+			return
+		if int(hero.get("hp", 0)) > 0:
+			bag_status_label.text = "%s은(는) 전투 불능(HP 0) 상태가 아닙니다." % str(hero.get("name", ""))
+			bag_status_label.modulate = Color(1.0, 0.78, 0.35)
+			return
+		if not GlobalData.consume_item(item_id, 1):
+			return
+		var rev_hp: int = GlobalData.revive_hero(_bag_target_hero_uid, pwr, true)
+		bag_status_label.text = "[%s] 사용! %s이(가) HP %d로 소생하며 중상이 해제되었습니다!" % [str(it.get("name", "")), str(hero.get("name", "")), rev_hp]
+	elif itype == "HEAL_HP":
+		var hero: Dictionary = GlobalData.get_hero_by_uid(_bag_target_hero_uid)
+		if hero.is_empty():
+			return
+		if int(hero.get("hp", 0)) <= 0:
+			bag_status_label.text = "%s은(는) 전투 불능(HP 0) 상태입니다. [구호의 성수]로 먼저 소생시키세요." % str(hero.get("name", ""))
+			bag_status_label.modulate = Color(1.0, 0.55, 0.40)
 			return
 		var max_hp: int = roundi(GlobalData.get_effective_stat(hero, "max_hp"))
 		if int(hero.get("hp", 0)) >= max_hp:
@@ -2388,12 +3703,79 @@ func _on_dungeon_use_item_pressed(item_id: String) -> void:
 			if int(h.get("hp", 0)) > 0:
 				GlobalData.heal_hero(uid, int(round(pwr)))
 		bag_status_label.text = "[%s] 사용! 파티 전원 체력 +%d 회복." % [str(it.get("name", "")), int(round(pwr))]
+	elif itype == "RESTORE_MANA":
+		var hero: Dictionary = GlobalData.get_hero_by_uid(_bag_target_hero_uid)
+		if hero.is_empty():
+			return
+		var max_mp: int = maxi(0, roundi(GlobalData.get_effective_stat(hero, "max_mana")))
+		if int(hero.get("mana", 0)) >= max_mp:
+			bag_status_label.text = "%s은(는) 이미 최대 마나입니다." % str(hero.get("name", ""))
+			bag_status_label.modulate = Color(1.0, 0.78, 0.35)
+			return
+		if not GlobalData.consume_item(item_id, 1):
+			return
+		var mp_gained: int = GlobalData.restore_hero_mana(_bag_target_hero_uid, int(round(pwr)))
+		bag_status_label.text = "[%s] 사용! %s 마나 +%d 회복." % [str(it.get("name", "")), str(hero.get("name", "")), mp_gained]
+	elif itype == "RESTORE_ALL_MANA":
+		if not GlobalData.consume_item(item_id, 1):
+			return
+		for h in GlobalData.get_active_party_heroes():
+			var uid: int = int(h.get("uid", -1))
+			if int(h.get("hp", 0)) > 0:
+				GlobalData.restore_hero_mana(uid, int(round(pwr)))
+		bag_status_label.text = "[%s] 사용! 파티 전원 마나 +%d 회복." % [str(it.get("name", "")), int(round(pwr))]
+	elif itype == "RESTORE_HP_MANA":
+		var hero: Dictionary = GlobalData.get_hero_by_uid(_bag_target_hero_uid)
+		if hero.is_empty():
+			return
+		if int(hero.get("hp", 0)) <= 0:
+			bag_status_label.text = "%s은(는) 전투 불능(HP 0) 상태입니다." % str(hero.get("name", ""))
+			bag_status_label.modulate = Color(1.0, 0.55, 0.40)
+			return
+		if not GlobalData.consume_item(item_id, 1):
+			return
+		var h_g: int = GlobalData.heal_hero(_bag_target_hero_uid, int(round(pwr)))
+		var m_g: int = GlobalData.restore_hero_mana(_bag_target_hero_uid, int(round(pwr * 0.7)))
+		bag_status_label.text = "[%s] 사용! %s 체력 +%d · 마나 +%d 회복." % [str(it.get("name", "")), str(hero.get("name", "")), h_g, m_g]
 	elif itype == "RECOVER_FATIGUE":
 		if not GlobalData.consume_item(item_id, 1):
 			return
 		for h in GlobalData.get_active_party_heroes():
 			GlobalData.recover_hero_fatigue(int(h.get("uid", -1)), int(round(pwr)))
 		bag_status_label.text = "[%s] 사용! 파티 전원 피로도 -%d 감소." % [str(it.get("name", "")), int(round(pwr))]
+	elif itype == "PLACE_SAFE_ZONE":
+		if _mode != ExploreMode.FIELD_GRID:
+			bag_status_label.text = "외곽 미궁 필드에서만 휴대용 결계석을 설치할 수 있습니다."
+			bag_status_label.modulate = Color(1.0, 0.72, 0.35)
+			return
+		var cur_tile: Dictionary = _field_tiles.get(_player_pos, {})
+		var cur_type: int = int(cur_tile.get("type", FieldTileType.WALL))
+		var can_place: bool = (
+			not cur_tile.is_empty()
+			and cur_type != FieldTileType.START
+			and cur_type != FieldTileType.SAFE_ZONE
+			and cur_type != FieldTileType.EXIT
+			and cur_type != FieldTileType.MINI_DUNGEON_PORTAL
+			and cur_type != FieldTileType.WALL
+			and (cur_type == FieldTileType.EMPTY or bool(cur_tile.get("cleared", false)))
+		)
+		if not can_place:
+			bag_status_label.text = "현재 위치에는 결계석을 설치할 수 없습니다. (빈 통로 또는 정리 완료 구역에서만 설치 가능)"
+			bag_status_label.modulate = Color(1.0, 0.72, 0.35)
+			return
+		if not GlobalData.consume_item(item_id, 1):
+			return
+		cur_tile["type"] = FieldTileType.SAFE_ZONE
+		cur_tile["cleared"] = true
+		cur_tile["identity_known"] = true
+		cur_tile["ambush_armed"] = false
+		cur_tile["safe_rest_used"] = false
+		_save_field_state_to_global()
+		_refresh_field_grid_ui()
+		_refresh_header_labels()
+		var sz_cnt: int = _get_all_safe_zone_positions().size()
+		bag_status_label.text = "✦ [%s] 설치 완료! 영구 안전지대(결계)가 생성되었습니다. (연결 안전지대 %d곳)" % [str(it.get("name", "휴대용 결계석")), sz_cnt]
+		_set_status("✦ 현재 위치에 영구 안전지대(결계)를 설치했습니다! 타일 클릭으로 소규모 정비·텔레포트를 이용하세요.")
 	bag_status_label.modulate = Color(0.55, 0.95, 0.65)
 	_refresh_party_hud()
 	_refresh_bag_overlay()

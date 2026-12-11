@@ -3,9 +3,12 @@ extends Node
 
 const BUFF_TYPES: PackedStringArray = [
 	"BUFF_ATK",
+	"BUFF_AD",
+	"BUFF_AP",
 	"BUFF_DEF",
 	"BUFF_SPEED",
 	"BUFF_SPEED_FLAT",
+	"BUFF_MANA_REGEN",
 	"BUFF_DMG_BONUS",
 	"BUFF_CRIT_RATE",
 	"BUFF_CRIT_DMG",
@@ -15,6 +18,8 @@ const BUFF_TYPES: PackedStringArray = [
 	"VANGUARD_INIT_SPD",
 	"KILL_SPD_BOOST",
 	"SHIELD",
+	"TAUNT",
+	"GUARD",
 	"REFLECT",
 	"EXPLODE_ON_DEATH",
 	"VISION_UP",
@@ -27,15 +32,22 @@ const DEBUFF_TYPES: PackedStringArray = [
 	"STUN",
 	"SLOW",
 	"DEF_DOWN",
+	"SILENCE",
+	"ATK_DOWN",
+	"AD_DOWN",
+	"AP_DOWN",
 ]
 
 const EFFECT_LABELS: Dictionary = {
 	"DAMAGE": "피해",
 	"HEAL": "회복",
 	"SHIELD": "보호막",
-	"BUFF_ATK": "공격력 증가",
+	"BUFF_ATK": "공격력(AD/AP) 증가",
+	"BUFF_AD": "물리공격(AD) 증가",
+	"BUFF_AP": "마법공격(AP) 증가",
 	"BUFF_DEF": "방어력 증가",
 	"BUFF_SPEED": "속도 증가",
+	"BUFF_MANA_REGEN": "마나 재생 증가",
 	"BUFF_DMG_BONUS": "피해량 증가",
 	"BUFF_CRIT_RATE": "치명타 확률 증가",
 	"BUFF_CRIT_DMG": "치명타 피해 증가",
@@ -56,6 +68,14 @@ const EFFECT_LABELS: Dictionary = {
 	"VANGUARD_INIT_SPD": "선봉 기동(+SPD)",
 	"KILL_SPD_BOOST": "근위 처치 가속(+SPD)",
 	"DMG_REDUCE": "보호 가호(피해 감소)",
+	"TAUNT": "도발",
+	"GUARD": "호위",
+	"SILENCE": "침묵",
+	"ATK_DOWN": "공격력(AD/AP) 감소",
+	"AD_DOWN": "물리공격(AD) 감소",
+	"AP_DOWN": "마법공격(AP) 감소",
+	"ACTION_ADVANCE": "턴 가속",
+	"ACTION_DELAY": "턴 지연",
 	"VISION_UP": "탐색 시야 반경 증가(+칸)",
 	"DANGER_SENSE": "매복/위험 사전 감지",
 }
@@ -86,14 +106,38 @@ func get_effective_stat(unit: Dictionary, stat_name: String) -> float:
 	match stat_name:
 		"max_hp":
 			return maxf(1.0, float(unit.get("max_hp", 50)) + float(passives.get("max_hp", 0.0)) + float(ranks.get("max_hp", 0.0)))
-		"atk":
-			var base_atk: float = float(unit.get("atk", 15)) + float(passives.get("atk", 0.0)) + float(ranks.get("atk", 0.0))
-			var atk_pct: float = 0.0
+		"max_mana":
+			return maxf(0.0, float(unit.get("max_mana", 80)) + float(passives.get("max_mana", 0.0)))
+		"mana_regen":
+			var base_reg: float = float(unit.get("mana_regen", 12)) + float(passives.get("mana_regen", 0.0))
 			for eff in effects:
-				if str(eff.get("id", "")) == "BUFF_ATK":
-					atk_pct += float(eff.get("value", 0.0))
-			var tired_atk_mult: float = 0.85 if bool(unit.get("is_tired", false)) else 1.0
-			return maxf(1.0, base_atk * maxf(0.1, 1.0 + atk_pct) * tired_atk_mult)
+				if str(eff.get("id", "")) == "BUFF_MANA_REGEN":
+					base_reg += float(eff.get("value", 0.0))
+			return maxf(0.0, base_reg)
+		"ad":
+			var base_ad: float = float(unit.get("ad", unit.get("atk", 15))) + float(passives.get("ad", 0.0)) + float(ranks.get("ad", ranks.get("atk", 0.0)))
+			var ad_pct: float = 0.0
+			for eff in effects:
+				var eid: String = str(eff.get("id", ""))
+				if eid == "BUFF_AD" or eid == "BUFF_ATK":
+					ad_pct += float(eff.get("value", 0.0))
+				elif eid == "AD_DOWN" or eid == "ATK_DOWN":
+					ad_pct -= float(eff.get("value", 0.0))
+			var tired_ad_mult: float = 0.85 if bool(unit.get("is_tired", false)) else 1.0
+			return maxf(1.0, base_ad * maxf(0.1, 1.0 + ad_pct) * tired_ad_mult)
+		"ap":
+			var base_ap: float = float(unit.get("ap", unit.get("atk", 15))) + float(passives.get("ap", 0.0)) + float(ranks.get("ap", ranks.get("atk", 0.0)))
+			var ap_pct: float = 0.0
+			for eff in effects:
+				var eid: String = str(eff.get("id", ""))
+				if eid == "BUFF_AP" or eid == "BUFF_ATK":
+					ap_pct += float(eff.get("value", 0.0))
+				elif eid == "AP_DOWN" or eid == "ATK_DOWN":
+					ap_pct -= float(eff.get("value", 0.0))
+			var tired_ap_mult: float = 0.85 if bool(unit.get("is_tired", false)) else 1.0
+			return maxf(1.0, base_ap * maxf(0.1, 1.0 + ap_pct) * tired_ap_mult)
+		"atk":
+			return maxf(get_effective_stat(unit, "ad"), get_effective_stat(unit, "ap"))
 		"def":
 			var base_def: float = float(unit.get("def", 0)) + float(passives.get("def", 0.0)) + float(ranks.get("def", 0.0))
 			var def_pct: float = 0.0
@@ -154,6 +198,23 @@ func get_effective_stat(unit: Dictionary, stat_name: String) -> float:
 			return float(unit.get(stat_name, 0.0))
 
 
+func get_offensive_power_for_damage_type(unit: Dictionary, damage_type: String = "AD") -> float:
+	if unit.is_empty():
+		return 15.0
+	var dt: String = damage_type.strip_edges().to_upper()
+	var eff_ad: float = get_effective_stat(unit, "ad")
+	var eff_ap: float = get_effective_stat(unit, "ap")
+	match dt:
+		"AP":
+			return eff_ap
+		"HYBRID":
+			return eff_ad * 0.60 + eff_ap * 0.60
+		"AUTO":
+			return maxf(eff_ad, eff_ap)
+		_:
+			return eff_ad
+
+
 ## 피격 시 받는 피해 배율(중장 전열 -10%, 의료 보호 가호 -10%, 방패기사 등) 계산
 func get_damage_taken_multiplier(unit: Dictionary) -> float:
 	if unit.is_empty():
@@ -170,6 +231,8 @@ func get_damage_taken_multiplier(unit: Dictionary) -> float:
 		reduce_sum += 0.08
 	if str(unit.get("archetype", "")) == "PHALANX":
 		reduce_sum += 0.12
+	if bool(unit.get("is_guard_stance", false)):
+		reduce_sum += 0.40
 	return maxf(0.25, 1.0 - reduce_sum)
 
 
@@ -179,6 +242,21 @@ func is_stunned(unit: Dictionary) -> bool:
 		if str(eff.get("id", "")) == "STUN" and float(eff.get("duration", 0.0)) > 0.0:
 			return true
 	return false
+
+
+func is_silenced(unit: Dictionary) -> bool:
+	return has_effect(unit, "SILENCE")
+
+
+func is_taunting(unit: Dictionary) -> bool:
+	return has_effect(unit, "TAUNT")
+
+
+func get_guard_source_id(unit: Dictionary) -> int:
+	for eff in unit.get("status_effects", []):
+		if str(eff.get("id", "")) == "GUARD" and float(eff.get("duration", 0.0)) > 0.0:
+			return int(eff.get("source_id", -1))
+	return -1
 
 
 func get_speed_factor(unit: Dictionary) -> float:
@@ -215,6 +293,11 @@ func apply_effect(
 ) -> Dictionary:
 	if target.is_empty():
 		return {}
+	# 종족 상태이상 저항 판정 (예: 드워프 화상/독 저항 +15%, data/races.json 기반)
+	if is_debuff(effect_id):
+		var resist_chance: float = GlobalData.get_unit_status_resist_chance(target, effect_id)
+		if resist_chance > 0.0 and randf() < resist_chance:
+			return {}
 	if not target.has("status_effects"):
 		target["status_effects"] = []
 	var effects: Array = target["status_effects"]
@@ -227,21 +310,24 @@ func apply_effect(
 	var shield_gain: int = 0
 
 	if effect_id == "BURN":
-		var caster_atk: float = get_effective_stat(caster, "atk") if not caster.is_empty() else 15.0
-		tick_dmg = maxi(1, roundi(caster_atk * maxf(0.1, value)))
+		var caster_ap: float = maxf(get_effective_stat(caster, "ap"), get_effective_stat(caster, "ad") * 0.65) if not caster.is_empty() else 15.0
+		tick_dmg = maxi(1, roundi(caster_ap * maxf(0.1, value)))
 	elif effect_id == "POISON":
 		var target_max_hp: float = get_effective_stat(target, "max_hp")
 		tick_dmg = maxi(1, roundi(target_max_hp * maxf(0.01, value)))
 	elif effect_id == "SHIELD":
-		var caster_atk: float = get_effective_stat(caster, "atk") if not caster.is_empty() else 20.0
-		shield_gain = maxi(1, roundi(caster_atk * maxf(0.1, value)))
+		var caster_sh: float = maxf(get_effective_stat(caster, "ap"), get_effective_stat(caster, "ad") * 0.85) if not caster.is_empty() else 20.0
+		shield_gain = maxi(1, roundi(caster_sh * maxf(0.1, value)))
 		target["shield"] = get_total_shield(target) + shield_gain
 
 	# 동일 ID 효과가 이미 있으면 최신 수치/지속시간으로 갱신
 	for eff in effects:
 		if str(eff.get("id", "")) == effect_id:
-			eff["value"] = value
+			eff["value"] = maxf(float(eff.get("value", 0.0)), value) if effect_id == "DMG_REDUCE" else value
 			eff["duration"] = maxf(float(eff.get("duration", 0.0)), dur)
+			if not caster.is_empty():
+				eff["source_id"] = int(caster.get("id", -1))
+				eff["source_name"] = str(caster.get("name", ""))
 			if tick_dmg > 0:
 				eff["tick_damage"] = maxi(int(eff.get("tick_damage", 0)), tick_dmg)
 			if shield_gain > 0:
@@ -254,6 +340,7 @@ func apply_effect(
 		"duration": dur,
 		"tick_damage": tick_dmg,
 		"dot_timer": 0.0,
+		"source_id": int(caster.get("id", -1)) if not caster.is_empty() else -1,
 		"source_name": str(caster.get("name", "")) if not caster.is_empty() else "",
 	}
 	effects.append(new_eff)
@@ -408,6 +495,10 @@ func get_active_effect_badges(unit: Dictionary) -> String:
 	var tags: PackedStringArray = []
 	if bool(unit.get("is_tired", false)):
 		tags.append("지침(-15%)")
+	if bool(unit.get("is_guard_stance", false)):
+		tags.append("방어(-40%)")
+	if bool(unit.get("is_charging", false)):
+		tags.append("🔥차지중!")
 	for eff in effects:
 		var eid: String = str(eff.get("id", ""))
 		var label: String = get_effect_label(eid)

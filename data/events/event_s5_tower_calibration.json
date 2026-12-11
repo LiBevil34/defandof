@@ -1,0 +1,31 @@
+{
+	"description": "학술원 기술자들이 모든 성벽 포탑의 영점과 마력 회로를 최적화하고 있습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s5_tower_calibration",
+	"max_stage": 6,
+	"min_stage": 4,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"gold": -12,
+			"materials": -16
+		},
+		"text": "자재를 투자해 성벽 포탑 화력을 대폭 강화한다",
+		"wall_atk_bonus": 8
+	},
+	"option_b": {
+		"deltas": {
+			"materials": -10
+		},
+		"grant_item_id": "item_tower_overdrive_scroll",
+		"text": "과부하 주문서를 1매 시험 각인한다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 25,
+			"wall_hp": 12
+		},
+		"text": "일반 정비만 마치고 남은 예산을 회수한다"
+	},
+	"title": "마도공학회 정밀 조준 보정"
+}

@@ -1,0 +1,59 @@
+{
+	"id": "story_first_defense_eve",
+	"title": "첫 번째 성벽 공성전 개시",
+	"description": "1년차 봄 5일차 첫 디펜스 데이 아침에 재생되는 브리핑 컷신입니다.",
+	"trigger_type": "DAY_PHASE",
+	"trigger_year": 1,
+	"trigger_season": "SPRING",
+	"trigger_day": 5,
+	"trigger_phase": "MANAGEMENT",
+	"trigger_hero_id": "",
+	"play_once": true,
+	"priority": 90,
+	"steps": [
+		{
+			"type": "NARRATION",
+			"bg_key": "defense_bg",
+			"text": "5일차 새벽, 성벽 외곽 감시탑의 경보가 울려 퍼집니다!"
+		},
+		{
+			"type": "DIALOGUE",
+			"speaker": "궁수대원",
+			"portrait_id": "hero_archer",
+			"side": "LEFT",
+			"text": "적 본대가 집결하고 있습니다! 마을 관리에서 성벽 위(저격·술사·의료)와 성벽 밖(중장·근위) 배치를 점검해 주십시오."
+		},
+		{
+			"type": "CONDITION_JUMP",
+			"flag": "prologue_focus_defense",
+			"target": "extra_supply_def"
+		},
+		{
+			"type": "NARRATION",
+			"text": "첫 디펜스 데이입니다. 오늘 밤 성벽을 지켜내면 영지가 한층 안정됩니다."
+		},
+		{
+			"type": "JUMP",
+			"target": "end_briefing"
+		},
+		{
+			"type": "LABEL",
+			"name": "extra_supply_def"
+		},
+		{
+			"type": "DIALOGUE",
+			"speaker": "수비대 방패병",
+			"portrait_id": "hero_shieldbearer",
+			"side": "RIGHT",
+			"text": "첫날 성벽 정비 명령 덕분에 방어 물자(+10 자재)가 추가로 도착했습니다!"
+		},
+		{
+			"type": "EFFECT",
+			"deltas": { "materials": 10 }
+		},
+		{
+			"type": "LABEL",
+			"name": "end_briefing"
+		}
+	]
+}

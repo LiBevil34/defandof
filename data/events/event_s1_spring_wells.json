@@ -1,0 +1,31 @@
+{
+	"description": "새로운 우물을 파면 식수 위생과 시민 사기가 크게 개선됩니다.",
+	"event_category": "NORMAL",
+	"id": "event_s1_spring_wells",
+	"max_stage": 3,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"food": 10,
+			"morale": 8,
+			"stone": -8
+		},
+		"text": "석재를 들여 견고한 돌우물을 완공한다"
+	},
+	"option_b": {
+		"deltas": {
+			"gold": 12,
+			"morale": 3
+		},
+		"text": "간이 우물만 파고 남은 자금을 비축한다"
+	},
+	"option_c": {
+		"deltas": {
+			"morale": 4
+		},
+		"grant_item_id": "item_purify_water",
+		"text": "우물 대신 정화 약수를 제조해 배급한다"
+	},
+	"title": "성내 우물 굴착 사업"
+}

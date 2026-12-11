@@ -1,0 +1,32 @@
+{
+	"description": "성문을 지킬 자경단과 영웅들이 합동 모의전을 제안했습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s1_militia_drill",
+	"max_stage": 4,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"gold": -10,
+			"morale": 4
+		},
+		"text": "실전형 성벽 사격 훈련을 실시한다",
+		"wall_atk_bonus": 3
+	},
+	"option_b": {
+		"deltas": {
+			"food": -8,
+			"morale": 8,
+			"unrest": -1
+		},
+		"text": "식량을 풀어 훈련병 사기를 북돋운다"
+	},
+	"option_c": {
+		"deltas": {
+			"materials": 6
+		},
+		"grant_item_id": "item_emergency_rations",
+		"text": "훈련 대신 비상 군량 보급품을 만든다"
+	},
+	"title": "초기 민병대 창술 훈련"
+}

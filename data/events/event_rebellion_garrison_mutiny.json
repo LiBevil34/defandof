@@ -1,26 +1,42 @@
 {
 	"id": "event_rebellion_garrison_mutiny",
 	"event_category": "REBELLION",
-	"min_stage": 3,
+	"min_stage": 2,
 	"max_stage": 6,
-	"title": "수비대 태업 및 성벽 반란 음모",
-	"description": "장기간의 불만과 사기 저하로 외곽 수비병 일부까지 동요해 명령을 거부하고 있습니다.",
+	"title": "성벽 수비대 집단 태업 및 항명!",
+	"description": "성벽 경비를 맡던 병력과 장인들이 처우 개선을 요구하며 방어 초소를 이탈했습니다. 오늘 밤 습격을 앞두고 결단을 내려야 합니다.",
 	"option_a": {
-		"text": "체불 수당과 특별 보급을 즉시 지급해 충성심을 회복시킨다",
+		"text": "거액의 밀린 수당을 지급하고 3일간 저세율 감면 약속을 못 박는다",
 		"deltas": {
-			"gold": -45,
-			"food": -16,
-			"morale": 24,
+			"gold": -70,
+			"food": -25,
+			"morale": 14,
 			"unrest": -6
-		}
+		},
+		"force_tax_policy": "LOW",
+		"force_policy_days": 3
 	},
 	"option_b": {
-		"text": "군법으로 엄단하고 반란 병력을 숙청한다 (성벽 내구도 급감)",
+		"text": "군법으로 반란 병력을 숙청하고 성벽 방어선을 재편한다",
 		"deltas": {
-			"materials": -20,
-			"wall_hp": -28,
-			"morale": -15,
+			"wood": -20,
+			"stone": -20,
+			"wall_hp": -38,
+			"morale": -18,
+			"unrest": -4
+		},
+		"population": -2,
+		"forced_schedule": "TOWN_LOCKDOWN"
+	},
+	"option_c": {
+		"text": "강제 야간 교대령으로 성벽 보수 물자를 충당하고 외출을 금지한다",
+		"deltas": {
+			"gold": -30,
+			"morale": -10,
 			"unrest": -3
-		}
+		},
+		"ap_delta": -1,
+		"force_work_directive": "OVERTIME",
+		"force_policy_days": 3
 	}
 }

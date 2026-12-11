@@ -39,7 +39,7 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="HeaderBox" type="Control" parent="MarginContainer/MainVBox"]
-custom_minimum_size = Vector2(0, 114)
+custom_minimum_size = Vector2(0, 146)
 layout_mode = 2
 
 [node name="HeaderBg" type="ColorRect" parent="MarginContainer/MainVBox/HeaderBox"]
@@ -77,6 +77,12 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 18
 text = "3x3 던전 오펜스 전투 (OFFENSE)"
 
+[node name="BattleDetailButton" type="Button" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox/TopTitleHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 0)
+layout_mode = 2
+text = "ⓘ 전투 상세"
+
 [node name="ElementChartButton" type="Button" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox/TopTitleHBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 0)
@@ -104,14 +110,16 @@ text = "라운드 1"
 [node name="FrontlineStatusLabel" type="Label" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 14
-text = "현재 교전 전선 — 아군: [전열]  |  적군: [전열]"
+text = "교전 전선 — 아군 [전열] vs 적군 [전열]"
 
 [node name="TurnQueueLabel" type="Label" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 13
-text = "행동 큐(SPD순): -"
+text = "행동 순서: -"
 autowrap_mode = 3
 
 [node name="ArenaHBox" type="HBoxContainer" parent="MarginContainer/MainVBox"]
@@ -127,8 +135,10 @@ alignment = 1
 
 [node name="AllyHeader" type="Label" parent="MarginContainer/MainVBox/ArenaHBox/AllySection"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "아군 진형 (후열·포격+18% | 중열·기동+12% | 전열·철벽+15%)"
+mouse_filter = 1
+tooltip_text = "진형 열 보너스:\n• 전열(철벽): 최대 HP +15%, DEF +25%\n• 중열(기동): ATK +12%, SPD +3\n• 후열(포격): 피해량 +18%, 치유량 +15%"
+theme_override_font_sizes/font_size = 15
+text = "아군 진형 (열 보너스 ⓘ)"
 horizontal_alignment = 1
 
 [node name="AllyGrid" type="GridContainer" parent="MarginContainer/MainVBox/ArenaHBox/AllySection"]
@@ -151,8 +161,10 @@ alignment = 1
 
 [node name="EnemyHeader" type="Label" parent="MarginContainer/MainVBox/ArenaHBox/EnemySection"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "적군 진형 (전열·철벽 | 중열·기동 | 후열·포격)"
+mouse_filter = 1
+tooltip_text = "적군 진형 열 보너스:\n• 전열(철벽): HP +15%, DEF +25%\n• 중열(기동): ATK +12%, SPD +3\n• 후열(포격): 피해량 +18%, 치유량 +15%\n※ 기본 공격은 적 최전방 생존 열부터 타격합니다."
+theme_override_font_sizes/font_size = 15
+text = "적군 진형 (열 보너스 ⓘ)"
 horizontal_alignment = 1
 
 [node name="EnemyGrid" type="GridContainer" parent="MarginContainer/MainVBox/ArenaHBox/EnemySection"]
@@ -198,55 +210,71 @@ autowrap_mode = 3
 
 [node name="FooterHBox" type="HBoxContainer" parent="MarginContainer/MainVBox"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 alignment = 1
 
 [node name="SkillActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(270, 52)
+custom_minimum_size = Vector2(185, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 14
 disabled = true
 text = "액티브1: 없음"
 
 [node name="Skill2ActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(270, 52)
+custom_minimum_size = Vector2(185, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 14
 disabled = true
 text = "액티브2: 없음"
 
 [node name="UltimateActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(270, 52)
+custom_minimum_size = Vector2(185, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 14
 disabled = true
 text = "궁극기: 없음"
 
+[node name="GuardActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(105, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+disabled = true
+text = "방어"
+
+[node name="MoveActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(115, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+disabled = true
+text = "위치 이동"
+
 [node name="ItemActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(160, 52)
+custom_minimum_size = Vector2(125, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 14
 disabled = true
 text = "아이템 (포션)"
 
 [node name="RestartButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(180, 42)
+custom_minimum_size = Vector2(145, 42)
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 14
 text = "전투 초기화 (재배치)"
 
 [node name="FinishPhaseButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 42)
+custom_minimum_size = Vector2(160, 42)
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 14
 disabled = true
 text = "정산으로 이동"
 

@@ -1,0 +1,31 @@
+{
+	"description": "성벽 증축에 쓰기 좋은 단단한 화강암 지대가 발견되었습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s1_stone_quarry_vein",
+	"max_stage": 4,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"materials": 6,
+			"morale": -2,
+			"stone": 20
+		},
+		"text": "광부들을 집중 배치해 석재를 캐낸다"
+	},
+	"option_b": {
+		"deltas": {
+			"stone": 10,
+			"wall_hp": 15
+		},
+		"text": "적정 인원만 보내 성벽 외벽부터 보수한다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 25,
+			"stone": 6
+		},
+		"text": "채굴권을 상단에 임대하고 골드를 받는다"
+	},
+	"title": "북쪽 구릉의 노천 채석맥 발견"
+}

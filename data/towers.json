@@ -6,12 +6,15 @@
 			"name": "작렬 화염 박격포",
 			"description": "화염 속성 대형 광역(AOE_LARGE) 포격을 가해 화상을 입히는 화력 타워입니다.",
 			"element": "FIRE",
+			"tower_role": "ATTACK",
 			"atk": 26,
 			"attack_interval": 2.2,
 			"target_scope": "AOE_LARGE",
 			"on_hit_effect_id": "skill_tower_flame_burn",
 			"build_cost": {
-				"materials": 25,
+				"wood": 12,
+				"stone": 12,
+				"materials": 20,
 				"gold": 40
 			}
 		},
@@ -20,12 +23,15 @@
 			"name": "서리 결빙 오벨리스크",
 			"description": "냉기 소형 광역(AOE_SMALL) 공격과 함께 적 이동/공격 속도를 감속시킵니다.",
 			"element": "ICE",
+			"tower_role": "ATTACK",
 			"atk": 18,
 			"attack_interval": 1.6,
 			"target_scope": "AOE_SMALL",
 			"on_hit_effect_id": "skill_tower_frost_slow",
 			"build_cost": {
-				"materials": 20,
+				"wood": 8,
+				"stone": 14,
+				"materials": 16,
 				"gold": 35
 			}
 		},
@@ -34,12 +40,15 @@
 			"name": "철갑 파쇄 발리스타",
 			"description": "빠른 속도로 단일 적을 저격하고 방어력 감소(DEF_DOWN)를 부여합니다.",
 			"element": "EARTH",
+			"tower_role": "ATTACK",
 			"atk": 32,
 			"attack_interval": 1.15,
 			"target_scope": "SINGLE_FRONT",
 			"on_hit_effect_id": "skill_tower_shatter_def",
 			"build_cost": {
-				"materials": 18,
+				"wood": 14,
+				"stone": 6,
+				"materials": 14,
 				"gold": 30
 			}
 		},
@@ -48,13 +57,73 @@
 			"name": "천둥 폭풍 첨탑",
 			"description": "전장 전체(ALL_ENEMIES) 적에게 번개 마법 타격을 가하는 고급 광역 타워입니다.",
 			"element": "LIGHTNING",
+			"tower_role": "ATTACK",
 			"atk": 20,
 			"attack_interval": 2.6,
 			"target_scope": "ALL_ENEMIES",
 			"on_hit_effect_id": "",
 			"build_cost": {
-				"materials": 35,
+				"wood": 16,
+				"stone": 18,
+				"materials": 28,
 				"gold": 60
+			}
+		},
+		{
+			"id": "tower_sanctuary_totem",
+			"name": "성역 수호 토템",
+			"description": "주기적으로 배치된 아군 영웅을 치유하고 보호막과 방어 버프를 부여하며 성벽을 조금씩 보수하는 지원형 타워입니다.",
+			"element": "LIGHT",
+			"tower_role": "SUPPORT",
+			"atk": 0,
+			"attack_interval": 3.0,
+			"target_scope": "ALL_ALLIES",
+			"on_hit_effect_id": "skill_tower_sanctuary_blessing",
+			"support_heal": 16,
+			"support_shield": 24,
+			"wall_repair": 3,
+			"build_cost": {
+				"wood": 12,
+				"stone": 16,
+				"materials": 22,
+				"gold": 48
+			}
+		},
+		{
+			"id": "tower_oil_catapult",
+			"name": "유황 맹화 투석기",
+			"description": "유황 화염탄을 대형 광역(AOE_LARGE)으로 투척해 화상과 방어력 붕괴를 동시에 일으킵니다.",
+			"element": "DARK",
+			"tower_role": "ATTACK",
+			"atk": 34,
+			"attack_interval": 2.5,
+			"target_scope": "AOE_LARGE",
+			"on_hit_effect_id": "skill_tower_acid_oil",
+			"build_cost": {
+				"wood": 18,
+				"stone": 14,
+				"materials": 26,
+				"gold": 55
+			}
+		},
+		{
+			"id": "tower_war_horn_spire",
+			"name": "전술 공명 첨탑",
+			"description": "배치된 전 아군에게 보호막과 공격력·공격속도 버프를 지속적으로 울려 퍼뜨리는 지휘 지원 타워입니다.",
+			"element": "WIND",
+			"tower_role": "SUPPORT",
+			"atk": 0,
+			"attack_interval": 2.8,
+			"target_scope": "ALL_ALLIES",
+			"on_hit_effect_id": "skill_tower_war_horn",
+			"support_heal": 0,
+			"support_shield": 14,
+			"wall_repair": 0,
+			"build_cost": {
+				"wood": 14,
+				"stone": 12,
+				"materials": 24,
+				"gold": 52
 			}
 		}
 	]

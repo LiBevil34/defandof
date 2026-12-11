@@ -170,11 +170,11 @@ static func create_element_chart_overlay(parent: Node) -> ColorRect:
 			if mult > 1.05:
 				cell_bg = Color(0.40, 0.26, 0.08, 1.0)
 				cell_fg = Color(1.0, 0.84, 0.24, 1.0)
-				txt = "▲ %.2gx" % mult
+				txt = "▲ %sx" % str(snappedf(mult, 0.01))
 			elif mult < 0.95:
 				cell_bg = Color(0.14, 0.18, 0.28, 1.0)
 				cell_fg = Color(0.55, 0.70, 0.92, 1.0)
-				txt = "%.2gx" % mult
+				txt = "%sx" % str(snappedf(mult, 0.01))
 			grid.add_child(_make_matrix_cell(txt, cell_bg, cell_fg))
 
 	var close_btn := Button.new()

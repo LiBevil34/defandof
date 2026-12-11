@@ -1,0 +1,192 @@
+{
+	"races": [
+		{
+			"id": "human",
+			"name": "인간",
+			"badge_color": "#9cc4e4",
+			"description": "적응력과 결속력이 뛰어난 표준 종족입니다. 영지의 사기가 높을수록 잠재력이 발휘됩니다.",
+			"pros_text": "획득 EXP +8% · 영지 사기 70 이상 시 전 스탯 +3%",
+			"cons_text": "없음 (표준)",
+			"stat_modifiers": {
+				"max_hp_pct": 0.0,
+				"max_mana_pct": 0.0,
+				"ad_pct": 0.0,
+				"ap_pct": 0.0,
+				"def_pct": 0.0,
+				"speed_flat": 0
+			},
+			"conditional_modifiers": {
+				"exp_gain_pct": 0.08,
+				"high_morale_threshold": 70,
+				"high_morale_all_stats_pct": 0.03,
+				"ambush_chance_reduce_pct": 0.0,
+				"status_resist": {},
+				"gather_hunt_bonus_pct": 0.0,
+				"low_hp_threshold": 0.0,
+				"low_hp_dmg_bonus_pct": 0.0,
+				"inn_heal_cost_pct": 0.0
+			},
+			"class_group_weights": {
+				"선봉": 35,
+				"중장": 35,
+				"근위": 45,
+				"사수": 30,
+				"술사": 30,
+				"의료": 55,
+				"보조": 45,
+				"특수": 35
+			}
+		},
+		{
+			"id": "elf",
+			"name": "엘프",
+			"badge_color": "#7ee0a8",
+			"description": "예리한 감각과 높은 마력 친화력을 지닌 숲의 종족입니다. 체격이 가냘퍼 체력은 다소 낮습니다.",
+			"pros_text": "AP +5% · 던전 매복 확률 추가 -10% 경감",
+			"cons_text": "최대 HP -5%",
+			"stat_modifiers": {
+				"max_hp_pct": -0.05,
+				"max_mana_pct": 0.0,
+				"ad_pct": 0.0,
+				"ap_pct": 0.05,
+				"def_pct": 0.0,
+				"speed_flat": 0
+			},
+			"conditional_modifiers": {
+				"exp_gain_pct": 0.0,
+				"high_morale_threshold": 0,
+				"high_morale_all_stats_pct": 0.0,
+				"ambush_chance_reduce_pct": 0.10,
+				"status_resist": {},
+				"gather_hunt_bonus_pct": 0.0,
+				"low_hp_threshold": 0.0,
+				"low_hp_dmg_bonus_pct": 0.0,
+				"inn_heal_cost_pct": 0.0
+			},
+			"class_group_weights": {
+				"선봉": 10,
+				"중장": 5,
+				"근위": 15,
+				"사수": 42,
+				"술사": 48,
+				"의료": 25,
+				"보조": 30,
+				"특수": 20
+			}
+		},
+		{
+			"id": "dwarf",
+			"name": "드워프",
+			"badge_color": "#d4a26a",
+			"description": "용광로와 암반 속에서 단련된 강인한 종족입니다. 뛰어난 방어력과 독·화상 내성을 지녔으나 걸음이 느립니다.",
+			"pros_text": "DEF +6% · 화상/독 상태이상 저항 +15%",
+			"cons_text": "기본 SPD -1 (최소 5 보장)",
+			"stat_modifiers": {
+				"max_hp_pct": 0.0,
+				"max_mana_pct": 0.0,
+				"ad_pct": 0.0,
+				"ap_pct": 0.0,
+				"def_pct": 0.06,
+				"speed_flat": -1
+			},
+			"conditional_modifiers": {
+				"exp_gain_pct": 0.0,
+				"high_morale_threshold": 0,
+				"high_morale_all_stats_pct": 0.0,
+				"ambush_chance_reduce_pct": 0.0,
+				"status_resist": {
+					"BURN": 0.15,
+					"POISON": 0.15
+				},
+				"gather_hunt_bonus_pct": 0.0,
+				"low_hp_threshold": 0.0,
+				"low_hp_dmg_bonus_pct": 0.0,
+				"inn_heal_cost_pct": 0.0
+			},
+			"class_group_weights": {
+				"선봉": 12,
+				"중장": 48,
+				"근위": 18,
+				"사수": 8,
+				"술사": 7,
+				"의료": 10,
+				"보조": 15,
+				"특수": 25
+			}
+		},
+		{
+			"id": "beastkin",
+			"name": "수인",
+			"badge_color": "#f0b35e",
+			"description": "민첩한 신체와 야생의 직감을 타고난 종족입니다. 빠른 기동과 채집·사냥에 능하지만 마력 저장량은 적습니다.",
+			"pros_text": "기본 SPD +1 (최대 15 보장) · 던전 사냥/채집 보너스(+15%)",
+			"cons_text": "최대 MP -10%",
+			"stat_modifiers": {
+				"max_hp_pct": 0.0,
+				"max_mana_pct": -0.10,
+				"ad_pct": 0.0,
+				"ap_pct": 0.0,
+				"def_pct": 0.0,
+				"speed_flat": 1
+			},
+			"conditional_modifiers": {
+				"exp_gain_pct": 0.0,
+				"high_morale_threshold": 0,
+				"high_morale_all_stats_pct": 0.0,
+				"ambush_chance_reduce_pct": 0.0,
+				"status_resist": {},
+				"gather_hunt_bonus_pct": 0.15,
+				"low_hp_threshold": 0.0,
+				"low_hp_dmg_bonus_pct": 0.0,
+				"inn_heal_cost_pct": 0.0
+			},
+			"class_group_weights": {
+				"선봉": 30,
+				"중장": 4,
+				"근위": 10,
+				"사수": 15,
+				"술사": 5,
+				"의료": 5,
+				"보조": 5,
+				"특수": 15
+			}
+		},
+		{
+			"id": "draconian",
+			"name": "용혈족",
+			"badge_color": "#eb6f6f",
+			"description": "고대 용의 피가 흐르는 호전적인 종족입니다. 위기 시 투지가 불타오르나 특유의 체질 때문에 치료 비용이 더 듭니다.",
+			"pros_text": "AD +5% · HP 50% 이하 시 가하는 피해 +6%",
+			"cons_text": "여관 치료 비용 +15%",
+			"stat_modifiers": {
+				"max_hp_pct": 0.0,
+				"max_mana_pct": 0.0,
+				"ad_pct": 0.05,
+				"ap_pct": 0.0,
+				"def_pct": 0.0,
+				"speed_flat": 0
+			},
+			"conditional_modifiers": {
+				"exp_gain_pct": 0.0,
+				"high_morale_threshold": 0,
+				"high_morale_all_stats_pct": 0.0,
+				"ambush_chance_reduce_pct": 0.0,
+				"status_resist": {},
+				"gather_hunt_bonus_pct": 0.0,
+				"low_hp_threshold": 0.50,
+				"low_hp_dmg_bonus_pct": 0.06,
+				"inn_heal_cost_pct": 0.15
+			},
+			"class_group_weights": {
+				"선봉": 13,
+				"중장": 8,
+				"근위": 12,
+				"사수": 5,
+				"술사": 10,
+				"의료": 5,
+				"보조": 5,
+				"특수": 5
+			}
+		}
+	]
+}

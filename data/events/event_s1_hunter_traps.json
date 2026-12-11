@@ -1,0 +1,31 @@
+{
+	"description": "사냥꾼들이 숲속 맹수 포획을 위해 덫 제작 자재를 요청했습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s1_hunter_traps",
+	"max_stage": 3,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"food": 24,
+			"materials": -6,
+			"morale": 4
+		},
+		"text": "자재를 대주고 훈제 육포를 나눠 받는다"
+	},
+	"option_b": {
+		"deltas": {
+			"food": 8,
+			"gold": 24
+		},
+		"text": "모피를 팔아 수익금을 성으로 들인다"
+	},
+	"option_c": {
+		"deltas": {
+			"materials": -6
+		},
+		"grant_item_id": "item_caltrops_trap",
+		"text": "전선 마름쇠 함정 제작으로 전환한다"
+	},
+	"title": "겨울 대비 덫 사냥 협약"
+}

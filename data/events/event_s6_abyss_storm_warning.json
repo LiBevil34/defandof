@@ -1,0 +1,36 @@
+{
+	"description": "하늘을 뒤덮은 먹구름 속에서 대규모 적 공세가 임박했다는 전령이 도착했습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s6_abyss_storm_warning",
+	"max_stage": 6,
+	"min_stage": 5,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"stone": -12,
+			"wall_hp": 30,
+			"wood": -12
+		},
+		"grant_item_id": "item_wall_repair_kit",
+		"text": "성벽 보수 키트를 긴급 확보하고 방벽을 높인다"
+	},
+	"option_b": {
+		"deltas": {
+			"gold": 25,
+			"materials": 28,
+			"morale": -8
+		},
+		"force_policy_days": 1,
+		"force_work_directive": "OVERTIME",
+		"text": "하루 1일간 [비상 연장 교대]를 강제해 자재를 긁어모은다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": -16,
+			"morale": 5
+		},
+		"grant_item_id": "item_aegis_brew",
+		"text": "전선 수비대에게 철벽의 수호약을 지급한다"
+	},
+	"title": "심연 전조 폭풍 대비 비상 회의"
+}

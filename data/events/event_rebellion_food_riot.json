@@ -3,25 +3,41 @@
 	"event_category": "REBELLION",
 	"min_stage": 1,
 	"max_stage": 6,
-	"title": "식량 창고 약탈 반란!",
-	"description": "민심 붕괴 속에서 군중이 영주 직속 창고로 몰려들어 식량과 자재를 탈취하려 하고 있습니다.",
+	"title": "굶주린 군중의 곡물창고 점거!",
+	"description": "치솟은 불만 끝에 분노한 시민과 일꾼들이 영주 직속 곡물창고와 작업장을 한꺼번에 점거했습니다. 어떤 선택을 내려도 영지는 큰 대가를 치러야 합니다.",
 	"option_a": {
-		"text": "창고 절반을 즉시 분배하고 세금을 감면해 인심을 되돌린다",
+		"text": "비상 곡물을 전부 개방하고 3일간 구호·특식 조례를 선포한다",
 		"deltas": {
-			"food": -26,
-			"gold": -20,
-			"morale": 20,
+			"food": -45,
+			"gold": -35,
+			"morale": 12,
 			"unrest": -5
-		}
+		},
+		"force_work_directive": "REST",
+		"force_ration_policy": "GENEROUS",
+		"force_policy_days": 3
 	},
 	"option_b": {
-		"text": "창고 문을 걸어 잠그고 반란 주동자를 처형한다 (성채 방어력 손실)",
+		"text": "창고 문을 봉쇄하고 무력 진압·숙청을 단행한다",
 		"deltas": {
-			"food": -10,
-			"materials": -15,
-			"wall_hp": -18,
-			"morale": -14,
+			"materials": -22,
+			"wall_hp": -28,
+			"morale": -16,
+			"unrest": -3
+		},
+		"population": -2,
+		"forced_schedule": "TOWN_LOCKDOWN"
+	},
+	"option_c": {
+		"text": "상인 길드에 고리채로 식량 자금을 빌리고 중과세로 보전한다",
+		"deltas": {
+			"gold": 25,
+			"food": -18,
+			"morale": -12,
 			"unrest": -2
-		}
+		},
+		"ap_delta": -1,
+		"force_tax_policy": "HIGH",
+		"force_policy_days": 3
 	}
 }

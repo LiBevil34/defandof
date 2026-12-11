@@ -1,0 +1,31 @@
+{
+	"description": "각지를 떠도는 치유사가 약재를 사들여 무료 진료를 열어주겠다고 합니다.",
+	"event_category": "NORMAL",
+	"id": "event_s3_plague_doctor_visit",
+	"max_stage": 6,
+	"min_stage": 2,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"gold": -20,
+			"morale": 10
+		},
+		"grant_item_id": "item_party_elixir",
+		"text": "골드를 지원해 대량 진료와 성수 제작을 돕는다"
+	},
+	"option_b": {
+		"deltas": {
+			"gold": -16
+		},
+		"grant_item_id": "item_hp_potion_large",
+		"text": "상급 회복 영약 1병만 공식 구매한다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 18,
+			"morale": -3
+		},
+		"text": "소독용 석회만 지원하고 통행세를 받는다"
+	},
+	"title": "순회 치유사의 야전 진료소"
+}

@@ -7,6 +7,7 @@ signal data_reloaded()
 
 const SUBDIR_HEROES: String = "heroes"
 const SUBDIR_EVENTS: String = "events"
+const SUBDIR_STORIES: String = "stories"
 const ELEMENTS_FILE: String = "elements.json"
 const SKILLS_FILE: String = "skills.json"
 const EQUIPMENTS_FILE: String = "equipments.json"
@@ -17,6 +18,7 @@ const ENEMIES_FILE: String = "enemies.json"
 const TOWERS_FILE: String = "towers.json"
 const RESEARCH_FILE: String = "research.json"
 const ITEMS_FILE: String = "items.json"
+const RACES_FILE: String = "races.json"
 
 const EVENT_CATEGORIES: Array[String] = ["NORMAL", "REBELLION"]
 const EVENT_CATEGORY_LABELS: Dictionary = {
@@ -27,22 +29,38 @@ const EVENT_CATEGORY_LABELS: Dictionary = {
 const ITEM_TYPES: Array[String] = [
 	"HEAL_HP",
 	"HEAL_ALL_HP",
+	"RESTORE_MANA",
+	"RESTORE_ALL_MANA",
+	"RESTORE_HP_MANA",
+	"BUFF_MANA_REGEN",
+	"REVIVE_ALLY",
 	"RECOVER_FATIGUE",
 	"BUFF_ATK",
 	"BUFF_DEF",
 	"DAMAGE_ENEMY",
 	"SHIELD_ALL",
 	"CLEANSE",
+	"REPAIR_WALL",
+	"STUN_ENEMIES",
+	"OVERDRIVE_TOWERS",
 ]
 const ITEM_TYPE_LABELS: Dictionary = {
 	"HEAL_HP": "단일 체력 회복 (HEAL_HP)",
 	"HEAL_ALL_HP": "전체 체력 회복 (HEAL_ALL_HP)",
+	"RESTORE_MANA": "단일 마나 회복 (RESTORE_MANA)",
+	"RESTORE_ALL_MANA": "전체 마나 회복 (RESTORE_ALL_MANA)",
+	"RESTORE_HP_MANA": "단일 체력+마나 동시 회복 (RESTORE_HP_MANA)",
+	"BUFF_MANA_REGEN": "전투 마나 재생·AP 각성 (BUFF_MANA_REGEN)",
+	"REVIVE_ALLY": "전투불능 소생 & 중상 해제 (REVIVE_ALLY)",
 	"RECOVER_FATIGUE": "파티 피로도 회복 (RECOVER_FATIGUE)",
-	"BUFF_ATK": "공격력 버프 (BUFF_ATK)",
+	"BUFF_ATK": "공격력(AD/AP) 버프 (BUFF_ATK)",
 	"BUFF_DEF": "방어력 버프 (BUFF_DEF)",
 	"DAMAGE_ENEMY": "적 피해 투척 (DAMAGE_ENEMY)",
 	"SHIELD_ALL": "전체 보호막+정화 (SHIELD_ALL)",
 	"CLEANSE": "상태이상 정화 (CLEANSE)",
+	"REPAIR_WALL": "성벽 긴급 수리 (REPAIR_WALL)",
+	"STUN_ENEMIES": "적 기절·둔화 함정 (STUN_ENEMIES)",
+	"OVERDRIVE_TOWERS": "포탑 과부하 (OVERDRIVE_TOWERS)",
 }
 const ITEM_SCOPES: Array[String] = ["SINGLE_ALLY", "ALL_ALLIES", "SINGLE_ENEMY", "ALL_ENEMIES"]
 
@@ -91,7 +109,8 @@ const PALETTE_ELEMENT_MODS: Dictionary = {
 	"DARK": {"prefix": "공허의", "skill_id": "skill_palette_dark", "hp_mult": 1.02, "atk_mult": 1.14, "def_add": 1, "spd_mult": 1.06},
 }
 const SEASONS: Array[String] = ["ALL", "SPRING", "SUMMER", "AUTUMN", "WINTER"]
-const TOWER_SCOPES: Array[String] = ["SINGLE_FRONT", "AOE_SMALL", "AOE_LARGE", "ALL_ENEMIES"]
+const TOWER_SCOPES: Array[String] = ["SINGLE_FRONT", "AOE_SMALL", "AOE_LARGE", "ALL_ENEMIES", "ALL_ALLIES"]
+const TOWER_ROLES: Array[String] = ["ATTACK", "SUPPORT", "HYBRID"]
 const SLOT_TYPES: Array[String] = ["WEAPON", "ARMOR", "ACCESSORY"]
 const SLOT_LABELS: Dictionary = {
 	"WEAPON": "무기",
@@ -100,8 +119,12 @@ const SLOT_LABELS: Dictionary = {
 }
 const EQUIP_STAT_KEYS: Array[String] = [
 	"max_hp",
-	"atk",
+	"max_mana",
+	"mana_regen",
+	"ad",
+	"ap",
 	"def",
+	"heal_power",
 	"speed",
 	"dmg_bonus",
 	"crit_rate",
@@ -109,6 +132,50 @@ const EQUIP_STAT_KEYS: Array[String] = [
 	"armor_pen",
 	"final_dmg_mult",
 ]
+
+const SKILL_DAMAGE_TYPES: Array[String] = ["AD", "AP", "HYBRID"]
+const SKILL_DAMAGE_TYPE_LABELS: Dictionary = {
+	"AD": "물리 (AD)",
+	"AP": "마법 (AP)",
+	"HYBRID": "복합 (AD+AP)",
+}
+
+const APTITUDE_KEYS: Array[String] = ["martial", "arcane", "faith", "tactics", "guard"]
+const APTITUDE_LABELS: Dictionary = {
+	"martial": "무력",
+	"arcane": "마도",
+	"faith": "신성",
+	"tactics": "전술",
+	"guard": "수호",
+}
+
+const DEFAULT_APTITUDE_BY_GROUP: Dictionary = {
+	"중장": {"martial": 50, "arcane": 18, "faith": 30, "tactics": 32, "guard": 76},
+	"근위": {"martial": 76, "arcane": 26, "faith": 20, "tactics": 42, "guard": 48},
+	"선봉": {"martial": 66, "arcane": 24, "faith": 22, "tactics": 64, "guard": 46},
+	"특수": {"martial": 62, "arcane": 34, "faith": 20, "tactics": 74, "guard": 32},
+	"보조": {"martial": 30, "arcane": 58, "faith": 54, "tactics": 76, "guard": 34},
+	"저격": {"martial": 72, "arcane": 28, "faith": 18, "tactics": 58, "guard": 24},
+	"술사": {"martial": 18, "arcane": 82, "faith": 32, "tactics": 52, "guard": 20},
+	"의료": {"martial": 20, "arcane": 50, "faith": 82, "tactics": 46, "guard": 30},
+}
+
+const SUB_CLASS_APTITUDE_OVERRIDES: Dictionary = {
+	"성기사": {"martial": 55, "arcane": 30, "faith": 64, "tactics": 36, "guard": 74},
+	"마검사": {"martial": 68, "arcane": 64, "faith": 24, "tactics": 44, "guard": 42},
+	"피의 기사": {"martial": 74, "arcane": 42, "faith": 30, "tactics": 40, "guard": 54},
+	"용기사": {"martial": 70, "arcane": 38, "faith": 22, "tactics": 60, "guard": 50},
+	"공병대장": {"martial": 58, "arcane": 34, "faith": 22, "tactics": 70, "guard": 52},
+	"음유시인": {"martial": 24, "arcane": 52, "faith": 66, "tactics": 74, "guard": 32},
+	"연금술사": {"martial": 28, "arcane": 68, "faith": 42, "tactics": 74, "guard": 28},
+	"주술사": {"martial": 24, "arcane": 72, "faith": 46, "tactics": 70, "guard": 28},
+	"풍수사": {"martial": 26, "arcane": 64, "faith": 56, "tactics": 72, "guard": 34},
+	"포격수": {"martial": 66, "arcane": 48, "faith": 18, "tactics": 56, "guard": 28},
+	"전투사제": {"martial": 52, "arcane": 50, "faith": 74, "tactics": 48, "guard": 44},
+	"점성술사": {"martial": 20, "arcane": 64, "faith": 78, "tactics": 54, "guard": 30},
+}
+
+const HYBRID_SUB_CLASSES: Array[String] = ["성기사", "마검사", "전투사제", "용기사", "포격수", "풍수사", "음유시인"]
 
 const ROLE_CATEGORIES: Array[String] = ["전위", "중위", "후위"]
 const CLASS_GROUPS: Array[String] = ["중장", "근위", "선봉", "특수", "보조", "저격", "술사", "의료"]
@@ -183,8 +250,11 @@ const EFFECT_TYPES: Array[String] = [
 	"HEAL",
 	"SHIELD",
 	"BUFF_ATK",
+	"BUFF_AD",
+	"BUFF_AP",
 	"BUFF_DEF",
 	"BUFF_SPEED",
+	"BUFF_MANA_REGEN",
 	"BUFF_DMG_BONUS",
 	"BUFF_CRIT_RATE",
 	"BUFF_CRIT_DMG",
@@ -201,6 +271,14 @@ const EFFECT_TYPES: Array[String] = [
 	"PULL_FRONT",
 	"SWAP_POS",
 	"SHUFFLE_POS",
+	"TAUNT",
+	"GUARD",
+	"SILENCE",
+	"ATK_DOWN",
+	"AD_DOWN",
+	"AP_DOWN",
+	"ACTION_ADVANCE",
+	"ACTION_DELAY",
 	"VISION_UP",
 	"DANGER_SENSE",
 ]
@@ -222,6 +300,8 @@ const TARGET_SCOPES: Array[String] = [
 
 var heroes: Array[Dictionary] = []
 var events: Array[Dictionary] = []
+var stories: Array[Dictionary] = []
+var story_map: Dictionary = {}
 var elements: Array[Dictionary] = []
 var element_map: Dictionary = {}
 var element_matrix: Dictionary = {}
@@ -242,8 +322,12 @@ var researches: Array[Dictionary] = []
 var research_map: Dictionary = {}
 var items: Array[Dictionary] = []
 var item_map: Dictionary = {}
+var races: Array[Dictionary] = []
+var race_map: Dictionary = {}
 var class_groups: Array[Dictionary] = []
 var class_group_map: Dictionary = {}
+const DEFAULT_PROMOTION_MIN_LEVELS: Dictionary = {"N": 3, "R": 5, "SR": 8}
+var promotion_min_levels: Dictionary = {"N": 3, "R": 5, "SR": 8}
 
 
 func _ready() -> void:
@@ -264,6 +348,10 @@ func get_heroes_dir_path() -> String:
 
 func get_events_dir_path() -> String:
 	return get_data_root_path().path_join(SUBDIR_EVENTS)
+
+
+func get_stories_dir_path() -> String:
+	return get_data_root_path().path_join(SUBDIR_STORIES)
 
 
 func get_elements_file_path() -> String:
@@ -306,15 +394,21 @@ func get_items_file_path() -> String:
 	return get_data_root_path().path_join(ITEMS_FILE)
 
 
+func get_races_file_path() -> String:
+	return get_data_root_path().path_join(RACES_FILE)
+
+
 func ensure_data_directories() -> void:
 	DirAccess.make_dir_recursive_absolute(get_heroes_dir_path())
 	DirAccess.make_dir_recursive_absolute(get_events_dir_path())
+	DirAccess.make_dir_recursive_absolute(get_stories_dir_path())
 
 
 ## data/ 내 모든 외부 JSON 모딩 파일을 다시 읽어들입니다.
 func reload_all_data() -> void:
 	ensure_data_directories()
 	load_elements()
+	load_races()
 	load_skills()
 	load_equipments()
 	load_classes()
@@ -326,6 +420,10 @@ func reload_all_data() -> void:
 	load_items()
 	heroes = _load_json_folder(get_heroes_dir_path(), _normalize_hero)
 	events = _load_json_folder(get_events_dir_path(), _normalize_event)
+	stories = _load_json_folder(get_stories_dir_path(), _normalize_story)
+	story_map.clear()
+	for st in stories:
+		story_map[str(st.get("id", ""))] = st
 	data_reloaded.emit()
 
 
@@ -391,6 +489,43 @@ func get_element_ids() -> PackedStringArray:
 
 func get_element_info(element_id: String) -> Dictionary:
 	return element_map.get(element_id.strip_edges().to_upper(), {})
+
+
+const ELEMENT_ICONS: Dictionary = {
+	"FIRE": "🔥",
+	"ICE": "❄️",
+	"WIND": "🌿",
+	"WATER": "💧",
+	"EARTH": "🪨",
+	"LIGHTNING": "⚡",
+	"LIGHT": "✨",
+	"DARK": "🌑",
+}
+
+
+func get_element_icon(element_id: String) -> String:
+	var key: String = element_id.strip_edges().to_upper()
+	return str(ELEMENT_ICONS.get(key, "◆"))
+
+
+func get_element_badge_text(element_id: String) -> String:
+	var key: String = element_id.strip_edges().to_upper()
+	return "%s %s" % [get_element_icon(key), get_element_name(key)]
+
+
+func get_element_weaknesses_and_resistances(defender_element: String) -> Dictionary:
+	var def_key: String = defender_element.strip_edges().to_upper()
+	var weak_to: Array[String] = []
+	var resists: Array[String] = []
+	if def_key.is_empty():
+		return {"weak_to": weak_to, "resists": resists}
+	for atk_key in element_matrix:
+		var mult: float = get_element_multiplier(str(atk_key), def_key)
+		if mult >= 1.45:
+			weak_to.append(str(atk_key))
+		elif mult <= 0.80:
+			resists.append(str(atk_key))
+	return {"weak_to": weak_to, "resists": resists}
 
 
 func get_element_name(element_id: String) -> String:
@@ -582,7 +717,217 @@ func get_skill_slot_rules(rarity: String) -> Dictionary:
 		"SSR":
 			return {"passive": true, "active1": true, "active2": true, "ultimate": true}
 		_:
-			return {"passive": true, "active1": false, "active2": false, "ultimate": false}
+			return {"passive": true, "active1": true, "active2": false, "ultimate": false}
+
+
+func get_hero_active_skill_pool() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for s in skills:
+		var sid: String = str(s.get("id", "")).strip_edges()
+		if sid.is_empty():
+			continue
+		if bool(s.get("is_passive", false)):
+			continue
+		if (
+			sid.begins_with("skill_enemy_")
+			or sid.begins_with("skill_ult_")
+			or sid.begins_with("skill_passive_")
+			or sid.begins_with("skill_res_")
+			or sid.begins_with("skill_palette_")
+			or sid.begins_with("skill_tower_")
+		):
+			continue
+		out.append(s)
+	return out
+
+
+func get_aptitude_label(apt_key: String) -> String:
+	return APTITUDE_LABELS.get(apt_key.strip_edges().to_lower(), apt_key)
+
+
+func get_aptitude_grade(score: int) -> String:
+	if score >= 85:
+		return "S"
+	if score >= 65:
+		return "A"
+	if score >= 45:
+		return "B"
+	if score >= 25:
+		return "C"
+	return "D"
+
+
+func get_default_aptitudes_for_class(class_group: String, sub_class: String = "", rarity: String = "N") -> Dictionary:
+	var sub_clean: String = sub_class.strip_edges()
+	var cg: String = class_group.strip_edges()
+	if cg.is_empty():
+		cg = get_class_group_for_sub_class(sub_clean)
+	var base: Dictionary = {}
+	if class_map.has(sub_clean) and typeof((class_map[sub_clean] as Dictionary).get("aptitudes", null)) == TYPE_DICTIONARY and not ((class_map[sub_clean] as Dictionary)["aptitudes"] as Dictionary).is_empty():
+		base = ((class_map[sub_clean] as Dictionary)["aptitudes"] as Dictionary).duplicate()
+	elif SUB_CLASS_APTITUDE_OVERRIDES.has(sub_clean):
+		base = (SUB_CLASS_APTITUDE_OVERRIDES[sub_clean] as Dictionary).duplicate()
+	else:
+		base = (DEFAULT_APTITUDE_BY_GROUP.get(cg, DEFAULT_APTITUDE_BY_GROUP["근위"]) as Dictionary).duplicate()
+	var r_bonus: int = 0
+	match normalize_rarity(rarity):
+		"R":
+			r_bonus = 4
+		"SR":
+			r_bonus = 8
+		"SSR":
+			r_bonus = 14
+	var out: Dictionary = {}
+	for k in APTITUDE_KEYS:
+		out[k] = clampi(int(base.get(k, 25)) + r_bonus, 0, 100)
+	return out
+
+
+func normalize_aptitudes_dict(raw_apt: Variant, class_group: String, sub_class: String = "", rarity: String = "N") -> Dictionary:
+	var defaults: Dictionary = get_default_aptitudes_for_class(class_group, sub_class, rarity)
+	var out: Dictionary = {}
+	var raw_d: Dictionary = raw_apt if typeof(raw_apt) == TYPE_DICTIONARY else {}
+	for k in APTITUDE_KEYS:
+		if raw_d.has(k):
+			out[k] = clampi(int(raw_d[k]), 0, 100)
+		else:
+			out[k] = int(defaults.get(k, 25))
+	return out
+
+
+func get_default_mana_profile(class_group: String, sub_class: String = "", rarity: String = "N") -> Dictionary:
+	var sub_clean: String = sub_class.strip_edges()
+	var cg: String = class_group.strip_edges()
+	if cg.is_empty():
+		cg = get_class_group_for_sub_class(sub_clean)
+	var base_mp: int = 75
+	var base_reg: int = 12
+	match cg:
+		"술사":
+			base_mp = 120
+			base_reg = 22
+		"의료":
+			base_mp = 115
+			base_reg = 20
+		"보조":
+			base_mp = 100
+			base_reg = 18
+		"중장":
+			base_mp = 80 if sub_clean != "성기사" else 95
+			base_reg = 11 if sub_clean != "성기사" else 14
+		"근위":
+			base_mp = 75 if sub_clean != "마검사" else 95
+			base_reg = 12 if sub_clean != "마검사" else 15
+		"특수":
+			base_mp = 85
+			base_reg = 14
+		"선봉":
+			base_mp = 80
+			base_reg = 13
+		"저격":
+			base_mp = 80
+			base_reg = 13
+	var r_mp_bonus: int = 0
+	var r_reg_bonus: int = 0
+	match normalize_rarity(rarity):
+		"R":
+			r_mp_bonus = 10
+			r_reg_bonus = 1
+		"SR":
+			r_mp_bonus = 20
+			r_reg_bonus = 3
+		"SSR":
+			r_mp_bonus = 35
+			r_reg_bonus = 5
+	return {"max_mana": base_mp + r_mp_bonus, "mana_regen": base_reg + r_reg_bonus}
+
+
+func get_default_basic_attack_type(class_group: String, sub_class: String = "") -> String:
+	var cg: String = class_group.strip_edges()
+	var sub_c: String = sub_class.strip_edges()
+	if cg in ["술사", "의료"] or sub_c in ["주술사", "점성술사", "연금술사", "음유시인", "풍수사"]:
+		return "AP"
+	return "AD"
+
+
+func split_legacy_atk(atk_val: int, class_group: String, sub_class: String = "") -> Dictionary:
+	var base_a: int = maxi(1, atk_val)
+	var cg: String = class_group.strip_edges()
+	var sub_c: String = sub_class.strip_edges()
+	if HYBRID_SUB_CLASSES.has(sub_c):
+		var main_v: int = maxi(4, roundi(float(base_a) * 0.90))
+		var off_v: int = maxi(4, roundi(float(base_a) * 0.75))
+		if cg in ["술사", "의료", "보조"]:
+			return {"ad": off_v, "ap": main_v}
+		return {"ad": main_v, "ap": off_v}
+	if cg in ["술사", "의료"] or sub_c in ["주술사", "연금술사"]:
+		return {"ad": maxi(2, roundi(float(base_a) * 0.35)), "ap": base_a}
+	if cg == "보조":
+		return {"ad": maxi(3, roundi(float(base_a) * 0.55)), "ap": maxi(5, roundi(float(base_a) * 0.90))}
+	return {"ad": base_a, "ap": maxi(2, roundi(float(base_a) * 0.35))}
+
+
+func infer_skill_damage_type(raw_skill: Dictionary) -> String:
+	var explicit: String = str(raw_skill.get("damage_type", "")).strip_edges().to_upper()
+	if SKILL_DAMAGE_TYPES.has(explicit):
+		return explicit
+	var sid: String = str(raw_skill.get("id", "")).to_lower()
+	if sid.find("fire_slash") != -1 or sid.find("rune") != -1 or sid.find("leon") != -1 or sid.find("flame_aura") != -1:
+		return "HYBRID"
+	if sid.find("frost") != -1 or sid.find("arcane") != -1 or sid.find("holy") != -1 or sid.find("sanctuary") != -1 or sid.find("eclipse") != -1 or sid.find("elena") != -1 or sid.find("moros") != -1 or sid.find("seraphina") != -1 or sid.find("absolute_zero") != -1 or sid.find("philosopher") != -1 or sid.find("poison") != -1 or sid.find("acid") != -1:
+		return "AP"
+	var effs: Variant = raw_skill.get("effects", [])
+	if typeof(effs) == TYPE_ARRAY:
+		var has_heal_or_burn: bool = false
+		for ef in (effs as Array):
+			if typeof(ef) != TYPE_DICTIONARY:
+				continue
+			var et: String = str((ef as Dictionary).get("effect_type", ""))
+			if et in ["HEAL", "BURN", "POISON"]:
+				has_heal_or_burn = true
+		if has_heal_or_burn:
+			return "AP"
+	return "AD"
+
+
+func infer_skill_mana_cost(raw_skill: Dictionary) -> int:
+	if raw_skill.has("mana_cost"):
+		return maxi(0, int(raw_skill.get("mana_cost", 0)))
+	var sid: String = str(raw_skill.get("id", "")).to_lower()
+	if bool(raw_skill.get("is_passive", false)) or sid.begins_with("skill_passive_") or sid.begins_with("skill_enemy_") or sid.begins_with("skill_tower_") or sid.begins_with("skill_palette_") or sid.begins_with("skill_res_"):
+		return 0
+	if sid.begins_with("skill_ult_"):
+		return 50
+	var cd: int = maxi(1, int(raw_skill.get("cooldown", 2)))
+	return clampi(14 + cd * 4, 15, 40)
+
+
+func normalize_required_aptitudes(raw_req: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if typeof(raw_req) == TYPE_DICTIONARY:
+		for k in APTITUDE_KEYS:
+			var val: int = clampi(int((raw_req as Dictionary).get(k, 0)), 0, 100)
+			if val > 0:
+				out[k] = val
+	return out
+
+
+func get_skill_required_aptitudes(skill: Dictionary) -> Dictionary:
+	if skill.is_empty():
+		return {}
+	return normalize_required_aptitudes(skill.get("required_aptitudes", {}))
+
+
+func get_skill_damage_type(skill: Dictionary) -> String:
+	if skill.is_empty():
+		return "AD"
+	return infer_skill_damage_type(skill)
+
+
+func get_skill_mana_cost(skill: Dictionary) -> int:
+	if skill.is_empty():
+		return 0
+	return infer_skill_mana_cost(skill)
 
 
 func _normalize_hero(raw: Dictionary, file_path: String) -> Dictionary:
@@ -618,9 +963,24 @@ func _normalize_hero(raw: Dictionary, file_path: String) -> Dictionary:
 			raw_fixed_t.append(fts)
 	var lock_gen_t: bool = bool(raw.get("lock_general_temperaments", is_named_hero or not raw_fixed_t.is_empty()))
 
+	var legacy_atk: int = int(raw.get("atk", 15))
+	var split_atk: Dictionary = split_legacy_atk(legacy_atk, class_group, sub_class)
+	var ad_val: int = maxi(1, int(raw.get("ad", split_atk["ad"])))
+	var ap_val: int = maxi(1, int(raw.get("ap", split_atk["ap"])))
+	var mp_def: Dictionary = get_default_mana_profile(class_group, sub_class, rarity)
+	var max_mana_val: int = maxi(0, int(raw.get("max_mana", mp_def["max_mana"])))
+	var mana_regen_val: int = maxi(0, int(raw.get("mana_regen", mp_def["mana_regen"])))
+	var apt_dict: Dictionary = normalize_aptitudes_dict(raw.get("aptitudes", {}), class_group, sub_class, rarity)
+	var atk_type_str: String = str(raw.get("basic_attack_type", get_default_basic_attack_type(class_group, sub_class))).strip_edges().to_upper()
+	if not (atk_type_str in ["AD", "AP"]):
+		atk_type_str = get_default_basic_attack_type(class_group, sub_class)
+
+	var race_id: String = normalize_race_id(raw.get("race", "human"))
+
 	return {
 		"id": str(raw.get("id", fallback_id)),
 		"name": str(raw.get("name", "이름 없는 영웅")),
+		"race": race_id,
 		"is_named": is_named_hero,
 		"named_source": named_source,
 		"named_title": str(raw.get("named_title", "")).strip_edges(),
@@ -635,7 +995,13 @@ func _normalize_hero(raw: Dictionary, file_path: String) -> Dictionary:
 		"job_class": job_class,
 		"element": elem_id,
 		"max_hp": int(raw.get("max_hp", 50)),
-		"atk": int(raw.get("atk", 15)),
+		"max_mana": max_mana_val,
+		"mana_regen": mana_regen_val,
+		"ad": ad_val,
+		"ap": ap_val,
+		"atk": maxi(ad_val, ap_val),
+		"basic_attack_type": atk_type_str,
+		"aptitudes": apt_dict,
 		"def": int(raw.get("def", 10)),
 		"heal_power": int(raw.get("heal_power", 0)),
 		"speed": int(raw.get("speed", 10)),
@@ -664,6 +1030,16 @@ func _normalize_event(raw: Dictionary, file_path: String) -> Dictionary:
 		cat = "NORMAL"
 	var min_s: int = clampi(int(raw.get("min_stage", 1)), 1, 6)
 	var max_s: int = clampi(int(raw.get("max_stage", 6)), min_s, 6)
+	var opt_a: Dictionary = _normalize_event_option(raw.get("option_a", {}), "선택지 A")
+	var opt_b: Dictionary = _normalize_event_option(raw.get("option_b", {}), "선택지 B")
+	var raw_c: Variant = raw.get("option_c", {})
+	var opt_c: Dictionary = _normalize_event_option(raw_c, "") if (typeof(raw_c) == TYPE_DICTIONARY and not str((raw_c as Dictionary).get("text", "")).strip_edges().is_empty()) else {}
+	var has_recruit: bool = (
+		(not str(opt_a.get("recruit_hero_id", "")).is_empty())
+		or (not str(opt_b.get("recruit_hero_id", "")).is_empty())
+		or (not str(opt_c.get("recruit_hero_id", "")).is_empty())
+	)
+	var default_once: bool = fallback_id.begins_with("event_story_") or has_recruit
 	return {
 		"id": str(raw.get("id", fallback_id)),
 		"title": str(raw.get("title", "이름 없는 이벤트")),
@@ -671,9 +1047,12 @@ func _normalize_event(raw: Dictionary, file_path: String) -> Dictionary:
 		"event_category": cat,
 		"min_stage": min_s,
 		"max_stage": max_s,
+		"once": bool(raw.get("once", default_once)),
+		"story_id": str(raw.get("story_id", "")).strip_edges(),
 		"illustration_path": str(raw.get("illustration_path", "")).strip_edges(),
-		"option_a": _normalize_event_option(raw.get("option_a", {}), "선택지 A"),
-		"option_b": _normalize_event_option(raw.get("option_b", {}), "선택지 B"),
+		"option_a": opt_a,
+		"option_b": opt_b,
+		"option_c": opt_c,
 		"_file_path": file_path,
 	}
 
@@ -682,13 +1061,123 @@ func _normalize_event_option(raw_opt: Variant, default_text: String) -> Dictiona
 	var opt: Dictionary = raw_opt if typeof(raw_opt) == TYPE_DICTIONARY else {}
 	var raw_deltas: Variant = opt.get("deltas", {})
 	var deltas_dict: Dictionary = raw_deltas if typeof(raw_deltas) == TYPE_DICTIONARY else {}
+	var f_dir: String = str(opt.get("force_work_directive", "")).strip_edges().to_upper()
+	if not (f_dir in ["NORMAL", "OVERTIME", "REST"]):
+		f_dir = ""
+	var f_tax: String = str(opt.get("force_tax_policy", "")).strip_edges().to_upper()
+	if not (f_tax in ["LOW", "NORMAL", "HIGH"]):
+		f_tax = ""
+	var f_rat: String = str(opt.get("force_ration_policy", "")).strip_edges().to_upper()
+	if not (f_rat in ["SPARSE", "NORMAL", "GENEROUS"]):
+		f_rat = ""
+	var f_sched: String = str(opt.get("forced_schedule", "")).strip_edges().to_upper()
 	return {
 		"text": str(opt.get("text", default_text)),
 		"deltas": _normalize_deltas(deltas_dict),
 		"recruit_hero_id": str(opt.get("recruit_hero_id", deltas_dict.get("recruit_hero_id", ""))).strip_edges(),
 		"grant_equip_id": str(opt.get("grant_equip_id", deltas_dict.get("grant_equip_id", ""))).strip_edges(),
 		"grant_item_id": str(opt.get("grant_item_id", deltas_dict.get("grant_item_id", ""))).strip_edges(),
+		"story_id": str(opt.get("story_id", "")).strip_edges(),
+		"wall_atk_bonus": int(opt.get("wall_atk_bonus", 0)),
+		"population": int(opt.get("population", 0)),
+		"ap_delta": int(opt.get("ap_delta", 0)),
+		"force_work_directive": f_dir,
+		"force_tax_policy": f_tax,
+		"force_ration_policy": f_rat,
+		"force_policy_days": maxi(0, int(opt.get("force_policy_days", 1 if (not f_dir.is_empty() or not f_tax.is_empty() or not f_rat.is_empty()) else 0))),
+		"forced_schedule": f_sched,
 	}
+
+
+func _normalize_story(raw: Dictionary, file_path: String) -> Dictionary:
+	var fallback_id: String = file_path.get_file().get_basename()
+	var steps_out: Array[Dictionary] = []
+	var raw_steps: Variant = raw.get("steps", [])
+	if typeof(raw_steps) == TYPE_ARRAY:
+		for st in (raw_steps as Array):
+			if typeof(st) == TYPE_DICTIONARY:
+				steps_out.append((st as Dictionary).duplicate(true))
+	return {
+		"id": str(raw.get("id", fallback_id)).strip_edges(),
+		"title": str(raw.get("title", "스토리 컷신")),
+		"description": str(raw.get("description", "")),
+		"trigger_type": str(raw.get("trigger_type", "MANUAL")).strip_edges().to_upper(),
+		"trigger_year": int(raw.get("trigger_year", 0)),
+		"trigger_season": str(raw.get("trigger_season", "")).strip_edges().to_upper(),
+		"trigger_day": int(raw.get("trigger_day", 0)),
+		"trigger_phase": str(raw.get("trigger_phase", "")).strip_edges().to_upper(),
+		"trigger_hero_id": str(raw.get("trigger_hero_id", "")).strip_edges(),
+		"play_once": bool(raw.get("play_once", true)),
+		"priority": int(raw.get("priority", 0)),
+		"steps": steps_out,
+		"_file_path": file_path,
+	}
+
+
+func get_story(story_id: String) -> Dictionary:
+	return story_map.get(story_id, {})
+
+
+func get_matching_stories(
+	trigger_type: String,
+	year: int = 0,
+	season_key: String = "",
+	day_of_month: int = 0,
+	phase_name: String = "",
+	hero_id: String = ""
+) -> Array[Dictionary]:
+	var t_up: String = trigger_type.strip_edges().to_upper()
+	var s_up: String = season_key.strip_edges().to_upper()
+	var p_up: String = phase_name.strip_edges().to_upper()
+	var out: Array[Dictionary] = []
+	for st in stories:
+		if str(st.get("trigger_type", "")) != t_up:
+			continue
+		var ty: int = int(st.get("trigger_year", 0))
+		if ty > 0 and year > 0 and ty != year:
+			continue
+		var ts: String = str(st.get("trigger_season", ""))
+		if not ts.is_empty() and not s_up.is_empty() and ts != s_up:
+			continue
+		var td: int = int(st.get("trigger_day", 0))
+		if td > 0 and day_of_month > 0 and td != day_of_month:
+			continue
+		var tp: String = str(st.get("trigger_phase", ""))
+		if not tp.is_empty() and not p_up.is_empty() and tp != p_up:
+			continue
+		var th: String = str(st.get("trigger_hero_id", ""))
+		if not th.is_empty() and th != hero_id:
+			continue
+		out.append(st)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("priority", 0)) > int(b.get("priority", 0))
+	)
+	return out
+
+
+func save_story(story_data: Dictionary, existing_file_path: String = "") -> String:
+	ensure_data_directories()
+	var target_path: String = existing_file_path
+	if target_path.is_empty():
+		target_path = _generate_unique_json_path(get_stories_dir_path(), "story", str(story_data.get("title", "")))
+	var payload: Dictionary = {
+		"id": str(story_data.get("id", target_path.get_file().get_basename())).strip_edges(),
+		"title": str(story_data.get("title", "스토리")),
+		"description": str(story_data.get("description", "")),
+		"trigger_type": str(story_data.get("trigger_type", "MANUAL")).strip_edges().to_upper(),
+		"trigger_year": int(story_data.get("trigger_year", 0)),
+		"trigger_season": str(story_data.get("trigger_season", "")).strip_edges().to_upper(),
+		"trigger_day": int(story_data.get("trigger_day", 0)),
+		"trigger_phase": str(story_data.get("trigger_phase", "")).strip_edges().to_upper(),
+		"trigger_hero_id": str(story_data.get("trigger_hero_id", "")).strip_edges(),
+		"play_once": bool(story_data.get("play_once", true)),
+		"priority": int(story_data.get("priority", 0)),
+		"steps": story_data.get("steps", []),
+	}
+	if _write_json_file(target_path, payload):
+		reload_all_data()
+		return target_path
+	return ""
 
 
 func _normalize_deltas(raw_deltas: Variant) -> Dictionary:
@@ -735,6 +1224,20 @@ func save_hero(hero_data: Dictionary, existing_file_path: String = "") -> String
 			raw_fixed_save.append(fts)
 	var lock_gen_save: bool = bool(hero_data.get("lock_general_temperaments", is_named_hero or not raw_fixed_save.is_empty()))
 
+	var cg_save: String = str(hier_save["class_group"])
+	var sub_save: String = str(hier_save["sub_class"])
+	var leg_atk_s: int = int(hero_data.get("atk", 15))
+	var split_s: Dictionary = split_legacy_atk(leg_atk_s, cg_save, sub_save)
+	var ad_save: int = maxi(1, int(hero_data.get("ad", split_s["ad"])))
+	var ap_save: int = maxi(1, int(hero_data.get("ap", split_s["ap"])))
+	var mp_sdef: Dictionary = get_default_mana_profile(cg_save, sub_save, rarity)
+	var max_mana_save: int = maxi(0, int(hero_data.get("max_mana", mp_sdef["max_mana"])))
+	var mana_regen_save: int = maxi(0, int(hero_data.get("mana_regen", mp_sdef["mana_regen"])))
+	var apt_save: Dictionary = normalize_aptitudes_dict(hero_data.get("aptitudes", {}), cg_save, sub_save, rarity)
+	var atk_type_save: String = str(hero_data.get("basic_attack_type", get_default_basic_attack_type(cg_save, sub_save))).strip_edges().to_upper()
+	if not (atk_type_save in ["AD", "AP"]):
+		atk_type_save = get_default_basic_attack_type(cg_save, sub_save)
+
 	var payload: Dictionary = {
 		"id": target_path.get_file().get_basename(),
 		"name": str(hero_data.get("name", "")),
@@ -747,12 +1250,18 @@ func save_hero(hero_data: Dictionary, existing_file_path: String = "") -> String
 		"lock_general_temperaments": lock_gen_save,
 		"rarity": rarity,
 		"role_category": str(hier_save["role_category"]),
-		"class_group": str(hier_save["class_group"]),
-		"sub_class": str(hier_save["sub_class"]),
-		"job_class": str(hier_save["sub_class"]),
+		"class_group": cg_save,
+		"sub_class": sub_save,
+		"job_class": sub_save,
 		"element": elem_id,
 		"max_hp": int(hero_data.get("max_hp", 50)),
-		"atk": int(hero_data.get("atk", 15)),
+		"max_mana": max_mana_save,
+		"mana_regen": mana_regen_save,
+		"ad": ad_save,
+		"ap": ap_save,
+		"atk": maxi(ad_save, ap_save),
+		"basic_attack_type": atk_type_save,
+		"aptitudes": apt_save,
 		"def": int(hero_data.get("def", 10)),
 		"heal_power": int(hero_data.get("heal_power", 0)),
 		"speed": int(hero_data.get("speed", 10)),
@@ -768,12 +1277,30 @@ func save_hero(hero_data: Dictionary, existing_file_path: String = "") -> String
 		"ultimate_id": str(hero_data.get("ultimate_id", "")) if slots["ultimate"] else "",
 		"passive_skill_id": str(hero_data.get("passive_skill_id", "")).strip_edges(),
 		"skill_description": str(hero_data.get("skill_description", "")),
+		"portrait_path": str(hero_data.get("portrait_path", "")).strip_edges(),
+		"sprite_path": str(hero_data.get("sprite_path", "")).strip_edges(),
 	}
 
 	if _write_json_file(target_path, payload):
 		reload_all_data()
 		return target_path
 	return ""
+
+
+func _serialize_event_option(raw_opt: Dictionary) -> Dictionary:
+	var out: Dictionary = {
+		"text": str(raw_opt.get("text", "")),
+		"deltas": _normalize_deltas(raw_opt.get("deltas", {})),
+	}
+	for str_key in ["recruit_hero_id", "grant_equip_id", "grant_item_id", "story_id", "force_work_directive", "force_tax_policy", "force_ration_policy", "forced_schedule"]:
+		var val_s: String = str(raw_opt.get(str_key, "")).strip_edges()
+		if not val_s.is_empty():
+			out[str_key] = val_s
+	for int_key in ["wall_atk_bonus", "population", "ap_delta", "force_policy_days"]:
+		var val_i: int = int(raw_opt.get(int_key, 0))
+		if val_i != 0:
+			out[int_key] = val_i
+	return out
 
 
 ## 정책 이벤트 데이터를 지정된 JSON 파일(없으면 새 파일 생성)로 저장합니다.
@@ -785,38 +1312,12 @@ func save_event(event_data: Dictionary, existing_file_path: String = "") -> Stri
 
 	var opt_a: Dictionary = event_data.get("option_a", {})
 	var opt_b: Dictionary = event_data.get("option_b", {})
+	var opt_c: Dictionary = event_data.get("option_c", {}) if typeof(event_data.get("option_c", {})) == TYPE_DICTIONARY else {}
 	var cat: String = str(event_data.get("event_category", "NORMAL")).strip_edges().to_upper()
 	if not EVENT_CATEGORIES.has(cat):
 		cat = "NORMAL"
 	var min_s: int = clampi(int(event_data.get("min_stage", 1)), 1, 6)
 	var max_s: int = clampi(int(event_data.get("max_stage", 6)), min_s, 6)
-	var serialized_a: Dictionary = {
-		"text": str(opt_a.get("text", "")),
-		"deltas": _normalize_deltas(opt_a.get("deltas", {})),
-	}
-	var rec_a: String = str(opt_a.get("recruit_hero_id", "")).strip_edges()
-	var eq_a: String = str(opt_a.get("grant_equip_id", "")).strip_edges()
-	var it_a: String = str(opt_a.get("grant_item_id", "")).strip_edges()
-	if not rec_a.is_empty():
-		serialized_a["recruit_hero_id"] = rec_a
-	if not eq_a.is_empty():
-		serialized_a["grant_equip_id"] = eq_a
-	if not it_a.is_empty():
-		serialized_a["grant_item_id"] = it_a
-
-	var serialized_b: Dictionary = {
-		"text": str(opt_b.get("text", "")),
-		"deltas": _normalize_deltas(opt_b.get("deltas", {})),
-	}
-	var rec_b: String = str(opt_b.get("recruit_hero_id", "")).strip_edges()
-	var eq_b: String = str(opt_b.get("grant_equip_id", "")).strip_edges()
-	var it_b: String = str(opt_b.get("grant_item_id", "")).strip_edges()
-	if not rec_b.is_empty():
-		serialized_b["recruit_hero_id"] = rec_b
-	if not eq_b.is_empty():
-		serialized_b["grant_equip_id"] = eq_b
-	if not it_b.is_empty():
-		serialized_b["grant_item_id"] = it_b
 
 	var payload: Dictionary = {
 		"id": target_path.get_file().get_basename(),
@@ -825,9 +1326,13 @@ func save_event(event_data: Dictionary, existing_file_path: String = "") -> Stri
 		"event_category": cat,
 		"min_stage": min_s,
 		"max_stage": max_s,
-		"option_a": serialized_a,
-		"option_b": serialized_b,
+		"once": bool(event_data.get("once", false)),
+		"story_id": str(event_data.get("story_id", "")).strip_edges(),
+		"option_a": _serialize_event_option(opt_a),
+		"option_b": _serialize_event_option(opt_b),
 	}
+	if not str(opt_c.get("text", "")).strip_edges().is_empty():
+		payload["option_c"] = _serialize_event_option(opt_c)
 
 	if _write_json_file(target_path, payload):
 		reload_all_data()
@@ -936,11 +1441,17 @@ func _normalize_skill(raw: Dictionary) -> Dictionary:
 				"skill_bonus_armor_pen": clampf(float(raw_eff.get("skill_bonus_armor_pen", 0.0)), 0.0, 1.0),
 			})
 
+	var dmg_type: String = infer_skill_damage_type(raw)
+	var m_cost: int = infer_skill_mana_cost(raw)
+	var req_apt: Dictionary = normalize_required_aptitudes(raw.get("required_aptitudes", {}))
 	return {
 		"id": s_id,
 		"name": str(raw.get("name", "이름 없는 스킬")),
 		"description": str(raw.get("description", "")),
 		"cooldown": maxi(0, int(raw.get("cooldown", 1))),
+		"damage_type": dmg_type,
+		"mana_cost": m_cost,
+		"required_aptitudes": req_apt,
 		"effects": clean_effects,
 	}
 
@@ -966,6 +1477,9 @@ func save_skill(skill_data: Dictionary, existing_skill_id: String = "") -> Strin
 		"name": skill_data.get("name", ""),
 		"description": skill_data.get("description", ""),
 		"cooldown": skill_data.get("cooldown", 1),
+		"damage_type": skill_data.get("damage_type", "AD"),
+		"mana_cost": skill_data.get("mana_cost", 20),
+		"required_aptitudes": skill_data.get("required_aptitudes", {}),
 		"effects": skill_data.get("effects", []),
 	})
 
@@ -1007,6 +1521,9 @@ func _write_skills_file() -> bool:
 			"name": s["name"],
 			"description": s["description"],
 			"cooldown": s["cooldown"],
+			"damage_type": s.get("damage_type", "AD"),
+			"mana_cost": int(s.get("mana_cost", 0)),
+			"required_aptitudes": s.get("required_aptitudes", {}),
 			"effects": s["effects"],
 		})
 	var payload: Dictionary = {
@@ -1078,8 +1595,31 @@ func _normalize_equipment(raw: Dictionary) -> Dictionary:
 		clean_stats[key] = 0.0
 	if typeof(raw_stats) == TYPE_DICTIONARY:
 		var s_dict: Dictionary = raw_stats
-		for key in s_dict:
-			clean_stats[str(key)] = float(s_dict[key])
+		for key in EQUIP_STAT_KEYS:
+			if s_dict.has(key):
+				clean_stats[key] = float(s_dict[key])
+		# 레거시 단일 "atk" 필드 마이그레이션
+		if s_dict.has("atk") and absf(float(clean_stats["ad"])) < 0.01 and absf(float(clean_stats["ap"])) < 0.01:
+			var leg_eq_atk: float = float(s_dict["atk"])
+			var is_mag_gear: bool = false
+			for ac in clean_classes:
+				var acu: String = ac.to_upper()
+				if acu in ["MAGE", "HEALER", "PRIEST", "마법사", "힐러", "술사", "의료"]:
+					is_mag_gear = true
+					break
+			var is_phys_gear: bool = false
+			for ac in clean_classes:
+				var acu: String = ac.to_upper()
+				if acu in ["WARRIOR", "KNIGHT", "TANK", "ARCHER", "근접딜러", "원거리딜러", "탱커", "특수", "근위", "중장", "저격"]:
+					is_phys_gear = true
+					break
+			if is_mag_gear and not is_phys_gear:
+				clean_stats["ap"] = leg_eq_atk
+			elif is_mag_gear and is_phys_gear:
+				clean_stats["ad"] = leg_eq_atk
+				clean_stats["ap"] = float(roundi(leg_eq_atk * 0.7))
+			else:
+				clean_stats["ad"] = leg_eq_atk
 
 	var exclusive_id: String = str(raw.get("exclusive_hero_id", "")).strip_edges()
 	var is_named_eq: bool = bool(raw.get("is_named", not exclusive_id.is_empty()))
@@ -1206,6 +1746,7 @@ func load_classes() -> void:
 	class_map.clear()
 	class_groups.clear()
 	class_group_map.clear()
+	promotion_min_levels = DEFAULT_PROMOTION_MIN_LEVELS.duplicate()
 
 	# 기본 8대 병과 로드
 	for cg_id in CLASS_GROUPS:
@@ -1224,6 +1765,12 @@ func load_classes() -> void:
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
+
+	var raw_prom: Variant = (parsed as Dictionary).get("promotion_min_levels", {})
+	if typeof(raw_prom) == TYPE_DICTIONARY:
+		for rk in ["N", "R", "SR"]:
+			if (raw_prom as Dictionary).has(rk):
+				promotion_min_levels[rk] = clampi(int((raw_prom as Dictionary)[rk]), 1, 99)
 
 	var raw_groups: Variant = (parsed as Dictionary).get("class_groups", [])
 	if typeof(raw_groups) == TYPE_ARRAY and not (raw_groups as Array).is_empty():
@@ -1269,6 +1816,8 @@ func _normalize_class_data(raw: Dictionary) -> Dictionary:
 		if not fts.is_empty() and not fixed_t.has(fts):
 			fixed_t.append(fts)
 	var lock_gen: bool = bool(raw.get("lock_general_temperaments", not fixed_t.is_empty()))
+	var mp_def_cls: Dictionary = get_default_mana_profile(cg, cid, "N")
+	var cls_apts: Dictionary = normalize_aptitudes_dict(raw.get("aptitudes", {}), cg, cid, "N")
 	return {
 		"id": cid,
 		"name": str(raw.get("name", cid)),
@@ -1279,12 +1828,32 @@ func _normalize_class_data(raw: Dictionary) -> Dictionary:
 		"sub_trait_desc": str(raw.get("sub_trait_desc", "")).strip_edges(),
 		"move_fatigue_cost": maxi(0, int(raw.get("move_fatigue_cost", 4))),
 		"battle_fatigue_cost": maxi(0, int(raw.get("battle_fatigue_cost", 10))),
+		"base_max_mana": maxi(0, int(raw.get("base_max_mana", mp_def_cls["max_mana"]))),
+		"base_mana_regen": maxi(0, int(raw.get("base_mana_regen", mp_def_cls["mana_regen"]))),
+		"aptitudes": cls_apts,
 		"vision_bonus": maxi(0, int(raw.get("vision_bonus", 1 if cid == "척후병" else 0))),
 		"danger_sense": bool(raw.get("danger_sense", cid == "척후병")),
 		"fixed_temperaments": fixed_t,
 		"lock_general_temperaments": lock_gen,
+		"portrait_path": str(raw.get("portrait_path", "")).strip_edges(),
 		"description": str(raw.get("description", "")),
 	}
+
+
+func get_promotion_min_level(cur_rarity: String) -> int:
+	var r: String = normalize_rarity(cur_rarity)
+	return clampi(int(promotion_min_levels.get(r, DEFAULT_PROMOTION_MIN_LEVELS.get(r, 1))), 1, 99)
+
+
+func save_promotion_min_levels(levels: Dictionary) -> bool:
+	ensure_data_directories()
+	for rk in ["N", "R", "SR"]:
+		if levels.has(rk):
+			promotion_min_levels[rk] = clampi(int(levels[rk]), 1, 99)
+	if _write_classes_file():
+		reload_all_data()
+		return true
+	return false
 
 
 func get_class_fatigue_costs(job_class: String) -> Dictionary:
@@ -1296,15 +1865,15 @@ func get_class_fatigue_costs(job_class: String) -> Dictionary:
 		}
 	match job_class:
 		"척후병", "전술척후수":
-			return {"move": 2, "battle": 7}
+			return {"move": 1, "battle": 5}
 		"원거리딜러":
-			return {"move": 3, "battle": 8}
+			return {"move": 2, "battle": 6}
 		"탱커", "근접딜러":
-			return {"move": 6, "battle": 12}
+			return {"move": 3, "battle": 8}
 		"마법사", "힐러":
-			return {"move": 5, "battle": 15}
+			return {"move": 3, "battle": 9}
 		_:
-			return {"move": 4, "battle": 11}
+			return {"move": 3, "battle": 8}
 
 
 func save_class_data(class_data: Dictionary, existing_id: String = "") -> String:
@@ -1326,10 +1895,14 @@ func save_class_data(class_data: Dictionary, existing_id: String = "") -> String
 		"sub_trait_desc": class_data.get("sub_trait_desc", existing.get("sub_trait_desc", "")),
 		"move_fatigue_cost": class_data.get("move_fatigue_cost", existing.get("move_fatigue_cost", 4)),
 		"battle_fatigue_cost": class_data.get("battle_fatigue_cost", existing.get("battle_fatigue_cost", 10)),
+		"base_max_mana": class_data.get("base_max_mana", existing.get("base_max_mana", 85)),
+		"base_mana_regen": class_data.get("base_mana_regen", existing.get("base_mana_regen", 14)),
+		"aptitudes": class_data.get("aptitudes", existing.get("aptitudes", {})),
 		"vision_bonus": class_data.get("vision_bonus", existing.get("vision_bonus", 1 if target_id == "척후병" else 0)),
 		"danger_sense": class_data.get("danger_sense", existing.get("danger_sense", target_id == "척후병")),
 		"fixed_temperaments": class_data.get("fixed_temperaments", existing.get("fixed_temperaments", [])),
 		"lock_general_temperaments": class_data.get("lock_general_temperaments", existing.get("lock_general_temperaments", false)),
+		"portrait_path": class_data.get("portrait_path", existing.get("portrait_path", "")),
 		"description": class_data.get("description", existing.get("description", "")),
 	})
 
@@ -1361,13 +1934,25 @@ func _write_classes_file() -> bool:
 			"sub_trait_desc": c.get("sub_trait_desc", ""),
 			"move_fatigue_cost": c["move_fatigue_cost"],
 			"battle_fatigue_cost": c["battle_fatigue_cost"],
+			"base_max_mana": int(c.get("base_max_mana", 85)),
+			"base_mana_regen": int(c.get("base_mana_regen", 14)),
+			"aptitudes": c.get("aptitudes", {}),
 			"vision_bonus": int(c.get("vision_bonus", 0)),
 			"danger_sense": bool(c.get("danger_sense", false)),
 			"fixed_temperaments": c.get("fixed_temperaments", []),
 			"lock_general_temperaments": bool(c.get("lock_general_temperaments", false)),
+			"portrait_path": str(c.get("portrait_path", "")),
 			"description": c["description"],
 		})
-	return _write_json_file(get_classes_file_path(), {"version": 2, "class_groups": class_groups, "classes": serialized})
+	return _write_json_file(
+		get_classes_file_path(),
+		{
+			"version": 2,
+			"promotion_min_levels": promotion_min_levels,
+			"class_groups": class_groups,
+			"classes": serialized,
+		}
+	)
 
 
 # ==========================================
@@ -1425,6 +2010,7 @@ func _normalize_dungeon(raw: Dictionary) -> Dictionary:
 		"grid_width": clampi(int(raw.get("grid_width", 19)), 5, 29),
 		"grid_height": clampi(int(raw.get("grid_height", 13)), 4, 21),
 		"depth": clampi(int(raw.get("depth", 5)), 3, 8),
+		"difficulty_bonus": maxf(0.0, float(raw.get("difficulty_bonus", 0.0))),
 		"drop_equipment_ids": drops,
 	}
 
@@ -1461,6 +2047,7 @@ func save_dungeon(dungeon_data: Dictionary, existing_id: String = "") -> String:
 		"grid_width": dungeon_data.get("grid_width", 7),
 		"grid_height": dungeon_data.get("grid_height", 5),
 		"depth": dungeon_data.get("depth", 5),
+		"difficulty_bonus": dungeon_data.get("difficulty_bonus", 0.0),
 		"drop_equipment_ids": dungeon_data.get("drop_equipment_ids", []),
 	})
 
@@ -1505,6 +2092,7 @@ func _write_dungeons_file() -> bool:
 			"grid_width": d["grid_width"],
 			"grid_height": d["grid_height"],
 			"depth": d["depth"],
+			"difficulty_bonus": d.get("difficulty_bonus", 0.0),
 			"drop_equipment_ids": d["drop_equipment_ids"],
 		})
 	return _write_json_file(get_dungeons_file_path(), {"version": 1, "dungeons": serialized})
@@ -1562,11 +2150,19 @@ func _normalize_dungeon_event(raw: Dictionary) -> Dictionary:
 			var rew_dict: Dictionary = rew_in if typeof(rew_in) == TYPE_DICTIONARY else {}
 			var clean_rewards: Dictionary = {
 				"food": int(rew_dict.get("food", 0)),
+				"fine_food": int(rew_dict.get("fine_food", 0)),
+				"wood": int(rew_dict.get("wood", 0)),
+				"stone": int(rew_dict.get("stone", 0)),
 				"materials": int(rew_dict.get("materials", 0)),
 				"gold": int(rew_dict.get("gold", 0)),
 				"morale": int(rew_dict.get("morale", 0)),
+				"unrest": int(rew_dict.get("unrest", 0)),
+				"population": int(rew_dict.get("population", 0)),
 				"wall_hp": int(rew_dict.get("wall_hp", 0)),
 				"wall_atk_bonus": int(rew_dict.get("wall_atk_bonus", 0)),
+				"atk_bonus": int(rew_dict.get("atk_bonus", 0)),
+				"hp_bonus": int(rew_dict.get("hp_bonus", 0)),
+				"grant_item_id": str(rew_dict.get("grant_item_id", "")).strip_edges(),
 				"drop_random_equip": bool(rew_dict.get("drop_random_equip", false)),
 			}
 
@@ -1576,12 +2172,18 @@ func _normalize_dungeon_event(raw: Dictionary) -> Dictionary:
 				"rewards": clean_rewards,
 				"fatigue_delta": int(c_dict.get("fatigue_delta", 0)),
 				"result_text": str(c_dict.get("result_text", "")),
+				"story_id": str(c_dict.get("story_id", "")).strip_edges(),
 			})
 
+	var min_s: int = clampi(int(raw.get("min_stage", 1)), 1, 6)
+	var max_s: int = clampi(int(raw.get("max_stage", 6)), min_s, 6)
 	return {
 		"id": e_id,
 		"title": str(raw.get("title", "이름 없는 조우")),
 		"description": str(raw.get("description", "")),
+		"min_stage": min_s,
+		"max_stage": max_s,
+		"story_id": str(raw.get("story_id", "")).strip_edges(),
 		"choices": clean_choices,
 	}
 
@@ -1605,6 +2207,9 @@ func save_dungeon_event(ev_data: Dictionary, existing_id: String = "") -> String
 		"id": target_id,
 		"title": ev_data.get("title", ""),
 		"description": ev_data.get("description", ""),
+		"min_stage": int(ev_data.get("min_stage", 1)),
+		"max_stage": int(ev_data.get("max_stage", 6)),
+		"story_id": str(ev_data.get("story_id", "")).strip_edges(),
 		"choices": ev_data.get("choices", []),
 	})
 
@@ -1645,6 +2250,9 @@ func _write_dungeon_events_file() -> bool:
 			"id": e["id"],
 			"title": e["title"],
 			"description": e["description"],
+			"min_stage": int(e.get("min_stage", 1)),
+			"max_stage": int(e.get("max_stage", 6)),
+			"story_id": str(e.get("story_id", "")),
 			"choices": e["choices"],
 		})
 	return _write_json_file(get_dungeon_events_file_path(), {"version": 1, "events": serialized})
@@ -1738,6 +2346,17 @@ func _normalize_enemy(raw: Dictionary) -> Dictionary:
 	if seasons_out.is_empty():
 		seasons_out.append("ALL")
 
+	var min_d: float = maxf(1.0, float(raw.get("min_difficulty", 1.0)))
+	var max_d: float = maxf(min_d, float(raw.get("max_difficulty", 99.0)))
+	var raw_en_atk: int = maxi(1, int(raw.get("atk", 12)))
+	var is_mag_arch: bool = (arch in ["SPITTER", "PREACHER", "ABYSSAL_LORD", "COMMANDER"])
+	var en_dmg_type: String = str(raw.get("damage_type", "AP" if is_mag_arch else "AD")).strip_edges().to_upper()
+	if not (en_dmg_type in ["AD", "AP", "HYBRID"]):
+		en_dmg_type = "AD"
+	var def_en_ad: int = raw_en_atk if en_dmg_type != "AP" else maxi(2, roundi(float(raw_en_atk) * 0.55))
+	var def_en_ap: int = raw_en_atk if en_dmg_type != "AD" else maxi(2, roundi(float(raw_en_atk) * 0.45))
+	var en_ad: int = maxi(1, int(raw.get("ad", def_en_ad)))
+	var en_ap: int = maxi(1, int(raw.get("ap", def_en_ap)))
 	return {
 		"id": e_id,
 		"name": str(raw.get("name", "적 유닛")),
@@ -1748,7 +2367,10 @@ func _normalize_enemy(raw: Dictionary) -> Dictionary:
 		"element": str(raw.get("element", "FIRE")).strip_edges().to_upper(),
 		"enemy_type": e_type,
 		"max_hp": maxi(1, int(raw.get("max_hp", 50))),
-		"atk": maxi(1, int(raw.get("atk", 12))),
+		"ad": en_ad,
+		"ap": en_ap,
+		"atk": maxi(en_ad, en_ap),
+		"damage_type": en_dmg_type,
 		"def": maxi(0, int(raw.get("def", 6))),
 		"speed": maxi(1, int(raw.get("speed", 12))),
 		"attack_interval": maxf(0.3, float(raw.get("attack_interval", 1.0))),
@@ -1758,6 +2380,8 @@ func _normalize_enemy(raw: Dictionary) -> Dictionary:
 		"sprite_path": str(raw.get("sprite_path", "")).strip_edges(),
 		"tint_color": str(raw.get("tint_color", "")).strip_edges(),
 		"palette_swapped": bool(raw.get("palette_swapped", false)),
+		"min_difficulty": min_d,
+		"max_difficulty": max_d,
 	}
 
 
@@ -1770,8 +2394,23 @@ func is_enemy_allowed_in_season(enemy: Dictionary, season_key: String) -> bool:
 	return allowed.has("ALL") or allowed.has(season_key.to_upper())
 
 
-func get_enemies_for_season(season_key: String, enemy_type: String = "", elements_filter: Array = []) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
+func _get_effective_difficulty_mult(difficulty_mult: float) -> float:
+	if difficulty_mult >= 0.0:
+		return maxf(1.0, difficulty_mult)
+	if GlobalData != null:
+		return GlobalData.get_calendar_difficulty_mult()
+	return 1.0
+
+
+func get_enemies_for_season(
+	season_key: String,
+	enemy_type: String = "",
+	elements_filter: Array = [],
+	difficulty_mult: float = -1.0
+) -> Array[Dictionary]:
+	var diff_val: float = _get_effective_difficulty_mult(difficulty_mult)
+	var all_matching: Array[Dictionary] = []
+	var diff_matching: Array[Dictionary] = []
 	for e in enemies:
 		if not is_enemy_allowed_in_season(e, season_key):
 			continue
@@ -1779,12 +2418,37 @@ func get_enemies_for_season(season_key: String, enemy_type: String = "", element
 			continue
 		if not elements_filter.is_empty() and not elements_filter.has(str(e.get("element", ""))):
 			continue
-		out.append(e)
-	if out.is_empty() and not elements_filter.is_empty():
-		return get_enemies_for_season(season_key, enemy_type, [])
-	if out.is_empty() and not enemy_type.is_empty():
-		return get_enemies_for_season(season_key, "", elements_filter)
-	return out
+		all_matching.append(e)
+		var min_d: float = float(e.get("min_difficulty", 1.0))
+		var max_d: float = float(e.get("max_difficulty", 99.0))
+		if diff_val + 0.0001 >= min_d and diff_val <= max_d + 0.0001:
+			diff_matching.append(e)
+
+	if not diff_matching.is_empty():
+		return diff_matching
+	if not all_matching.is_empty():
+		# 범위 이탈 시 현재 난이도 상수에 가장 가까운 티어의 적들로 안전 폴백
+		var best_dist: float = INF
+		var closest_tier: Array[Dictionary] = []
+		for e in all_matching:
+			var min_d: float = float(e.get("min_difficulty", 1.0))
+			var max_d: float = float(e.get("max_difficulty", 99.0))
+			var dist: float = 0.0
+			if diff_val < min_d:
+				dist = min_d - diff_val
+			elif diff_val > max_d:
+				dist = diff_val - max_d
+			if dist < best_dist - 0.0001:
+				best_dist = dist
+				closest_tier = [e]
+			elif absf(dist - best_dist) <= 0.0001:
+				closest_tier.append(e)
+		return closest_tier
+	if not elements_filter.is_empty():
+		return get_enemies_for_season(season_key, enemy_type, [], diff_val)
+	if not enemy_type.is_empty():
+		return get_enemies_for_season(season_key, "", elements_filter, diff_val)
+	return all_matching
 
 
 ## 상황별 세력 스폰 필터:
@@ -1794,9 +2458,11 @@ func get_enemies_for_context(
 	season_key: String,
 	enemy_type: String = "",
 	elements_filter: Array = [],
-	prefer_rebellion_humanoid: bool = false
+	prefer_rebellion_humanoid: bool = false,
+	difficulty_mult: float = -1.0
 ) -> Array[Dictionary]:
-	var base_pool: Array[Dictionary] = get_enemies_for_season(season_key, enemy_type, elements_filter)
+	var diff_val: float = _get_effective_difficulty_mult(difficulty_mult)
+	var base_pool: Array[Dictionary] = get_enemies_for_season(season_key, enemy_type, elements_filter, diff_val)
 	if base_pool.is_empty():
 		return base_pool
 
@@ -1821,10 +2487,86 @@ func get_enemies_for_context(
 		return secondary_bandits
 	# 속성 필터 때문에 주력 진영이 비었을 경우 속성 제한 완화 후 재시도
 	if not elements_filter.is_empty():
-		var relaxed: Array[Dictionary] = get_enemies_for_context(season_key, enemy_type, [], prefer_rebellion_humanoid)
+		var relaxed: Array[Dictionary] = get_enemies_for_context(season_key, enemy_type, [], prefer_rebellion_humanoid, diff_val)
 		if not relaxed.is_empty():
 			return relaxed
 	return base_pool
+
+
+## 적 레벨 없이 달력/던전 난이도 상수(difficulty_mult)만으로 체력·공격·방어를 비율 스케일링합니다.
+func compute_enemy_combat_stats(
+	tpl: Dictionary,
+	difficulty_mult: float = -1.0,
+	extra_hp_mult: float = 1.0,
+	extra_atk_mult: float = 1.0,
+	extra_def_mult: float = 1.0,
+	spd_mult: float = 1.0
+) -> Dictionary:
+	var diff_val: float = _get_effective_difficulty_mult(difficulty_mult)
+	var base_hp: float = float(tpl.get("max_hp", 50))
+	var base_atk: float = float(tpl.get("atk", 12))
+	var base_ad: float = float(tpl.get("ad", base_atk))
+	var base_ap: float = float(tpl.get("ap", base_atk))
+	var base_def: float = float(tpl.get("def", 6))
+	var base_spd: float = float(tpl.get("speed", 12))
+	var sc_ad: int = maxi(3, roundi(base_ad * diff_val * extra_atk_mult))
+	var sc_ap: int = maxi(3, roundi(base_ap * diff_val * extra_atk_mult))
+	return {
+		"max_hp": maxi(10, roundi(base_hp * diff_val * extra_hp_mult)),
+		"ad": sc_ad,
+		"ap": sc_ap,
+		"atk": maxi(sc_ad, sc_ap),
+		"damage_type": str(tpl.get("damage_type", "AD")),
+		"def": maxi(0, roundi(base_def * diff_val * extra_def_mult)),
+		"speed": maxi(3, roundi(base_spd * spd_mult)),
+	}
+
+
+## 난이도 상수가 높아질수록 하급 적 비중은 줄고 [min_difficulty, max_difficulty] 구간에 맞는 상위 적 및 변종 비중을 높여 추첨합니다.
+func get_enemy_spawn_weight(enemy: Dictionary, difficulty_mult: float = -1.0) -> float:
+	var diff_val: float = _get_effective_difficulty_mult(difficulty_mult)
+	var min_d: float = maxf(1.0, float(enemy.get("min_difficulty", 1.0)))
+	var max_d: float = maxf(min_d, float(enemy.get("max_difficulty", 99.0)))
+	if min_d > diff_val + 0.0001 or diff_val > max_d + 0.0001:
+		return 0.01
+
+	var weight: float = 1.0
+	if min_d <= 1.05:
+		if diff_val > 1.20:
+			weight = maxf(0.18, 1.0 - (diff_val - 1.20) * 0.65)
+	else:
+		weight = 1.0 + (min_d - 1.0) * 2.4 + clampf(diff_val - min_d, 0.0, 0.6) * 0.5
+
+	if max_d < 50.0 and max_d > min_d:
+		var progress: float = clampf((diff_val - min_d) / (max_d - min_d), 0.0, 1.0)
+		weight *= lerpf(1.0, 0.35, progress)
+
+	if bool(enemy.get("palette_swapped", false)):
+		weight *= (1.0 + clampf(diff_val - 1.35, 0.0, 1.0) * 0.55)
+	return maxf(0.05, weight)
+
+
+func pick_weighted_enemy(pool: Array[Dictionary], difficulty_mult: float = -1.0) -> Dictionary:
+	if pool.is_empty():
+		return {}
+	if pool.size() == 1:
+		return pool[0]
+	var diff_val: float = _get_effective_difficulty_mult(difficulty_mult)
+	var weights: Array[float] = []
+	var total_w: float = 0.0
+	for e in pool:
+		var w: float = get_enemy_spawn_weight(e, diff_val)
+		weights.append(w)
+		total_w += w
+	if total_w <= 0.0:
+		return pool[randi() % pool.size()]
+	var roll: float = randf() * total_w
+	var accum: float = 0.0
+	for i in range(pool.size()):
+		accum += weights[i]
+		if roll <= accum:
+			return pool[i]
+	return pool[pool.size() - 1]
 
 
 func save_enemy(enemy_data: Dictionary, existing_id: String = "") -> String:
@@ -1849,7 +2591,10 @@ func save_enemy(enemy_data: Dictionary, existing_id: String = "") -> String:
 		"element": enemy_data.get("element", "FIRE"),
 		"enemy_type": enemy_data.get("enemy_type", "NORMAL"),
 		"max_hp": enemy_data.get("max_hp", 50),
-		"atk": enemy_data.get("atk", 12),
+		"ad": enemy_data.get("ad", enemy_data.get("atk", 12)),
+		"ap": enemy_data.get("ap", enemy_data.get("atk", 12)),
+		"atk": enemy_data.get("atk", maxi(int(enemy_data.get("ad", 12)), int(enemy_data.get("ap", 12)))),
+		"damage_type": enemy_data.get("damage_type", "AD"),
 		"def": enemy_data.get("def", 6),
 		"speed": enemy_data.get("speed", 12),
 		"attack_interval": enemy_data.get("attack_interval", 1.0),
@@ -1858,6 +2603,8 @@ func save_enemy(enemy_data: Dictionary, existing_id: String = "") -> String:
 		"allowed_seasons": enemy_data.get("allowed_seasons", ["ALL"]),
 		"tint_color": enemy_data.get("tint_color", ""),
 		"palette_swapped": bool(enemy_data.get("palette_swapped", false)),
+		"min_difficulty": float(enemy_data.get("min_difficulty", 1.0)),
+		"max_difficulty": float(enemy_data.get("max_difficulty", 99.0)),
 	})
 
 	var replaced: bool = false
@@ -1903,7 +2650,10 @@ func _write_enemies_file() -> bool:
 			"element": e["element"],
 			"enemy_type": e["enemy_type"],
 			"max_hp": e["max_hp"],
+			"ad": e.get("ad", e["atk"]),
+			"ap": e.get("ap", e["atk"]),
 			"atk": e["atk"],
+			"damage_type": e.get("damage_type", "AD"),
 			"def": e["def"],
 			"speed": e["speed"],
 			"attack_interval": e["attack_interval"],
@@ -1912,6 +2662,8 @@ func _write_enemies_file() -> bool:
 			"allowed_seasons": e["allowed_seasons"],
 			"tint_color": e.get("tint_color", ""),
 			"palette_swapped": bool(e.get("palette_swapped", false)),
+			"min_difficulty": float(e.get("min_difficulty", 1.0)),
+			"max_difficulty": float(e.get("max_difficulty", 99.0)),
 		})
 	return _write_json_file(get_enemies_file_path(), {"version": 2, "enemies": serialized})
 
@@ -1959,7 +2711,9 @@ func create_palette_swapped_enemy(base_enemy_or_id: Variant, target_element: Str
 	clone["tint_color"] = elem_col.to_html(false)
 	clone["palette_swapped"] = true
 	clone["max_hp"] = maxi(10, roundi(float(base_tpl.get("max_hp", 50)) * float(mod["hp_mult"])))
-	clone["atk"] = maxi(3, roundi(float(base_tpl.get("atk", 12)) * float(mod["atk_mult"])))
+	clone["ad"] = maxi(3, roundi(float(base_tpl.get("ad", base_tpl.get("atk", 12))) * float(mod["atk_mult"])))
+	clone["ap"] = maxi(3, roundi(float(base_tpl.get("ap", base_tpl.get("atk", 12))) * float(mod["atk_mult"])))
+	clone["atk"] = maxi(int(clone["ad"]), int(clone["ap"]))
 	clone["def"] = maxi(0, int(base_tpl.get("def", 6)) + int(mod["def_add"]))
 	clone["speed"] = maxi(2, roundi(float(base_tpl.get("speed", 12)) * float(mod["spd_mult"])))
 	clone["passive_skill_ids"] = p_skills
@@ -2013,6 +2767,9 @@ func _normalize_tower(raw: Dictionary) -> Dictionary:
 	var scope: String = str(raw.get("target_scope", "SINGLE_FRONT")).strip_edges().to_upper()
 	if not TOWER_SCOPES.has(scope):
 		scope = "SINGLE_FRONT"
+	var role: String = str(raw.get("tower_role", "ALL_ALLIES" if scope == "ALL_ALLIES" else "ATTACK")).strip_edges().to_upper()
+	if not TOWER_ROLES.has(role):
+		role = "ATTACK"
 	var cost_in: Variant = raw.get("build_cost", {})
 	var cost_dict: Dictionary = cost_in if typeof(cost_in) == TYPE_DICTIONARY else {}
 	return {
@@ -2020,11 +2777,17 @@ func _normalize_tower(raw: Dictionary) -> Dictionary:
 		"name": str(raw.get("name", "커스텀 타워")),
 		"description": str(raw.get("description", "")),
 		"element": str(raw.get("element", "FIRE")).strip_edges().to_upper(),
-		"atk": maxi(1, int(raw.get("atk", 20))),
+		"tower_role": role,
+		"atk": maxi(0, int(raw.get("atk", 20))),
 		"attack_interval": maxf(0.3, float(raw.get("attack_interval", 1.5))),
 		"target_scope": scope,
 		"on_hit_effect_id": str(raw.get("on_hit_effect_id", "")).strip_edges(),
+		"support_heal": maxi(0, int(raw.get("support_heal", 0))),
+		"support_shield": maxi(0, int(raw.get("support_shield", 0))),
+		"wall_repair": maxi(0, int(raw.get("wall_repair", 0))),
 		"build_cost": {
+			"wood": maxi(0, int(cost_dict.get("wood", 0))),
+			"stone": maxi(0, int(cost_dict.get("stone", 0))),
 			"materials": maxi(0, int(cost_dict.get("materials", 20))),
 			"gold": maxi(0, int(cost_dict.get("gold", 30))),
 		},
@@ -2053,11 +2816,15 @@ func save_tower(tower_data: Dictionary, existing_id: String = "") -> String:
 		"name": tower_data.get("name", ""),
 		"description": tower_data.get("description", ""),
 		"element": tower_data.get("element", "FIRE"),
+		"tower_role": tower_data.get("tower_role", "ATTACK"),
 		"atk": tower_data.get("atk", 20),
 		"attack_interval": tower_data.get("attack_interval", 1.5),
 		"target_scope": tower_data.get("target_scope", "SINGLE_FRONT"),
 		"on_hit_effect_id": tower_data.get("on_hit_effect_id", ""),
-		"build_cost": tower_data.get("build_cost", {"materials": 20, "gold": 30}),
+		"support_heal": tower_data.get("support_heal", 0),
+		"support_shield": tower_data.get("support_shield", 0),
+		"wall_repair": tower_data.get("wall_repair", 0),
+		"build_cost": tower_data.get("build_cost", {"wood": 0, "stone": 0, "materials": 20, "gold": 30}),
 	})
 
 	var replaced: bool = false
@@ -2093,17 +2860,25 @@ func delete_tower(tower_id: String) -> bool:
 func _write_towers_file() -> bool:
 	var serialized: Array = []
 	for t in towers:
-		serialized.append({
+		var row: Dictionary = {
 			"id": t["id"],
 			"name": t["name"],
 			"description": t["description"],
 			"element": t["element"],
+			"tower_role": t.get("tower_role", "ATTACK"),
 			"atk": t["atk"],
 			"attack_interval": t["attack_interval"],
 			"target_scope": t["target_scope"],
 			"on_hit_effect_id": t["on_hit_effect_id"],
 			"build_cost": t["build_cost"],
-		})
+		}
+		if int(t.get("support_heal", 0)) > 0:
+			row["support_heal"] = int(t["support_heal"])
+		if int(t.get("support_shield", 0)) > 0:
+			row["support_shield"] = int(t["support_shield"])
+		if int(t.get("wall_repair", 0)) > 0:
+			row["wall_repair"] = int(t["wall_repair"])
+		serialized.append(row)
 	return _write_json_file(get_towers_file_path(), {"version": 1, "towers": serialized})
 
 
@@ -2140,6 +2915,8 @@ func load_researches() -> void:
 
 func _normalize_research(raw: Dictionary) -> Dictionary:
 	var r_id: String = str(raw.get("id", "")).strip_edges()
+	if r_id.is_empty():
+		r_id = "res_%d" % Time.get_unix_time_from_system()
 	var cost_in: Variant = raw.get("cost", {})
 	var cost_dict: Dictionary = cost_in if typeof(cost_in) == TYPE_DICTIONARY else {}
 	var tower_ids: Array[String] = []
@@ -2152,10 +2929,19 @@ func _normalize_research(raw: Dictionary) -> Dictionary:
 		var es: String = str(eid).strip_edges()
 		if not es.is_empty():
 			equip_ids.append(es)
+	var raw_pb: Variant = raw.get("passive_bonuses", {})
+	var pb_in: Dictionary = raw_pb if typeof(raw_pb) == TYPE_DICTIONARY else {}
+	var clean_pb: Dictionary = {}
+	for k in ["farm_yield_bonus", "mill_yield_bonus", "tower_atk_bonus", "tower_haste_bonus", "wall_auto_repair", "dungeon_vision_bonus", "fatigue_reduce_bonus", "max_mana_pct_bonus", "mana_regen_bonus"]:
+		if pb_in.has(k):
+			var v: float = float(pb_in[k])
+			if not is_zero_approx(v):
+				clean_pb[k] = v
 	return {
 		"id": r_id,
 		"name": str(raw.get("name", "이름 없는 연구")),
 		"description": str(raw.get("description", "")),
+		"duration_days": clampi(int(raw.get("duration_days", 1)), 1, 7),
 		"cost": {
 			"gold": maxi(0, int(cost_dict.get("gold", 25))),
 			"materials": maxi(0, int(cost_dict.get("materials", 15))),
@@ -2163,11 +2949,84 @@ func _normalize_research(raw: Dictionary) -> Dictionary:
 		"prerequisite_id": str(raw.get("prerequisite_id", "")).strip_edges(),
 		"unlock_tower_ids": tower_ids,
 		"unlock_equip_ids": equip_ids,
+		"passive_bonuses": clean_pb,
 	}
 
 
 func get_research(research_id: String) -> Dictionary:
 	return research_map.get(research_id, {})
+
+
+func save_research(res_data: Dictionary, existing_id: String = "") -> String:
+	ensure_data_directories()
+	var target_id: String = existing_id.strip_edges()
+	if target_id.is_empty():
+		var slug: String = _sanitize_filename(str(res_data.get("name", "")))
+		target_id = "res_" + slug if not slug.is_empty() else "res_%d" % Time.get_unix_time_from_system()
+		var suffix: int = 2
+		var base_id: String = target_id
+		while research_map.has(target_id):
+			target_id = "%s_%d" % [base_id, suffix]
+			suffix += 1
+
+	var clean := _normalize_research({
+		"id": target_id,
+		"name": res_data.get("name", ""),
+		"description": res_data.get("description", ""),
+		"duration_days": int(res_data.get("duration_days", 1)),
+		"cost": res_data.get("cost", {"gold": 25, "materials": 15}),
+		"prerequisite_id": str(res_data.get("prerequisite_id", "")),
+		"unlock_tower_ids": res_data.get("unlock_tower_ids", []),
+		"unlock_equip_ids": res_data.get("unlock_equip_ids", []),
+		"passive_bonuses": res_data.get("passive_bonuses", {}),
+	})
+	var replaced: bool = false
+	for i in range(researches.size()):
+		if str(researches[i].get("id", "")) == target_id:
+			researches[i] = clean
+			replaced = true
+			break
+	if not replaced:
+		researches.append(clean)
+	if _write_researches_file():
+		reload_all_data()
+		return target_id
+	return ""
+
+
+func delete_research(research_id: String) -> bool:
+	var idx: int = -1
+	for i in range(researches.size()):
+		if str(researches[i].get("id", "")) == research_id:
+			idx = i
+			break
+	if idx == -1:
+		return false
+	researches.remove_at(idx)
+	if _write_researches_file():
+		reload_all_data()
+		return true
+	return false
+
+
+func _write_researches_file() -> bool:
+	var serialized: Array = []
+	for r in researches:
+		var item: Dictionary = {
+			"id": r["id"],
+			"name": r["name"],
+			"description": r["description"],
+			"duration_days": r["duration_days"],
+			"cost": r["cost"],
+			"prerequisite_id": r["prerequisite_id"],
+			"unlock_tower_ids": r["unlock_tower_ids"],
+			"unlock_equip_ids": r["unlock_equip_ids"],
+		}
+		var pb: Dictionary = r.get("passive_bonuses", {})
+		if not pb.is_empty():
+			item["passive_bonuses"] = pb
+		serialized.append(item)
+	return _write_json_file(get_research_file_path(), {"version": 1, "researches": serialized})
 
 
 func get_required_research_for_tower(tower_id: String) -> String:
@@ -2322,3 +3181,144 @@ func _write_items_file() -> bool:
 			"buy_cost": it["buy_cost"],
 		})
 	return _write_json_file(get_items_file_path(), {"version": 1, "items": serialized})
+
+
+# ==========================================
+# 종족 (Races) 데이터 드리븐 로더 (data/races.json)
+# ==========================================
+func _make_default_human_race() -> Dictionary:
+	return {
+		"id": "human",
+		"name": "인간",
+		"badge_color": "#9cc4e4",
+		"description": "적응력과 결속력이 뛰어난 표준 종족입니다.",
+		"pros_text": "획득 EXP +8% · 영지 사기 70 이상 시 전 스탯 +3%",
+		"cons_text": "없음 (표준)",
+		"stat_modifiers": {
+			"max_hp_pct": 0.0,
+			"max_mana_pct": 0.0,
+			"ad_pct": 0.0,
+			"ap_pct": 0.0,
+			"def_pct": 0.0,
+			"speed_flat": 0,
+		},
+		"conditional_modifiers": {
+			"exp_gain_pct": 0.08,
+			"high_morale_threshold": 70,
+			"high_morale_all_stats_pct": 0.03,
+			"ambush_chance_reduce_pct": 0.0,
+			"status_resist": {},
+			"gather_hunt_bonus_pct": 0.0,
+			"low_hp_threshold": 0.0,
+			"low_hp_dmg_bonus_pct": 0.0,
+			"inn_heal_cost_pct": 0.0,
+		},
+		"class_group_weights": {},
+	}
+
+
+func _normalize_race(raw: Dictionary) -> Dictionary:
+	var rid: String = str(raw.get("id", "human")).strip_edges().to_lower()
+	if rid.is_empty():
+		rid = "human"
+	var raw_sm: Dictionary = raw.get("stat_modifiers", {}) if typeof(raw.get("stat_modifiers", {})) == TYPE_DICTIONARY else {}
+	var raw_cm: Dictionary = raw.get("conditional_modifiers", {}) if typeof(raw.get("conditional_modifiers", {})) == TYPE_DICTIONARY else {}
+	var raw_sr: Dictionary = raw_cm.get("status_resist", {}) if typeof(raw_cm.get("status_resist", {})) == TYPE_DICTIONARY else {}
+	var clean_sr: Dictionary = {}
+	for k in raw_sr:
+		clean_sr[str(k).strip_edges().to_upper()] = clampf(float(raw_sr[k]), 0.0, 0.80)
+	var raw_w: Dictionary = raw.get("class_group_weights", {}) if typeof(raw.get("class_group_weights", {})) == TYPE_DICTIONARY else {}
+	var clean_w: Dictionary = {}
+	for wk in raw_w:
+		clean_w[str(wk).strip_edges()] = maxf(0.0, float(raw_w[wk]))
+	return {
+		"id": rid,
+		"name": str(raw.get("name", rid)).strip_edges(),
+		"badge_color": str(raw.get("badge_color", "#9cc4e4")).strip_edges(),
+		"description": str(raw.get("description", "")).strip_edges(),
+		"pros_text": str(raw.get("pros_text", "없음")).strip_edges(),
+		"cons_text": str(raw.get("cons_text", "없음")).strip_edges(),
+		"stat_modifiers": {
+			"max_hp_pct": float(raw_sm.get("max_hp_pct", 0.0)),
+			"max_mana_pct": float(raw_sm.get("max_mana_pct", 0.0)),
+			"ad_pct": float(raw_sm.get("ad_pct", 0.0)),
+			"ap_pct": float(raw_sm.get("ap_pct", 0.0)),
+			"def_pct": float(raw_sm.get("def_pct", 0.0)),
+			"speed_flat": clampi(roundi(float(raw_sm.get("speed_flat", 0))), -1, 1),
+		},
+		"conditional_modifiers": {
+			"exp_gain_pct": float(raw_cm.get("exp_gain_pct", 0.0)),
+			"high_morale_threshold": int(raw_cm.get("high_morale_threshold", 0)),
+			"high_morale_all_stats_pct": float(raw_cm.get("high_morale_all_stats_pct", 0.0)),
+			"ambush_chance_reduce_pct": clampf(float(raw_cm.get("ambush_chance_reduce_pct", 0.0)), 0.0, 0.50),
+			"status_resist": clean_sr,
+			"gather_hunt_bonus_pct": maxf(0.0, float(raw_cm.get("gather_hunt_bonus_pct", 0.0))),
+			"low_hp_threshold": clampf(float(raw_cm.get("low_hp_threshold", 0.0)), 0.0, 1.0),
+			"low_hp_dmg_bonus_pct": maxf(0.0, float(raw_cm.get("low_hp_dmg_bonus_pct", 0.0))),
+			"inn_heal_cost_pct": float(raw_cm.get("inn_heal_cost_pct", 0.0)),
+		},
+		"class_group_weights": clean_w,
+	}
+
+
+func load_races() -> void:
+	races.clear()
+	race_map.clear()
+	var path: String = get_races_file_path()
+	if FileAccess.file_exists(path):
+		var file := FileAccess.open(path, FileAccess.READ)
+		if file != null:
+			var parsed: Variant = JSON.parse_string(file.get_as_text())
+			if typeof(parsed) == TYPE_DICTIONARY:
+				for raw_r in (parsed as Dictionary).get("races", []):
+					if typeof(raw_r) == TYPE_DICTIONARY:
+						var norm: Dictionary = _normalize_race(raw_r as Dictionary)
+						races.append(norm)
+						race_map[str(norm["id"])] = norm
+	if not race_map.has("human"):
+		var def_h: Dictionary = _make_default_human_race()
+		races.insert(0, def_h)
+		race_map["human"] = def_h
+
+
+func normalize_race_id(raw_race: Variant) -> String:
+	var rid: String = str(raw_race).strip_edges().to_lower()
+	if not rid.is_empty() and race_map.has(rid):
+		return rid
+	return "human"
+
+
+func get_race(race_id: String) -> Dictionary:
+	var rid: String = normalize_race_id(race_id)
+	return race_map.get(rid, _make_default_human_race())
+
+
+func get_race_name(race_id: String) -> String:
+	return str(get_race(race_id).get("name", "인간"))
+
+
+func get_race_badge_color(race_id: String) -> Color:
+	var hex_str: String = str(get_race(race_id).get("badge_color", "#9cc4e4"))
+	return Color.from_string(hex_str, Color(0.61, 0.77, 0.89))
+
+
+## 병과(class_group)에 어울리는 확률 분포(data/races.json의 class_group_weights)로 종족 무작위 추첨
+func roll_random_race_for_class_group(class_group: String, fallback_race: String = "human") -> String:
+	if races.is_empty():
+		return normalize_race_id(fallback_race)
+	var total_w: float = 0.0
+	var weights: Array[float] = []
+	for r in races:
+		var w_map: Dictionary = r.get("class_group_weights", {})
+		var w: float = maxf(0.0, float(w_map.get(class_group, 10.0)))
+		weights.append(w)
+		total_w += w
+	if total_w <= 0.001:
+		return normalize_race_id(fallback_race)
+	var roll: float = randf() * total_w
+	var acc: float = 0.0
+	for i in range(races.size()):
+		acc += weights[i]
+		if roll <= acc:
+			return str(races[i]["id"])
+	return str(races[races.size() - 1]["id"])

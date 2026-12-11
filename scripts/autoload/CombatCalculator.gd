@@ -129,7 +129,8 @@ func _compute_skill_damage_internal(
 	flat_damage: int,
 	mutate_crit_gauge: bool
 ) -> Dictionary:
-	var eff_atk: float = StatusEffectManager.get_effective_stat(attacker, "atk")
+	var dmg_type: String = str(skill_effect.get("damage_type", attacker.get("basic_attack_type", "AD"))).strip_edges().to_upper()
+	var eff_atk: float = StatusEffectManager.get_offensive_power_for_damage_type(attacker, dmg_type)
 	var eff_dmg_bonus: float = StatusEffectManager.get_effective_stat(attacker, "dmg_bonus")
 	var eff_crit_rate: float = StatusEffectManager.get_effective_stat(attacker, "crit_rate")
 	var eff_crit_dmg: float = StatusEffectManager.get_effective_stat(attacker, "crit_dmg")
@@ -137,6 +138,9 @@ func _compute_skill_damage_internal(
 		eff_crit_dmg += 0.20
 	var eff_armor_pen: float = StatusEffectManager.get_effective_stat(attacker, "armor_pen")
 	var eff_final_mult: float = StatusEffectManager.get_effective_stat(attacker, "final_dmg_mult")
+	var race_low_hp_mult: float = GlobalData.get_unit_low_hp_damage_mult(attacker)
+	if race_low_hp_mult > 1.0001:
+		eff_final_mult *= race_low_hp_mult
 	var elem_adv: float = DataManager.get_element_multiplier(str(attacker.get("element", "")), str(defender.get("element", "")))
 	if elem_adv >= 1.45 and str(attacker.get("class_group", "")) == "술사":
 		eff_final_mult *= 1.15
@@ -181,7 +185,58 @@ func _compute_skill_damage_internal(
 	if def_taken_mult < 0.999:
 		res["damage"] = maxi(1, roundi(float(res["damage"]) * def_taken_mult))
 	res["is_crit"] = is_crit
+	res["damage_type"] = dmg_type
 	res["crit_multiplier"] = applied_crit_mult
 	res["total_crit_rate"] = total_crit_rate
 	res["total_armor_pen"] = total_armor_pen
 	return res
+
+
+## 힐 스킬 및 기본 치유 계산: heal_power + AP(마법) 보정 + rank_bonuses["heal_pct"] + 결정론적 치명 치유(1.5배)
+func calculate_heal_detailed(
+	healer: Dictionary,
+	target: Dictionary,
+	skill_mult: float = 1.0,
+	mutate_crit_gauge: bool = true
+) -> Dictionary:
+	if healer.is_empty():
+		return {"heal": 1, "is_crit": false, "crit_multiplier": 1.0, "emergency_bonus": false}
+
+	var eff_heal_power: float = maxf(
+		0.0,
+		float(healer.get("heal_power", 0))
+		+ float((healer.get("passive_bonuses", {}) as Dictionary).get("heal_power", 0.0))
+	)
+	var eff_ap: float = StatusEffectManager.get_effective_stat(healer, "ap")
+	var base_power: float = (eff_heal_power + eff_ap * 0.45) if eff_heal_power > 0.0 else maxf(10.0, eff_ap * 0.90)
+	var rank_heal_pct: float = float((healer.get("rank_bonuses", {}) as Dictionary).get("heal_pct", 0.0))
+	var emergency_bonus: bool = false
+	if not target.is_empty() and str(healer.get("sub_trait", "")) == "EMERGENCY_HEAL":
+		var t_max: float = maxf(1.0, StatusEffectManager.get_effective_stat(target, "max_hp"))
+		if float(target.get("hp", 0)) / t_max <= 0.40:
+			emergency_bonus = true
+
+	var raw_heal: float = base_power * maxf(0.1, skill_mult) * (1.0 + rank_heal_pct)
+	if emergency_bonus:
+		raw_heal *= 1.40
+
+	var crit_rate: float = clampf(StatusEffectManager.get_effective_stat(healer, "crit_rate"), 0.0, 1.0)
+	var is_crit: bool = false
+	if crit_rate >= 1.0:
+		is_crit = true
+	elif crit_rate > 0.0 and healer.has("crit_gauge"):
+		var gauge: float = float(healer["crit_gauge"]) + crit_rate
+		if gauge >= 1.0:
+			is_crit = true
+			gauge -= 1.0
+		if mutate_crit_gauge:
+			healer["crit_gauge"] = gauge
+
+	var crit_mult: float = 1.5 if is_crit else 1.0
+	var final_heal: int = maxi(1, roundi(raw_heal * crit_mult))
+	return {
+		"heal": final_heal,
+		"is_crit": is_crit,
+		"crit_multiplier": crit_mult,
+		"emergency_bonus": emergency_bonus,
+	}

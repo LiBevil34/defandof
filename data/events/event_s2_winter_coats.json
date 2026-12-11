@@ -1,0 +1,32 @@
+{
+	"description": "찬 바람이 불기 시작하면서 작업장과 수비대에 두꺼운 외투가 필요해졌습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s2_winter_coats",
+	"max_stage": 4,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"gold": -18,
+			"morale": 10,
+			"unrest": -1
+		},
+		"text": "골드를 풀어 전 시민에게 방한복을 맞춘다"
+	},
+	"option_b": {
+		"deltas": {
+			"gold": -8,
+			"morale": 2,
+			"wall_hp": 12
+		},
+		"text": "수비대와 성벽 근무자에게만 우선 지급한다"
+	},
+	"option_c": {
+		"deltas": {
+			"materials": 12,
+			"morale": -4
+		},
+		"text": "헌 천을 모아 자재로 재활용한다"
+	},
+	"title": "가을·겨울 방한 의복 배급"
+}

@@ -6,6 +6,7 @@ extends Control
 
 signal battle_finished(victory: bool)
 signal map_return_requested(victory: bool, is_boss: bool)
+signal retreat_requested()
 
 @export var embedded_in_map: bool = false
 
@@ -53,7 +54,10 @@ const COLOR_HP_ENEMY := Color(0.92, 0.32, 0.28, 1.0)
 @onready var skill_action_button: Button = %SkillActionButton
 @onready var skill2_action_button: Button = %Skill2ActionButton
 @onready var ultimate_action_button: Button = %UltimateActionButton
+@onready var guard_action_button: Button = %GuardActionButton
+@onready var move_action_button: Button = %MoveActionButton
 @onready var auto_battle_button: Button = %AutoBattleButton
+@onready var battle_detail_button: Button = %BattleDetailButton
 @onready var element_chart_button: Button = %ElementChartButton
 @onready var speed_button: Button = %SpeedButton
 @onready var item_action_button: Button = %ItemActionButton
@@ -91,14 +95,28 @@ var _encounter_type: String = "NORMAL"
 var _last_victory: bool = false
 var _atk_bonus: int = 0
 var _hp_bonus: int = 0
+var _spd_bonus: int = 0
+var _enemy_stat_mult: float = 1.0
 var _skill_targeting_mode: bool = false
 var _selected_skill_slot: String = "active1"
 var _item_targeting_mode: bool = false
+var _move_targeting_mode: bool = false
+var _has_moved_this_turn: bool = false
 var _pending_item_id: String = ""
 var _prep_target_hero_uid: int = -1
 var _auto_turn_seq: int = 0
 var _floating_layer: Control = null
 var _element_chart_overlay: ColorRect = null
+var _battle_detail_overlay: ColorRect = null
+var _battle_detail_body_label: Label = null
+const ATB_THRESHOLD: float = 100.0
+var _turn_counter: int = 0
+var _ranger_danger_sense_active: bool = false
+var _turn_order_bar_hbox: HBoxContainer = null
+var _hovered_team: int = -1
+var _hovered_slot: Vector2i = Vector2i(-1, -1)
+var _hovered_skill_slot: String = ""
+var retreat_button: Button = null
 
 
 func _ready() -> void:
@@ -106,6 +124,14 @@ func _ready() -> void:
 	skill_action_button.pressed.connect(_on_skill_slot_pressed.bind("active1"))
 	skill2_action_button.pressed.connect(_on_skill_slot_pressed.bind("active2"))
 	ultimate_action_button.pressed.connect(_on_skill_slot_pressed.bind("ultimate"))
+	skill_action_button.mouse_entered.connect(_on_skill_button_hovered.bind("active1"))
+	skill_action_button.mouse_exited.connect(_on_skill_button_unhovered)
+	skill2_action_button.mouse_entered.connect(_on_skill_button_hovered.bind("active2"))
+	skill2_action_button.mouse_exited.connect(_on_skill_button_unhovered)
+	ultimate_action_button.mouse_entered.connect(_on_skill_button_hovered.bind("ultimate"))
+	ultimate_action_button.mouse_exited.connect(_on_skill_button_unhovered)
+	guard_action_button.pressed.connect(_on_guard_action_pressed)
+	move_action_button.pressed.connect(_on_move_action_pressed)
 	item_action_button.pressed.connect(_on_item_action_pressed)
 	item_overlay_close_button.pressed.connect(_close_item_overlay)
 	victory_direct_return_button.pressed.connect(_on_finish_phase_pressed)
@@ -114,7 +140,7 @@ func _ready() -> void:
 	auto_battle_button.pressed.connect(_on_auto_battle_pressed)
 	speed_button.pressed.connect(_on_speed_pressed)
 	GlobalData.battle_settings_changed.connect(_sync_battle_control_buttons)
-	restart_button.pressed.connect(func() -> void: start_battle(_is_boss_battle, _atk_bonus, _hp_bonus, _is_elite_battle))
+	restart_button.pressed.connect(func() -> void: start_battle(_is_boss_battle, _atk_bonus, _hp_bonus, _is_elite_battle, _encounter_type, _enemy_stat_mult))
 	finish_phase_button.pressed.connect(_on_finish_phase_pressed)
 
 	_build_grid_ui(Team.ALLY, ally_grid)
@@ -129,7 +155,24 @@ func _ready() -> void:
 
 	_element_chart_overlay = CombatFeedbackUI.create_element_chart_overlay(self)
 	element_chart_button.pressed.connect(_element_chart_overlay.show)
+	_build_battle_detail_overlay()
+	battle_detail_button.pressed.connect(_open_battle_detail_overlay)
+	frontline_status_label.gui_input.connect(_on_battle_header_gui_input)
+	turn_queue_label.gui_input.connect(_on_battle_header_gui_input)
+	_build_turn_order_bar()
 
+	var top_ctrl_parent := speed_button.get_parent()
+	if top_ctrl_parent != null:
+		retreat_button = Button.new()
+		retreat_button.name = "RetreatButton"
+		retreat_button.text = "전술 후퇴"
+		retreat_button.custom_minimum_size = Vector2(105, 36)
+		retreat_button.tooltip_text = "전투를 중단하고 파티 피로도 +6 페널티와 함께 직전 안전 지점으로 후퇴합니다."
+		retreat_button.pressed.connect(_on_retreat_pressed)
+		top_ctrl_parent.add_child(retreat_button)
+		top_ctrl_parent.move_child(retreat_button, speed_button.get_index() + 1)
+
+	_apply_offense_ui_polish()
 	_sync_battle_control_buttons()
 
 	if not embedded_in_map:
@@ -138,28 +181,110 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or _battle_over:
+	if not is_visible_in_tree() or _battle_over:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_R or event.keycode == KEY_3:
-			if not _active_unit.is_empty() and _active_unit["team"] == Team.ALLY:
-				_on_skill_slot_pressed("ultimate")
+		var kev: InputEventKey = event
+		if kev.keycode == KEY_ESCAPE:
+			if item_overlay.visible:
+				_close_item_overlay()
 				get_viewport().set_input_as_handled()
+				return
+			if _element_chart_overlay != null and _element_chart_overlay.visible:
+				_element_chart_overlay.hide()
+				get_viewport().set_input_as_handled()
+				return
+			if _battle_detail_overlay != null and _battle_detail_overlay.visible:
+				_battle_detail_overlay.hide()
+				get_viewport().set_input_as_handled()
+				return
+			if _skill_targeting_mode or _move_targeting_mode or _item_targeting_mode:
+				_skill_targeting_mode = false
+				_move_targeting_mode = false
+				_item_targeting_mode = false
+				_pending_item_id = ""
+				_set_log("대상 지정을 취소하고 기본 행동 모드로 돌아왔습니다.")
+				_refresh_ui()
+				get_viewport().set_input_as_handled()
+				return
+		if not _active_unit.is_empty() and _active_unit["team"] == Team.ALLY:
+			match kev.keycode:
+				KEY_1:
+					_on_skill_slot_pressed("active1")
+					get_viewport().set_input_as_handled()
+				KEY_2:
+					_on_skill_slot_pressed("active2")
+					get_viewport().set_input_as_handled()
+				KEY_3, KEY_R:
+					_on_skill_slot_pressed("ultimate")
+					get_viewport().set_input_as_handled()
+				KEY_G:
+					_on_guard_action_pressed()
+					get_viewport().set_input_as_handled()
+				KEY_V:
+					_on_move_action_pressed()
+					get_viewport().set_input_as_handled()
+
+
+func _apply_offense_ui_polish() -> void:
+	var header_bg: ColorRect = get_node_or_null("MarginContainer/MainVBox/HeaderBox/HeaderBg") as ColorRect
+	var header_box: Control = get_node_or_null("MarginContainer/MainVBox/HeaderBox") as Control
+	if header_box != null and header_bg != null and not header_box.has_node("HeaderFrame"):
+		header_bg.color = Color(0, 0, 0, 0)
+		var frame := Panel.new()
+		frame.name = "HeaderFrame"
+		frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.96), AssetManager.COL_BORDER_GOLD, 10, 2, 0))
+		header_box.add_child(frame)
+		header_box.move_child(frame, header_bg.get_index() + 1)
+
+	var log_bg: ColorRect = get_node_or_null("MarginContainer/MainVBox/LogBox/LogBg") as ColorRect
+	var log_box: Control = get_node_or_null("MarginContainer/MainVBox/LogBox") as Control
+	if log_box != null and log_bg != null and not log_box.has_node("LogFrame"):
+		log_bg.color = Color(0, 0, 0, 0)
+		var lframe := Panel.new()
+		lframe.name = "LogFrame"
+		lframe.set_anchors_preset(Control.PRESET_FULL_RECT)
+		lframe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lframe.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.07, 0.09, 0.14, 0.94), AssetManager.COL_BORDER, 8, 1, 0))
+		log_box.add_child(lframe)
+		log_box.move_child(lframe, log_bg.get_index() + 1)
+
+	var divider: ColorRect = get_node_or_null("MarginContainer/MainVBox/ArenaHBox/CenterDivider") as ColorRect
+	if divider != null:
+		divider.color = Color(0.75, 0.60, 0.30, 0.55)
+
+	AssetManager.style_cta_button(battle_detail_button, "slate", 6)
+	AssetManager.style_cta_button(element_chart_button, "azure", 6)
+	AssetManager.style_cta_button(retreat_button, "crimson", 6)
+	AssetManager.style_cta_button(skill_action_button, "azure", 7)
+	AssetManager.style_cta_button(skill2_action_button, "azure", 7)
+	AssetManager.style_cta_button(ultimate_action_button, "gold", 7)
+	AssetManager.style_cta_button(guard_action_button, "slate", 7)
+	AssetManager.style_cta_button(move_action_button, "slate", 7)
+	AssetManager.style_cta_button(item_action_button, "emerald", 7)
+	AssetManager.style_cta_button(victory_direct_return_button, "gold", 8)
+	AssetManager.style_cta_button(victory_prep_button, "emerald", 8)
+	AssetManager.style_cta_button(post_prep_done_button, "gold", 8)
+	AssetManager.style_cta_button(finish_phase_button, "gold", 7)
 
 
 func _sync_battle_control_buttons() -> void:
 	if not is_node_ready():
 		return
 	auto_battle_button.text = "전투: %s" % GlobalData.get_auto_battle_label()
+	auto_battle_button.modulate = Color.WHITE
 	match GlobalData.auto_battle_mode:
 		GlobalData.AutoBattleMode.AUTO_SAVE_ULT:
-			auto_battle_button.modulate = Color(0.55, 0.90, 1.0)
+			AssetManager.style_cta_button(auto_battle_button, "azure", 6)
 		GlobalData.AutoBattleMode.FULL_AUTO:
-			auto_battle_button.modulate = Color(0.55, 1.0, 0.65)
+			AssetManager.style_cta_button(auto_battle_button, "emerald", 6)
 		_:
-			auto_battle_button.modulate = Color.WHITE
+			AssetManager.style_cta_button(auto_battle_button, "slate", 6)
 	speed_button.text = "배속 %s" % GlobalData.get_battle_speed_label()
-	speed_button.modulate = Color(1.0, 0.85, 0.45) if GlobalData.battle_speed_mult > 1.5 else Color.WHITE
+	speed_button.modulate = Color.WHITE
+	AssetManager.style_cta_button(speed_button, "gold" if GlobalData.battle_speed_mult > 1.5 else "slate", 6)
 
 
 func _on_auto_battle_pressed() -> void:
@@ -187,8 +312,7 @@ func _on_phase_changed(new_phase: GlobalData.GamePhase) -> void:
 
 
 func _build_grid_ui(team: Team, grid_container: GridContainer) -> void:
-	for child in grid_container.get_children():
-		child.queue_free()
+	GlobalData.clear_children(grid_container)
 
 	grid_container.columns = GRID_COLS
 	_slot_views[team].clear()
@@ -217,8 +341,8 @@ func _build_grid_ui(team: Team, grid_container: GridContainer) -> void:
 			hp_bg.anchor_bottom = 1.0
 			hp_bg.offset_left = 10
 			hp_bg.offset_right = -10
-			hp_bg.offset_top = -14
-			hp_bg.offset_bottom = -5
+			hp_bg.offset_top = -18 if team == Team.ALLY else -14
+			hp_bg.offset_bottom = -11 if team == Team.ALLY else -5
 			hp_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			hp_bg.color = COLOR_HP_BG
 			slot_root.add_child(hp_bg)
@@ -229,19 +353,96 @@ func _build_grid_ui(team: Team, grid_container: GridContainer) -> void:
 			hp_fill.color = COLOR_HP_ALLY if team == Team.ALLY else COLOR_HP_ENEMY
 			hp_bg.add_child(hp_fill)
 
+			var mp_bg := ColorRect.new()
+			mp_bg.anchor_left = 0.0
+			mp_bg.anchor_right = 1.0
+			mp_bg.anchor_top = 1.0
+			mp_bg.anchor_bottom = 1.0
+			mp_bg.offset_left = 10
+			mp_bg.offset_right = -10
+			mp_bg.offset_top = -9
+			mp_bg.offset_bottom = -4
+			mp_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			mp_bg.color = Color(0.08, 0.12, 0.22, 0.95)
+			mp_bg.visible = false
+			slot_root.add_child(mp_bg)
+
+			var mp_fill := ColorRect.new()
+			mp_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+			mp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			mp_fill.color = Color(0.24, 0.68, 1.0, 1.0)
+			mp_bg.add_child(mp_fill)
+
+			# ATB 행동 게이지 미니 바 (하단 얇은 황금 게이지)
+			var atb_bg := ColorRect.new()
+			atb_bg.anchor_left = 0.0
+			atb_bg.anchor_right = 1.0
+			atb_bg.anchor_top = 1.0
+			atb_bg.anchor_bottom = 1.0
+			atb_bg.offset_left = 10
+			atb_bg.offset_right = -10
+			atb_bg.offset_top = -3
+			atb_bg.offset_bottom = -1
+			atb_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			atb_bg.color = Color(0.14, 0.14, 0.18, 0.95)
+			atb_bg.visible = false
+			slot_root.add_child(atb_bg)
+
+			var atb_fill := ColorRect.new()
+			atb_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+			atb_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			atb_fill.color = Color(0.98, 0.82, 0.28, 1.0)
+			atb_bg.add_child(atb_fill)
+
+			# 상단 속성 컬러 배지 (특히 적 카드 상단에 직관적 표기)
+			var elem_badge := PanelContainer.new()
+			elem_badge.anchor_left = 0.0
+			elem_badge.anchor_top = 0.0
+			elem_badge.offset_left = 6
+			elem_badge.offset_top = 4
+			elem_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			elem_badge.visible = false
+			elem_badge.z_index = 4
+			var elem_badge_lbl := Label.new()
+			elem_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			elem_badge_lbl.add_theme_font_size_override("font_size", 10)
+			elem_badge.add_child(elem_badge_lbl)
+			slot_root.add_child(elem_badge)
+
+			# 상단 우측 약점/반감 상성 예고 배지 (공격/스킬 대상 선택 시 즉시 강조)
+			var aff_badge := PanelContainer.new()
+			aff_badge.anchor_left = 1.0
+			aff_badge.anchor_right = 1.0
+			aff_badge.anchor_top = 0.0
+			aff_badge.offset_left = -94
+			aff_badge.offset_right = -6
+			aff_badge.offset_top = 4
+			aff_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			aff_badge.visible = false
+			aff_badge.z_index = 5
+			var aff_badge_lbl := Label.new()
+			aff_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			aff_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			aff_badge_lbl.add_theme_font_size_override("font_size", 10)
+			aff_badge.add_child(aff_badge_lbl)
+			slot_root.add_child(aff_badge)
+
 			var btn := Button.new()
 			btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 			btn.offset_left = 6
 			btn.offset_right = -6
-			btn.offset_top = 4
-			btn.offset_bottom = -18
+			btn.offset_top = 24 if team == Team.ENEMY else 4
+			btn.offset_bottom = -21 if team == Team.ALLY else -18
 			btn.flat = true
 			btn.expand_icon = true
-			btn.add_theme_constant_override("icon_max_width", 42)
-			btn.add_theme_font_size_override("font_size", 13)
+			btn.add_theme_constant_override("icon_max_width", 40)
+			btn.add_theme_font_size_override("font_size", 12)
 			btn.text = "-"
 			btn.disabled = true
 			btn.pressed.connect(_on_slot_pressed.bind(team, rank, row))
+			btn.gui_input.connect(_on_slot_gui_input.bind(team, rank, row))
+			btn.mouse_entered.connect(_on_slot_mouse_entered.bind(team, rank, row))
+			btn.mouse_exited.connect(_on_slot_mouse_exited)
 			slot_root.add_child(btn)
 
 			grid_container.add_child(slot_root)
@@ -253,6 +454,14 @@ func _build_grid_ui(team: Team, grid_container: GridContainer) -> void:
 				"bg": bg_rect,
 				"hp_bg": hp_bg,
 				"hp_fill": hp_fill,
+				"mp_bg": mp_bg,
+				"mp_fill": mp_fill,
+				"atb_bg": atb_bg,
+				"atb_fill": atb_fill,
+				"elem_badge": elem_badge,
+				"elem_badge_lbl": elem_badge_lbl,
+				"aff_badge": aff_badge,
+				"aff_badge_lbl": aff_badge_lbl,
 			}
 
 
@@ -260,16 +469,20 @@ func _slot_key(rank: Rank, row: int) -> Vector2i:
 	return Vector2i(int(rank), row)
 
 
-func start_battle(is_boss: bool = false, atk_bonus: int = 0, hp_bonus: int = 0, is_elite: bool = false, encounter_type: String = "NORMAL") -> void:
+func start_battle(is_boss: bool = false, atk_bonus: int = 0, hp_bonus: int = 0, is_elite: bool = false, encounter_type: String = "NORMAL", enemy_stat_mult: float = -1.0) -> void:
 	_is_boss_battle = is_boss
 	_is_elite_battle = is_elite
 	var norm_enc: String = encounter_type.strip_edges().to_upper()
 	_encounter_type = norm_enc if norm_enc in ["AMBUSH_ALLY", "AMBUSH_ENEMY", "NORMAL"] else "NORMAL"
 	_atk_bonus = atk_bonus
 	_hp_bonus = hp_bonus
+	_spd_bonus = GlobalData.dungeon_run_spd_bonus
+	_enemy_stat_mult = enemy_stat_mult if enemy_stat_mult > 0.0 else maxf(1.0, GlobalData.dungeon_threat_enemy_mult)
 	_last_victory = false
 	_skill_targeting_mode = false
 	_item_targeting_mode = false
+	_move_targeting_mode = false
+	_has_moved_this_turn = false
 	_pending_item_id = ""
 	item_overlay.visible = false
 	victory_overlay.visible = false
@@ -278,9 +491,16 @@ func start_battle(is_boss: bool = false, atk_bonus: int = 0, hp_bonus: int = 0, 
 	_turn_queue.clear()
 	_active_unit = {}
 	_round_number = 1
+	_turn_counter = 0
+	_ranger_danger_sense_active = bool(GlobalData.get_party_exploration_bonuses().get("danger_sense", false))
 	_battle_over = false
 	_is_busy = false
 	_next_unit_id = 1
+	_hovered_team = -1
+	_hovered_slot = Vector2i(-1, -1)
+	_hovered_skill_slot = ""
+	if retreat_button != null:
+		retreat_button.disabled = false
 	finish_phase_button.disabled = true
 	finish_phase_button.text = "던전 맵으로 복귀" if embedded_in_map else "정산으로 이동"
 
@@ -288,21 +508,24 @@ func start_battle(is_boss: bool = false, atk_bonus: int = 0, hp_bonus: int = 0, 
 	_apply_encounter_opening_buffs()
 	_rebuild_turn_queue()
 	var enc_banner: String = _get_encounter_banner_text()
+	var threat_note: String = " [위협도 적 강화 +%d%%]" % roundi((_enemy_stat_mult - 1.0) * 100.0) if _enemy_stat_mult > 1.001 else ""
 	if _is_boss_battle:
-		_set_log("%s ★ [보스전] 심연의 군주와 수호자들이 길을 막습니다! 속도(SPD) 순으로 진행됩니다." % enc_banner)
+		_set_log("%s%s ★ [보스전] 심연의 군주와 수호자들이 길을 막습니다! 속도(SPD) 순으로 진행됩니다." % [enc_banner, threat_note])
 	elif _is_elite_battle:
-		_set_log("%s ◆ [정예 전투] 강력한 정예 수호대가 길을 막습니다! 속도(SPD) 순으로 진행됩니다." % enc_banner)
+		_set_log("%s%s ◆ [정예 전투] 강력한 정예 수호대가 길을 막습니다! 속도(SPD) 순으로 진행됩니다." % [enc_banner, threat_note])
 	else:
-		_set_log("%s 전투 시작! 속도(SPD) 순으로 행동합니다. 기본 공격 또는 스킬 버튼을 사용하세요." % enc_banner)
+		_set_log("%s%s 전투 시작! 속도(SPD) 순으로 행동합니다. 기본 공격 또는 스킬 버튼을 사용하세요." % [enc_banner, threat_note])
 	_advance_turn()
 
 
 func _get_encounter_banner_text() -> String:
 	match _encounter_type:
 		"AMBUSH_ALLY":
-			return "[★ 아군 기습! 아군 전원 1턴 SPD +10]"
+			return "[★ 아군 기습! 아군 전원 행동게이지 +35% · 1턴 SPD +2]"
 		"AMBUSH_ENEMY":
-			return "[⚠ 적 매복 기습! 적군 전원 1턴 SPD +10]"
+			if _ranger_danger_sense_active:
+				return "[👁 위험 감지(정찰)! 매복 진형 혼란 면제 · 적 선제 피해 -30%]"
+			return "[⚠ 적 매복 기습! 아군 진형 혼란 · 적군 행동게이지 +35%]"
 		_:
 			return "[일반 조우]"
 
@@ -314,17 +537,27 @@ func _apply_encounter_opening_buffs() -> void:
 	if _encounter_type == "AMBUSH_ALLY":
 		for unit in ally_units:
 			unit["ambush_active"] = true
-			StatusEffectManager.apply_effect(unit, "BUFF_SPEED_FLAT", 10.0, 1.0, unit)
+			unit["action_gauge"] = float(unit.get("action_gauge", 0.0)) + 35.0
+			StatusEffectManager.apply_effect(unit, "BUFF_SPEED_FLAT", 2.0, 1.0, unit)
 	elif _encounter_type == "AMBUSH_ENEMY":
 		for unit in enemy_units:
-			StatusEffectManager.apply_effect(unit, "BUFF_SPEED_FLAT", 10.0, 1.0, unit)
+			unit["action_gauge"] = float(unit.get("action_gauge", 0.0)) + 35.0
+			StatusEffectManager.apply_effect(unit, "BUFF_SPEED_FLAT", 2.0, 1.0, unit)
+			if _ranger_danger_sense_active:
+				unit["ambush_dmg_reduced"] = true
+		if not _ranger_danger_sense_active:
+			var shuf_logs: PackedStringArray = []
+			_shuffle_team_positions(Team.ALLY, shuf_logs)
 
 	# 8대 병과 & 36 세부직군 전투 개시 특성 적용
 	for unit in ally_units:
 		var cg: String = str(unit.get("class_group", ""))
 		var st: String = str(unit.get("sub_trait", ""))
+		if cg == "보조":
+			for mate in ally_units:
+				StatusEffectManager.apply_effect(mate, "BUFF_MANA_REGEN", 2.0, 3.0, unit)
 		if cg == "선봉":
-			var init_spd: float = 6.0 if st == "FIRST_STRIKE" else 3.0
+			var init_spd: float = 3.0 if st == "FIRST_STRIKE" else 2.0
 			StatusEffectManager.apply_effect(unit, "VANGUARD_INIT_SPD", init_spd, 1.0, unit)
 		match st:
 			"SHIELD_WALL":
@@ -364,27 +597,36 @@ func _apply_encounter_opening_buffs() -> void:
 			"REGEN_SUPPORT":
 				for mate in ally_units:
 					StatusEffectManager.apply_effect(mate, "SHIELD", 0.6, 3.0, unit)
+					_gain_unit_mana(mate, 8, false)
 
 
 func _spawn_hero_unit_to_slot(hero: Dictionary, target_rank: Rank, row: int) -> void:
 	var base_max_hp: int = maxi(1, roundi(GlobalData.get_hero_base_with_temperament(hero, "max_hp")))
 	var eq_bonuses: Dictionary = GlobalData.get_hero_equipment_bonuses(hero)
+	var res_pb: Dictionary = GlobalData.get_research_passive_bonuses()
 	var eff_max_hp: int = maxi(1, base_max_hp + roundi(float(eq_bonuses.get("max_hp", 0.0))) + _hp_bonus)
 	var base_cur_hp: int = int(hero.get("hp", eff_max_hp))
+	var base_max_mana: int = maxi(0, roundi(GlobalData.get_hero_base_with_temperament(hero, "max_mana") * (1.0 + float(res_pb.get("max_mana_pct_bonus", 0.0)))))
+	var eff_max_mana: int = maxi(0, base_max_mana + roundi(float(eq_bonuses.get("max_mana", 0.0))))
+	var base_cur_mana: int = clampi(int(hero.get("mana", eff_max_mana)), 0, maxi(1, eff_max_mana))
+	var base_mana_regen: int = maxi(0, roundi(GlobalData.get_hero_base_with_temperament(hero, "mana_regen") + float(res_pb.get("mana_regen_bonus", 0.0))))
+	var base_ad: int = maxi(1, roundi(GlobalData.get_hero_base_with_temperament(hero, "ad"))) + _atk_bonus
+	var base_ap: int = maxi(1, roundi(GlobalData.get_hero_base_with_temperament(hero, "ap"))) + _atk_bonus
 	var hier: Dictionary = DataManager.normalize_class_hierarchy(
 		str(hero.get("class_group", "")),
 		str(hero.get("sub_class", hero.get("job_class", "돌격검객"))),
 		str(hero.get("role_category", "전위"))
 	)
 	var sub_info: Dictionary = DataManager.get_sub_class_info(str(hier["sub_class"]))
+	var basic_type: String = str(hero.get("basic_attack_type", DataManager.get_default_basic_attack_type(str(hier["class_group"]), str(hier["sub_class"]))))
 	_add_unit(
 		Team.ALLY,
 		target_rank,
 		row,
 		str(hero.get("name", "영웅")),
 		base_max_hp + _hp_bonus,
-		maxi(1, roundi(GlobalData.get_hero_base_with_temperament(hero, "atk"))) + _atk_bonus,
-		maxi(1, roundi(GlobalData.get_hero_base_with_temperament(hero, "speed"))),
+		maxi(base_ad, base_ap),
+		maxi(1, roundi(GlobalData.get_hero_base_with_temperament(hero, "speed")) + _spd_bonus),
 		str(hier["role_category"]),
 		str(hier["sub_class"]),
 		maxi(0, roundi(GlobalData.get_hero_base_with_temperament(hero, "heal_power"))),
@@ -393,6 +635,7 @@ func _spawn_hero_unit_to_slot(hero: Dictionary, target_rank: Rank, row: int) -> 
 		{
 			"hero_uid": int(hero.get("uid", -1)),
 			"hero_id": str(hero.get("id", "")),
+			"race": GlobalData.get_hero_race_id(hero),
 			"class_group": str(hier["class_group"]),
 			"sub_class": str(hier["sub_class"]),
 			"sub_trait": str(sub_info.get("sub_trait", "")),
@@ -403,6 +646,13 @@ func _spawn_hero_unit_to_slot(hero: Dictionary, target_rank: Rank, row: int) -> 
 			"is_tired": GlobalData.is_hero_tired(hero),
 			"current_hp": clampi(base_cur_hp + _hp_bonus, 1, eff_max_hp),
 			"effective_max_hp": eff_max_hp,
+			"max_mana": base_max_mana,
+			"current_mana": base_cur_mana,
+			"effective_max_mana": eff_max_mana,
+			"mana_regen": base_mana_regen,
+			"ad": base_ad,
+			"ap": base_ap,
+			"basic_attack_type": basic_type,
 			"passive_bonuses": eq_bonuses,
 			"dmg_bonus": GlobalData.get_hero_base_with_temperament(hero, "dmg_bonus"),
 			"crit_rate": GlobalData.get_hero_base_with_temperament(hero, "crit_rate"),
@@ -484,46 +734,63 @@ func _spawn_sample_units() -> void:
 func _spawn_enemies_from_data() -> void:
 	var season_key: String = TimeManager.get_season_key()
 	var s_mults: Dictionary = TimeManager.get_season_enemy_multipliers()
-	var hp_mult: float = float(s_mults.get("hp", 1.0))
-	var atk_mult: float = float(s_mults.get("atk", 1.0))
-	var def_mult: float = float(s_mults.get("def", 1.0))
+	var cal_mult: float = GlobalData.get_calendar_difficulty_mult()
+	var early_inv: float = GlobalData.get_early_game_inverse_mult()
+	var eff_mult: float = GlobalData.get_effective_difficulty_mult()
+	var hp_mult: float = float(s_mults.get("hp", 1.0)) * _enemy_stat_mult * eff_mult
+	var atk_mult: float = float(s_mults.get("atk", 1.0)) * _enemy_stat_mult * eff_mult
+	var def_mult: float = float(s_mults.get("def", 1.0)) * cal_mult
 	var spd_mult: float = float(s_mults.get("speed", 1.0))
 	var season_bonus_eff: String = str(s_mults.get("bonus_effect", ""))
 
 	var prefer_rebel: bool = GlobalData.is_rebellion_humanoid_preferred()
+	var is_early_year1: bool = (cal_mult <= 1.15)
+	var total_days: int = TimeManager.get_total_days()
 	var spawn_plan: Array[Dictionary] = []
 	if _is_boss_battle:
-		var bosses := DataManager.get_enemies_for_context(season_key, "BOSS", [], prefer_rebel)
-		var elites := DataManager.get_enemies_for_context(season_key, "ELITE", [], prefer_rebel)
-		var normals := DataManager.get_enemies_for_context(season_key, "NORMAL", GlobalData.upcoming_defense_elements, prefer_rebel)
+		var bosses := DataManager.get_enemies_for_context(season_key, "BOSS", [], prefer_rebel, cal_mult)
+		var elites := DataManager.get_enemies_for_context(season_key, "ELITE", [], prefer_rebel, cal_mult)
+		var normals := DataManager.get_enemies_for_context(season_key, "NORMAL", GlobalData.upcoming_defense_elements, prefer_rebel, cal_mult)
 		if not normals.is_empty():
-			spawn_plan.append({"tpl": normals[0 % normals.size()], "rank": Rank.FRONT, "row": 0})
-			spawn_plan.append({"tpl": normals[1 % normals.size()], "rank": Rank.FRONT, "row": 2})
-		if not elites.is_empty():
-			spawn_plan.append({"tpl": elites[0], "rank": Rank.MIDDLE, "row": 1})
+			spawn_plan.append({"tpl": DataManager.pick_weighted_enemy(normals, cal_mult), "rank": Rank.FRONT, "row": 0})
+			spawn_plan.append({"tpl": DataManager.pick_weighted_enemy(normals, cal_mult), "rank": Rank.FRONT, "row": 2})
+		# 1년차 초반(cal_mult <= 1.15) 보스전은 일반 2 + 보스 1 (3기)로 완화, 이후 기존 4기 유지
+		if not is_early_year1 and not elites.is_empty():
+			spawn_plan.append({"tpl": DataManager.pick_weighted_enemy(elites, cal_mult), "rank": Rank.MIDDLE, "row": 1})
 		if not bosses.is_empty():
-			spawn_plan.append({"tpl": bosses[0], "rank": Rank.BACK, "row": 1})
+			spawn_plan.append({"tpl": DataManager.pick_weighted_enemy(bosses, cal_mult), "rank": Rank.BACK, "row": 1})
 	elif _is_elite_battle:
-		var elites := DataManager.get_enemies_for_context(season_key, "ELITE", [], prefer_rebel)
-		var normals := DataManager.get_enemies_for_context(season_key, "NORMAL", GlobalData.upcoming_defense_elements, prefer_rebel)
+		var elites := DataManager.get_enemies_for_context(season_key, "ELITE", [], prefer_rebel, cal_mult)
+		var normals := DataManager.get_enemies_for_context(season_key, "NORMAL", GlobalData.upcoming_defense_elements, prefer_rebel, cal_mult)
 		if not normals.is_empty():
-			spawn_plan.append({"tpl": normals[0 % normals.size()], "rank": Rank.FRONT, "row": 0})
-			spawn_plan.append({"tpl": normals[1 % normals.size()], "rank": Rank.FRONT, "row": 2})
+			spawn_plan.append({"tpl": DataManager.pick_weighted_enemy(normals, cal_mult), "rank": Rank.FRONT, "row": 0})
+			# 1년차 초반(cal_mult <= 1.15) 정예전은 일반 1 + 정예 1 (2기)로 완화, 이후 기존 3기 유지
+			if not is_early_year1:
+				spawn_plan.append({"tpl": DataManager.pick_weighted_enemy(normals, cal_mult), "rank": Rank.FRONT, "row": 2})
 		if not elites.is_empty():
-			spawn_plan.append({"tpl": elites[randi() % elites.size()], "rank": Rank.BACK, "row": 1})
+			spawn_plan.append({"tpl": DataManager.pick_weighted_enemy(elites, cal_mult), "rank": Rank.BACK, "row": 1})
 	else:
-		var pool := DataManager.get_enemies_for_context(season_key, "NORMAL", GlobalData.upcoming_defense_elements, prefer_rebel)
+		var pool := DataManager.get_enemies_for_context(season_key, "NORMAL", GlobalData.upcoming_defense_elements, prefer_rebel, cal_mult)
 		if pool.is_empty():
-			pool = DataManager.get_enemies_for_context(season_key, "", [], prefer_rebel)
+			pool = DataManager.get_enemies_for_context(season_key, "", [], prefer_rebel, cal_mult)
+		# 1년차 초반(cal_mult <= 1.07: 2기 / <= 1.15: 3기), 이후 기존 4기 스폰 유지
+		# 10일차 이하 초반 구간에는 일반 전투 최대 스폰 마릿수도 1마리 추가 완화 (최소 1~2기 위주)
 		var slots_order: Array = [[Rank.FRONT, 0], [Rank.FRONT, 2], [Rank.MIDDLE, 1], [Rank.BACK, 2]]
+		if cal_mult <= 1.07:
+			slots_order = [[Rank.FRONT, 0], [Rank.MIDDLE, 1]]
+		elif is_early_year1:
+			slots_order = [[Rank.FRONT, 0], [Rank.FRONT, 2], [Rank.MIDDLE, 1]]
+		if total_days <= 10 and slots_order.size() > 1:
+			slots_order = slots_order.slice(0, maxi(1, slots_order.size() - 1))
 		for i in range(slots_order.size()):
 			if not pool.is_empty():
-				var tpl: Dictionary = pool[i % pool.size()]
+				var tpl: Dictionary = DataManager.pick_weighted_enemy(pool, cal_mult)
 				spawn_plan.append({"tpl": tpl, "rank": slots_order[i][0], "row": slots_order[i][1]})
 
 	if spawn_plan.is_empty():
-		_add_unit(Team.ENEMY, Rank.FRONT, 0, "고블린 약탈자", roundi(42 * hp_mult), roundi(12 * atk_mult), roundi(13 * spd_mult), "전위", "근접딜러", 0, "WIND", roundi(5 * def_mult))
-		_add_unit(Team.ENEMY, Rank.MIDDLE, 1, "오크 전사", roundi(58 * hp_mult), roundi(16 * atk_mult), roundi(11 * spd_mult), "전위", "탱커", 0, "EARTH", roundi(12 * def_mult))
+		_add_unit(Team.ENEMY, Rank.FRONT, 0, "고블린 약탈자", roundi(42 * hp_mult), roundi(12 * atk_mult), roundi(10 * spd_mult), "전위", "근접딜러", 0, "WIND", roundi(5 * def_mult))
+		if total_days > 10:
+			_add_unit(Team.ENEMY, Rank.MIDDLE, 1, "오크 전사", roundi(58 * hp_mult), roundi(16 * atk_mult), roundi(8 * spd_mult), "전위", "탱커", 0, "EARTH", roundi(12 * def_mult))
 		return
 
 	for item in spawn_plan:
@@ -533,10 +800,18 @@ func _spawn_enemies_from_data() -> void:
 		var e_role_cat: String = "후위" if rank_int == Rank.BACK else ("중위" if rank_int == Rank.MIDDLE else "전위")
 		var active_ids: Array = tpl.get("active_skill_ids", [])
 		var passive_ids: Array = tpl.get("passive_skill_ids", [])
-		var s_hp: int = maxi(10, roundi(float(tpl.get("max_hp", 50)) * hp_mult))
-		var s_atk: int = maxi(4, roundi(float(tpl.get("atk", 12)) * atk_mult))
-		var s_def: int = maxi(0, roundi(float(tpl.get("def", 6)) * def_mult))
-		var s_spd: int = maxi(3, roundi(float(tpl.get("speed", 12)) * spd_mult))
+		var scaled: Dictionary = DataManager.compute_enemy_combat_stats(
+			tpl,
+			cal_mult,
+			float(s_mults.get("hp", 1.0)) * _enemy_stat_mult * early_inv,
+			float(s_mults.get("atk", 1.0)) * _enemy_stat_mult * early_inv,
+			float(s_mults.get("def", 1.0)),
+			spd_mult
+		)
+		var s_hp: int = int(scaled["max_hp"])
+		var s_atk: int = int(scaled["atk"])
+		var s_def: int = int(scaled["def"])
+		var s_spd: int = int(scaled["speed"])
 		_add_unit(
 			Team.ENEMY,
 			item["rank"],
@@ -555,6 +830,9 @@ func _spawn_enemies_from_data() -> void:
 				"enemy_type": e_type,
 				"category": str(tpl.get("category", "MONSTER")),
 				"archetype": str(tpl.get("archetype", "SWARMER")),
+				"ad": int(scaled.get("ad", s_atk)),
+				"ap": int(scaled.get("ap", s_atk)),
+				"basic_attack_type": str(scaled.get("damage_type", "AD")),
 				"tint_color": str(tpl.get("tint_color", "")),
 				"palette_swapped": bool(tpl.get("palette_swapped", false)),
 				"sprite_path": str(tpl.get("sprite_path", "")),
@@ -636,6 +914,7 @@ func _add_unit(
 		"hp": clampi(int(extra.get("current_hp", max_hp)), 0, int(extra.get("effective_max_hp", max_hp))),
 		"hero_uid": int(extra.get("hero_uid", -1)),
 		"hero_id": str(extra.get("hero_id", "")),
+		"race": str(extra.get("race", "")),
 		"enemy_id": str(extra.get("enemy_id", "")),
 		"enemy_type": str(extra.get("enemy_type", "NORMAL")),
 		"category": str(extra.get("category", "")),
@@ -643,6 +922,8 @@ func _add_unit(
 		"tint_color": str(extra.get("tint_color", "")),
 		"palette_swapped": bool(extra.get("palette_swapped", false)),
 		"ambush_active": false,
+		"ambush_dmg_reduced": false,
+		"action_gauge": 0.0,
 		"_duration_ext": 1.0,
 		"_brood_spawned": false,
 		"_is_summoned": bool(extra.get("_is_summoned", false)),
@@ -650,11 +931,20 @@ func _add_unit(
 		"_miracle_pending_trauma": false,
 		"_battle_kills": 0,
 		"_battle_healed": 0,
+		"is_guard_stance": false,
+		"is_charging": false,
+		"charge_cd": 1 if str(extra.get("enemy_type", "NORMAL")) == "BOSS" else 0,
 		"portrait_path": str(extra.get("portrait_path", "")),
 		"sprite_path": str(extra.get("sprite_path", "")),
 		"is_named": bool(extra.get("is_named", false)),
 		"is_tired": bool(extra.get("is_tired", false)),
+		"ad": int(extra.get("ad", atk)),
+		"ap": int(extra.get("ap", atk)),
 		"atk": atk,
+		"basic_attack_type": str(extra.get("basic_attack_type", DataManager.get_default_basic_attack_type(str(extra.get("class_group", "")), str(extra.get("sub_class", job_class))))),
+		"max_mana": int(extra.get("max_mana", 80)),
+		"mana": clampi(int(extra.get("current_mana", extra.get("max_mana", 80))), 0, maxi(1, int(extra.get("effective_max_mana", extra.get("max_mana", 80))))),
+		"mana_regen": int(extra.get("mana_regen", 12)),
 		"def": defense,
 		"heal_power": heal_power,
 		"speed": speed,
@@ -690,12 +980,15 @@ func _apply_rank_position_bonus(unit: Dictionary, scale_hp: bool = true) -> void
 	var passives: Dictionary = unit.get("passive_bonuses", {})
 	var bonus_cfg: Dictionary = GlobalData.get_rank_position_bonus(int(unit.get("rank", 0)))
 	var base_hp: float = float(unit.get("max_hp", 50)) + float(passives.get("max_hp", 0.0))
-	var base_atk: float = float(unit.get("atk", 15)) + float(passives.get("atk", 0.0))
+	var base_ad: float = float(unit.get("ad", unit.get("atk", 15))) + float(passives.get("ad", 0.0))
+	var base_ap: float = float(unit.get("ap", unit.get("atk", 15))) + float(passives.get("ap", 0.0))
 	var base_def: float = float(unit.get("def", 10)) + float(passives.get("def", 0.0))
 
 	var rb: Dictionary = {
 		"max_hp": float(roundi(base_hp * float(bonus_cfg.get("max_hp_pct", 0.0)))),
-		"atk": float(roundi(base_atk * float(bonus_cfg.get("atk_pct", 0.0)))),
+		"ad": float(roundi(base_ad * float(bonus_cfg.get("atk_pct", 0.0)))),
+		"ap": float(roundi(base_ap * float(bonus_cfg.get("atk_pct", 0.0)))),
+		"atk": float(roundi(maxf(base_ad, base_ap) * float(bonus_cfg.get("atk_pct", 0.0)))),
 		"def": float(roundi(base_def * float(bonus_cfg.get("def_pct", 0.0)))),
 		"speed": float(bonus_cfg.get("speed", 0.0)),
 		"dmg_bonus": float(bonus_cfg.get("dmg_bonus", 0.0)),
@@ -759,41 +1052,212 @@ func get_targetable_units(team: Team) -> Array[Dictionary]:
 	return targets
 
 
-func _rebuild_turn_queue() -> void:
-	_turn_queue.clear()
+func _get_unit_by_id(unit_id: int) -> Dictionary:
+	if unit_id <= 0:
+		return {}
 	for unit in _units:
-		if int(unit["hp"]) > 0:
-			_turn_queue.append(unit)
+		if int(unit.get("id", -1)) == unit_id:
+			return unit
+	return {}
 
-	_turn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var spd_a: float = StatusEffectManager.get_effective_stat(a, "speed")
-		var spd_b: float = StatusEffectManager.get_effective_stat(b, "speed")
-		if spd_a != spd_b:
-			return spd_a > spd_b
-		if a["team"] != b["team"]:
-			return int(a["team"]) < int(b["team"])
-		if a["rank"] != b["rank"]:
-			return int(a["rank"]) < int(b["rank"])
-		return a["row"] < b["row"]
-	)
+
+func _get_taunting_units(team: Team) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for unit in _units:
+		if unit["team"] == team and int(unit.get("hp", 0)) > 0 and StatusEffectManager.is_taunting(unit):
+			out.append(unit)
+	return out
+
+
+func _get_targetable_units_respecting_taunt(team: Team) -> Array[Dictionary]:
+	var taunters: Array[Dictionary] = _get_taunting_units(team)
+	if not taunters.is_empty():
+		return taunters
+	return get_targetable_units(team)
+
+
+func _resolve_guard_interceptor(victim: Dictionary, logs: PackedStringArray) -> Dictionary:
+	if victim.is_empty() or int(victim.get("hp", 0)) <= 0:
+		return victim
+	var guard_src_id: int = StatusEffectManager.get_guard_source_id(victim)
+	if guard_src_id <= 0 or guard_src_id == int(victim.get("id", -1)):
+		return victim
+	var protector: Dictionary = _get_unit_by_id(guard_src_id)
+	if protector.is_empty() or int(protector.get("hp", 0)) <= 0 or protector["team"] != victim["team"]:
+		return victim
+	logs.append("🛡️ [호위 발동!] %s이(가) %s 대신 공격을 막아섭니다!" % [protector["name"], victim["name"]])
+	_spawn_unit_floating_text(protector, "🛡️ 호위!", "SHIELD")
+	return protector
+
+
+func advance_unit_in_turn_queue(unit: Dictionary, gauge_boost: float = 50.0) -> bool:
+	if unit.is_empty() or int(unit.get("hp", 0)) <= 0:
+		return false
+	if not _active_unit.is_empty() and int(_active_unit.get("id", -1)) == int(unit.get("id", -1)):
+		return false
+	var cur_g: float = float(unit.get("action_gauge", 0.0))
+	unit["action_gauge"] = maxf(cur_g + gauge_boost, ATB_THRESHOLD)
+	_rebuild_turn_queue()
+	return true
+
+
+func delay_unit_in_turn_queue(unit: Dictionary, gauge_loss: float = 35.0) -> bool:
+	if unit.is_empty() or int(unit.get("hp", 0)) <= 0:
+		return false
+	var cur_g: float = float(unit.get("action_gauge", 0.0))
+	unit["action_gauge"] = maxf(0.0, cur_g - gauge_loss)
+	_rebuild_turn_queue()
+	return true
+
+
+func _try_break_enemy_charge(target: Dictionary, logs: PackedStringArray) -> bool:
+	if target.is_empty() or int(target.get("hp", 0)) <= 0:
+		return false
+	if not bool(target.get("is_charging", false)):
+		return false
+	target["is_charging"] = false
+	target["charge_cd"] = 2
+	StatusEffectManager.apply_effect(target, "STUN", 1.0, 1.0, _active_unit)
+	_spawn_unit_floating_text(target, "⚡ 차지 차단! BREAK!", "CRIT", -14.0)
+	logs.append("⚡ [보스 차지 차단(BREAK)!] %s의 강공격 준비가 무너져 1턴 기절합니다!" % target["name"])
+	return true
+
+
+func _get_unit_atb_speed(unit: Dictionary) -> float:
+	return maxf(1.0, StatusEffectManager.get_effective_stat(unit, "speed"))
+
+
+func _pick_ready_atb_candidate(entries: Array[Dictionary]) -> int:
+	var best_idx: int = -1
+	for i in range(entries.size()):
+		var g: float = float(entries[i]["gauge"])
+		if g < ATB_THRESHOLD - 0.0001:
+			continue
+		if best_idx == -1:
+			best_idx = i
+			continue
+		var bg: float = float(entries[best_idx]["gauge"])
+		if absf(g - bg) > 0.001:
+			if g > bg:
+				best_idx = i
+			continue
+		var spd_i: float = float(entries[i]["spd"])
+		var spd_b: float = float(entries[best_idx]["spd"])
+		if absf(spd_i - spd_b) > 0.001:
+			if spd_i > spd_b:
+				best_idx = i
+			continue
+		var ua: Dictionary = entries[i]["unit"]
+		var ub: Dictionary = entries[best_idx]["unit"]
+		if int(ua["team"]) != int(ub["team"]):
+			if int(ua["team"]) < int(ub["team"]):
+				best_idx = i
+			continue
+		if int(ua["rank"]) != int(ub["rank"]):
+			if int(ua["rank"]) < int(ub["rank"]):
+				best_idx = i
+			continue
+		if int(ua["row"]) < int(ub["row"]):
+			best_idx = i
+	return best_idx
+
+
+## 향후 N회 행동 순서를 ATB 게이지 공식 그대로 비파괴 시뮬레이션합니다.
+func _simulate_upcoming_turn_order(steps: int = 8) -> Array[Dictionary]:
+	var sim_entries: Array[Dictionary] = []
+	for u in _units:
+		if int(u.get("hp", 0)) > 0:
+			sim_entries.append({
+				"unit": u,
+				"gauge": float(u.get("action_gauge", 0.0)),
+				"spd": _get_unit_atb_speed(u),
+			})
+	var result: Array[Dictionary] = []
+	if sim_entries.is_empty():
+		return result
+
+	for _step in range(steps):
+		var ready_idx: int = _pick_ready_atb_candidate(sim_entries)
+		if ready_idx == -1:
+			var min_dt: float = INF
+			for e in sim_entries:
+				var need: float = maxf(0.0, ATB_THRESHOLD - float(e["gauge"]))
+				var dt: float = need / maxf(1.0, float(e["spd"]))
+				if dt < min_dt:
+					min_dt = dt
+			for e in sim_entries:
+				e["gauge"] = float(e["gauge"]) + float(e["spd"]) * min_dt
+			ready_idx = _pick_ready_atb_candidate(sim_entries)
+		if ready_idx == -1:
+			break
+		var win_entry: Dictionary = sim_entries[ready_idx]
+		win_entry["gauge"] = maxf(0.0, float(win_entry["gauge"]) - ATB_THRESHOLD)
+		result.append(win_entry["unit"])
+	return result
+
+
+## 실제 ATB 게이지를 진행시켜 다음 행동 유닛 1명을 결정하고 잔여 게이지를 이월합니다.
+func _pop_next_atb_unit() -> Dictionary:
+	var live_entries: Array[Dictionary] = []
+	for u in _units:
+		if int(u.get("hp", 0)) > 0:
+			live_entries.append({
+				"unit": u,
+				"gauge": float(u.get("action_gauge", 0.0)),
+				"spd": _get_unit_atb_speed(u),
+			})
+	if live_entries.is_empty():
+		return {}
+
+	var ready_idx: int = _pick_ready_atb_candidate(live_entries)
+	if ready_idx == -1:
+		var min_dt: float = INF
+		for e in live_entries:
+			var need: float = maxf(0.0, ATB_THRESHOLD - float(e["gauge"]))
+			var dt: float = need / maxf(1.0, float(e["spd"]))
+			if dt < min_dt:
+				min_dt = dt
+		for e in live_entries:
+			var next_g: float = float(e["gauge"]) + float(e["spd"]) * min_dt
+			e["gauge"] = next_g
+			(e["unit"] as Dictionary)["action_gauge"] = next_g
+		ready_idx = _pick_ready_atb_candidate(live_entries)
+
+	if ready_idx == -1:
+		return {}
+	var winner: Dictionary = live_entries[ready_idx]["unit"]
+	winner["action_gauge"] = maxf(0.0, float(winner.get("action_gauge", ATB_THRESHOLD)) - ATB_THRESHOLD)
+	_turn_counter += 1
+	_round_number = 1 + int((_turn_counter - 1) / maxi(1, live_entries.size()))
+	return winner
+
+
+func _rebuild_turn_queue() -> void:
+	_turn_queue = _simulate_upcoming_turn_order(8)
 
 
 func _advance_turn() -> void:
 	_skill_targeting_mode = false
+	_item_targeting_mode = false
+	_move_targeting_mode = false
+	_has_moved_this_turn = false
 	if _check_battle_end():
 		return
 
-	_turn_queue = _turn_queue.filter(func(u: Dictionary) -> bool: return int(u["hp"]) > 0)
-	if _turn_queue.is_empty():
-		_round_number += 1
-		_rebuild_turn_queue()
+	_active_unit = _pop_next_atb_unit()
+	if _active_unit.is_empty():
+		return
+	_rebuild_turn_queue()
+	_active_unit["is_guard_stance"] = false
 
-	_active_unit = _turn_queue.pop_front()
-
-	# 턴 시작 시 스킬 쿨다운 감소 + 상태이상(DoT/기절/지속턴) 처리
+	# 턴 시작 시 스킬 쿨다운 감소 + 아군 마나 자연 재생 + 상태이상(DoT/기절/지속턴) 처리
 	for cd_key in ["skill_cd", "skill2_cd", "ultimate_cd"]:
 		if int(_active_unit.get(cd_key, 0)) > 0:
 			_active_unit[cd_key] = int(_active_unit[cd_key]) - 1
+	if _active_unit["team"] == Team.ALLY and int(_active_unit.get("hp", 0)) > 0:
+		var reg_amt: int = roundi(StatusEffectManager.get_effective_stat(_active_unit, "mana_regen"))
+		if reg_amt > 0:
+			_gain_unit_mana(_active_unit, reg_amt, false)
 
 	var dot_logs: PackedStringArray = []
 	var was_stunned: bool = StatusEffectManager.is_stunned(_active_unit)
@@ -857,14 +1321,11 @@ func _can_unit_heal(unit: Dictionary) -> bool:
 
 
 func _get_heal_amount(unit: Dictionary) -> int:
-	var h: int = int(unit.get("heal_power", 0))
-	var base: float = float(h) if h > 0 else maxf(10.0, StatusEffectManager.get_effective_stat(unit, "atk"))
-	var heal_mult: float = 1.0 + float((unit.get("rank_bonuses", {}) as Dictionary).get("heal_pct", 0.0))
-	return maxi(1, roundi(base * heal_mult))
+	return int(CombatCalculator.calculate_heal_detailed(unit, {}, 1.0, false).get("heal", 1))
 
 
 func _spawn_unit_floating_text(unit: Dictionary, text: String, kind: String = "NORMAL", y_offset: float = 0.0) -> void:
-	if _floating_layer == null or unit.is_empty():
+	if _floating_layer == null or unit.is_empty() or not unit.has("team") or not unit.has("rank") or not unit.has("row"):
 		return
 	var team: Team = unit["team"]
 	var key := _slot_key(int(unit["rank"]) as Rank, int(unit["row"]))
@@ -881,6 +1342,21 @@ func _spawn_unit_damage_float(target: Dictionary, dmg: int, is_crit: bool, elem_
 	_spawn_unit_floating_text(target, str(info["text"]), str(info["kind"]))
 	if shield_absorbed > 0:
 		_spawn_unit_floating_text(target, "보호막 -%d" % shield_absorbed, "SHIELD", -22.0)
+
+
+func _gain_unit_mana(unit: Dictionary, amount: int, show_float: bool = true) -> int:
+	if unit.is_empty() or int(unit.get("hp", 0)) <= 0 or amount <= 0:
+		return 0
+	var max_mp: int = maxi(0, roundi(StatusEffectManager.get_effective_stat(unit, "max_mana")))
+	if max_mp <= 0:
+		return 0
+	var prev_mp: int = clampi(int(unit.get("mana", 0)), 0, max_mp)
+	var new_mp: int = mini(max_mp, prev_mp + amount)
+	unit["mana"] = new_mp
+	var gained: int = new_mp - prev_mp
+	if gained > 0 and show_float:
+		_spawn_unit_floating_text(unit, "+%d MP" % gained, "SHIELD", -14.0)
+	return gained
 
 
 func heal_unit(target: Dictionary, amount: int) -> int:
@@ -929,8 +1405,87 @@ func _is_scope_ally(scope: String) -> bool:
 	return scope == "SELF" or scope == "SINGLE_ALLY" or scope == "ALL_ALLIES"
 
 
+func _on_guard_action_pressed() -> void:
+	if _battle_over or _is_busy or _active_unit.is_empty() or _active_unit["team"] != Team.ALLY:
+		return
+	_skill_targeting_mode = false
+	_item_targeting_mode = false
+	_move_targeting_mode = false
+	_pending_item_id = ""
+	_active_unit["is_guard_stance"] = true
+	var eff_max_hp: float = StatusEffectManager.get_effective_stat(_active_unit, "max_hp")
+	var sh_amt: int = maxi(1, roundi(eff_max_hp * 0.12))
+	StatusEffectManager.add_flat_shield(_active_unit, sh_amt, 1.0, "방어 태세")
+	var mp_guard: int = _gain_unit_mana(_active_unit, 14, false)
+	var mp_g_note: String = ", MP +%d" % mp_guard if mp_guard > 0 else ""
+	_spawn_unit_floating_text(_active_unit, "🛡️ 방어 (+보호막 %d)" % sh_amt, "SHIELD")
+	_set_log("🛡️ [방어 태세] %s이(가) 다음 턴까지 받는 피해 40%% 감소 및 보호막 +%d%s을 얻고 대기합니다." % [_active_unit["name"], sh_amt, mp_g_note])
+	_advance_turn()
+
+
+func _on_move_action_pressed() -> void:
+	if _battle_over or _is_busy or _has_moved_this_turn or _active_unit.is_empty() or _active_unit["team"] != Team.ALLY:
+		return
+	if _move_targeting_mode:
+		_move_targeting_mode = false
+		_set_log("위치 이동을 취소했습니다.")
+	else:
+		_move_targeting_mode = true
+		_skill_targeting_mode = false
+		_item_targeting_mode = false
+		_pending_item_id = ""
+		_set_log("[위치 이동 (턴당 1회 무료)] 상하좌우 인접한 아군 빈 칸 또는 아군 유닛을 클릭해 이동/교대하세요.")
+	_refresh_ui()
+
+
+func _is_valid_ally_move_slot(rank: Rank, row: int) -> bool:
+	if _active_unit.is_empty() or _active_unit["team"] != Team.ALLY:
+		return false
+	var cur_r: int = int(_active_unit.get("rank", 0))
+	var cur_w: int = int(_active_unit.get("row", 0))
+	if absi(int(rank) - cur_r) + absi(row - cur_w) != 1:
+		return false
+	var occ: Dictionary = _get_unit_at(Team.ALLY, rank, row)
+	if not occ.is_empty() and int(occ.get("hp", 0)) <= 0:
+		return false
+	return true
+
+
+func _execute_ally_move_to(dest_rank: Rank, dest_row: int) -> void:
+	if not _is_valid_ally_move_slot(dest_rank, dest_row):
+		return
+	var cur_rank: Rank = int(_active_unit["rank"]) as Rank
+	var cur_row: int = int(_active_unit["row"])
+	var occ: Dictionary = _get_unit_at(Team.ALLY, dest_rank, dest_row)
+	var rank_changed: bool = (int(cur_rank) != int(dest_rank))
+	if not occ.is_empty():
+		occ["rank"] = cur_rank
+		occ["row"] = cur_row
+		_active_unit["rank"] = dest_rank
+		_active_unit["row"] = dest_row
+		_apply_rank_position_bonus(_active_unit, true)
+		_apply_rank_position_bonus(occ, true)
+		_set_log("⇄ [위치 교대] %s(%s) ⇄ %s(%s) 자리 교대 완료! (%s)" % [
+			_active_unit["name"], RANK_NAMES[int(dest_rank)],
+			occ["name"], RANK_NAMES[int(cur_rank)],
+			GlobalData.get_rank_bonus_summary(int(dest_rank)),
+		])
+	else:
+		_active_unit["rank"] = dest_rank
+		_active_unit["row"] = dest_row
+		_apply_rank_position_bonus(_active_unit, true)
+		var bonus_note: String = " (%s)" % GlobalData.get_rank_bonus_summary(int(dest_rank)) if rank_changed else ""
+		_set_log("⇄ [위치 이동] %s: %s %d행으로 이동!%s" % [_active_unit["name"], RANK_NAMES[int(dest_rank)], dest_row + 1, bonus_note])
+	_move_targeting_mode = false
+	_has_moved_this_turn = true
+	_refresh_ui()
+
+
 func _on_skill_slot_pressed(slot_name: String) -> void:
 	if _battle_over or _active_unit.is_empty() or _active_unit["team"] != Team.ALLY:
+		return
+	if StatusEffectManager.is_silenced(_active_unit):
+		_set_log("🔇 %s은(는) [침묵] 상태라 액티브/궁극기를 사용할 수 없습니다! (기본 공격·방어·이동·아이템만 가능)" % _active_unit["name"])
 		return
 	var can_interrupt_auto_ult: bool = (
 		_is_busy
@@ -942,6 +1497,12 @@ func _on_skill_slot_pressed(slot_name: String) -> void:
 	var skill: Dictionary = _get_active_unit_skill(slot_name)
 	var meta: Dictionary = _get_skill_key_for_slot(slot_name)
 	if skill.is_empty() or int(_active_unit.get(meta["cd_key"], 0)) > 0:
+		return
+	var mana_cost: int = DataManager.get_skill_mana_cost(skill)
+	var cur_mana: int = int(_active_unit.get("mana", 0))
+	if _active_unit["team"] == Team.ALLY and cur_mana < mana_cost:
+		_set_log("💧 마나가 부족합니다! (%s: 필요 MP %d / 현재 MP %d)" % [str(skill.get("name", "")), mana_cost, cur_mana])
+		_refresh_ui()
 		return
 
 	var effects: Array = skill.get("effects", [])
@@ -969,6 +1530,7 @@ func _on_skill_slot_pressed(slot_name: String) -> void:
 		_selected_skill_slot = slot_name
 		_skill_targeting_mode = true
 		_item_targeting_mode = false
+		_move_targeting_mode = false
 		_pending_item_id = ""
 		_set_log("[%s 대기: %s] 주황/초록으로 표시된 대상을 클릭하세요. (취소하려면 버튼 재클릭)" % [meta["label"], skill["name"]])
 	_refresh_ui()
@@ -980,8 +1542,13 @@ func _on_slot_pressed(team: Team, rank: Rank, row: int) -> void:
 	if _active_unit.is_empty() or _active_unit["team"] != Team.ALLY:
 		return
 
+	if _move_targeting_mode:
+		if team == Team.ALLY and _is_valid_ally_move_slot(rank, row):
+			_execute_ally_move_to(rank, row)
+		return
+
 	var target: Dictionary = _get_unit_at(team, rank, row)
-	if target.is_empty() or int(target["hp"]) <= 0:
+	if target.is_empty():
 		return
 
 	if _item_targeting_mode:
@@ -990,13 +1557,25 @@ func _on_slot_pressed(team: Team, rank: Rank, row: int) -> void:
 			_item_targeting_mode = false
 			_pending_item_id = ""
 			return
+		var itype: String = str(item.get("item_type", "HEAL_HP"))
 		var i_scope: String = str(item.get("target_scope", "SINGLE_ALLY"))
+		if itype == "REVIVE_ALLY":
+			if team != Team.ALLY or int(target["hp"]) > 0:
+				return
+			_execute_combat_item(_active_unit, item, target)
+			_advance_turn()
+			return
+		if int(target["hp"]) <= 0:
+			return
 		var valid_ally: bool = (i_scope == "SINGLE_ALLY" and team == Team.ALLY)
 		var valid_enemy: bool = (i_scope == "SINGLE_ENEMY" and team == Team.ENEMY)
 		if not (valid_ally or valid_enemy):
 			return
 		_execute_combat_item(_active_unit, item, target)
 		_advance_turn()
+		return
+
+	if int(target["hp"]) <= 0:
 		return
 
 	if _skill_targeting_mode:
@@ -1122,11 +1701,18 @@ func _resolve_effect_targets(caster: Dictionary, scope: String, clicked_target: 
 func _execute_skill(caster: Dictionary, skill: Dictionary, clicked_target: Dictionary, slot_name: String = "active1") -> void:
 	var meta: Dictionary = _get_skill_key_for_slot(slot_name)
 	caster[meta["cd_key"]] = int(skill.get("cooldown", 2))
+	var mana_cost: int = DataManager.get_skill_mana_cost(skill)
+	if caster["team"] == Team.ALLY and mana_cost > 0:
+		caster["mana"] = maxi(0, int(caster.get("mana", 0)) - mana_cost)
 	_skill_targeting_mode = false
 
-	var logs: PackedStringArray = ["★ [%s] %s 발동: <%s>" % [caster["name"], meta["label"], skill["name"]]]
+	var sk_dmg_type: String = DataManager.get_skill_damage_type(skill)
+	var mp_spent_tag: String = " (MP -%d)" % mana_cost if (caster["team"] == Team.ALLY and mana_cost > 0) else ""
+	var logs: PackedStringArray = ["★ [%s] %s 발동: <%s>%s" % [caster["name"], meta["label"], skill["name"], mp_spent_tag]]
 	var effects: Array = skill.get("effects", [])
-	var displaced_any: bool = false
+	var spd_resort_needed: bool = false
+	var manual_queue_changed: bool = false
+	var mage_mana_bonus_done: bool = false
 
 	for eff in effects:
 		var eff_type: String = str(eff.get("effect_type", "DAMAGE"))
@@ -1139,67 +1725,104 @@ func _execute_skill(caster: Dictionary, skill: Dictionary, clicked_target: Dicti
 			if not targets.is_empty():
 				var target_team: Team = targets[0]["team"]
 				if _shuffle_team_positions(target_team, logs):
-					displaced_any = true
+					for sh_u in _get_living_units(target_team):
+						_try_break_enemy_charge(sh_u, logs)
 			continue
 
 		for target in targets:
 			if int(target["hp"]) <= 0:
 				continue
 			if eff_type == "DAMAGE":
-				var prev_front: int = get_active_front_rank(target["team"])
-				var calc: Dictionary = CombatCalculator.calculate_skill_damage(caster, target, eff)
+				var hit_target: Dictionary = target
+				if scope in ["SINGLE_FRONT", "SINGLE_BACK"] and target["team"] != caster["team"]:
+					hit_target = _resolve_guard_interceptor(target, logs)
+				var prev_front: int = get_active_front_rank(hit_target["team"])
+				var eff_calc: Dictionary = eff.duplicate()
+				eff_calc["damage_type"] = sk_dmg_type
+				var calc: Dictionary = CombatCalculator.calculate_skill_damage(caster, hit_target, eff_calc)
 				var dmg: int = int(calc["damage"])
-				var hit_res: Dictionary = StatusEffectManager.apply_damage_with_shield(target, dmg)
+				var sense_tag: String = ""
+				if caster["team"] == Team.ENEMY and bool(caster.get("ambush_dmg_reduced", false)):
+					dmg = maxi(1, roundi(float(dmg) * 0.70))
+					sense_tag = " [👁위험감지 -30%]"
+				var hit_res: Dictionary = StatusEffectManager.apply_damage_with_shield(hit_target, dmg)
 				var crit_tag: String = " [치명타!]" if bool(calc["is_crit"]) else ""
 				var shield_tag: String = " (보호막 -%d)" % int(hit_res["shield_absorbed"]) if int(hit_res["shield_absorbed"]) > 0 else ""
 				var elem_mult: float = float(calc["element_multiplier"])
-				_spawn_unit_damage_float(target, dmg, bool(calc["is_crit"]), elem_mult, int(hit_res["shield_absorbed"]))
-				var elem_tag: String = " [상성%.2gx]" % elem_mult if elem_mult > 1.05 else (" [반감%.2gx]" % elem_mult if elem_mult < 0.95 else "")
-				var t_max: int = roundi(StatusEffectManager.get_effective_stat(target, "max_hp"))
-				logs.append("→ %s에게 %d 피해%s%s%s (HP %d/%d)" % [
-					target["name"], dmg, crit_tag, elem_tag, shield_tag, target["hp"], t_max
+				_spawn_unit_damage_float(hit_target, dmg, bool(calc["is_crit"]), elem_mult, int(hit_res["shield_absorbed"]))
+				var elem_tag: String = " [상성%sx]" % str(snappedf(elem_mult, 0.01)) if elem_mult > 1.05 else (" [반감%sx]" % str(snappedf(elem_mult, 0.01)) if elem_mult < 0.95 else "")
+				var t_max: int = roundi(StatusEffectManager.get_effective_stat(hit_target, "max_hp"))
+				logs.append("→ %s에게 %d [%s]피해%s%s%s%s (HP %d/%d)" % [
+					hit_target["name"], dmg, sk_dmg_type, crit_tag, elem_tag, sense_tag, shield_tag, hit_target["hp"], t_max
 				])
-				_apply_unit_reactive_passives(caster, target, dmg, logs)
-				_try_unit_miracle_survival(target, logs)
-				if int(target["hp"]) == 0:
+				if not mage_mana_bonus_done and caster["team"] == Team.ALLY and elem_mult >= 1.45 and str(caster.get("class_group", "")) == "술사":
+					mage_mana_bonus_done = true
+					var mp_b: int = _gain_unit_mana(caster, 8, false)
+					if mp_b > 0:
+						logs.append("  ↳ 💧 [술사: 원소 증폭] 상성 우위로 마나 +%d 회복!" % mp_b)
+				_apply_unit_reactive_passives(caster, hit_target, dmg, logs)
+				_try_unit_miracle_survival(hit_target, logs)
+				if int(hit_target["hp"]) == 0:
 					if caster["team"] == Team.ALLY:
 						caster["_battle_kills"] = int(caster.get("_battle_kills", 0)) + 1
 					if caster["team"] == Team.ALLY and str(caster.get("class_group", "")) == "근위":
 						StatusEffectManager.apply_effect(caster, "KILL_SPD_BOOST", 2.0, 2.0, caster)
-						displaced_any = true
+						spd_resort_needed = true
 						logs.append("  ↳ ⚡ [근위: 파쇄 돌격] 처치 보너스로 %s 다음 턴 SPD +2!" % caster["name"])
-					var new_front: int = get_active_front_rank(target["team"])
+					var new_front: int = get_active_front_rank(hit_target["team"])
 					if new_front != -1 and new_front != prev_front:
 						logs.append("★ [열 붕괴!] %s 전멸 → %s 타겟팅!" % [RANK_NAMES[prev_front], RANK_NAMES[new_front]])
 			elif eff_type == "HEAL":
-				var base_heal: float = float(_get_heal_amount(caster))
-				var heal_val: int = maxi(1, roundi(base_heal * mult))
-				var t_max_chk: float = maxf(1.0, StatusEffectManager.get_effective_stat(target, "max_hp"))
-				if str(caster.get("sub_trait", "")) == "EMERGENCY_HEAL" and float(target["hp"]) / t_max_chk <= 0.40:
-					heal_val = roundi(float(heal_val) * 1.40)
+				var h_calc: Dictionary = CombatCalculator.calculate_heal_detailed(caster, target, mult, true)
+				var heal_val: int = int(h_calc["heal"])
 				var healed: int = heal_unit(target, heal_val)
+				if bool(h_calc.get("is_crit", false)) and healed > 0:
+					_spawn_unit_floating_text(target, "★ 치명 치유!", "CRIT", -20.0)
 				if caster["team"] == Team.ALLY and healed > 0:
 					caster["_battle_healed"] = int(caster.get("_battle_healed", 0)) + healed
 				if str(caster.get("class_group", "")) == "의료":
 					StatusEffectManager.apply_effect(target, "DMG_REDUCE", 0.10, 1.0, caster)
+					_gain_unit_mana(target, 5, false)
 				if str(caster.get("sub_trait", "")) == "WARD_PURIFY":
 					StatusEffectManager.clear_debuffs(target)
+					_gain_unit_mana(target, 4, false)
 				var t_max: int = roundi(StatusEffectManager.get_effective_stat(target, "max_hp"))
-				logs.append("→ %s 체력 +%d 회복%s (HP %d/%d)" % [
+				var crit_h_tag: String = " [치명 치유!]" if bool(h_calc.get("is_crit", false)) else ""
+				logs.append("→ %s 체력 +%d 회복%s%s (HP %d/%d)" % [
 					target["name"],
 					healed,
+					crit_h_tag,
 					" [구호 결계 -10%]" if str(caster.get("class_group", "")) == "의료" else "",
 					target["hp"],
 					t_max,
 				])
+			elif eff_type == "ACTION_ADVANCE":
+				if advance_unit_in_turn_queue(target):
+					manual_queue_changed = true
+					_spawn_unit_floating_text(target, "⚡ 턴 가속!", "CRIT")
+					logs.append("  ↳ ⚡ [턴 가속] %s의 행동 순서가 즉시 다음 차례로 당겨졌습니다!" % target["name"])
+			elif eff_type == "ACTION_DELAY":
+				if delay_unit_in_turn_queue(target):
+					manual_queue_changed = true
+					_spawn_unit_floating_text(target, "⏳ 턴 지연", "NORMAL")
+					logs.append("  ↳ ⏳ [턴 지연] %s의 행동 순서가 큐 맨 뒤로 밀렸습니다!" % target["name"])
 			elif StatusEffectManager.is_displacement_effect(eff_type):
-				if _apply_displacement_effect(eff_type, target, mult, logs, caster):
-					displaced_any = true
+				var moved_ok: bool = _apply_displacement_effect(eff_type, target, mult, logs, caster)
+				if moved_ok:
 					if str(caster.get("sub_trait", "")) == "FORCE_DISPLACE" and int(target["hp"]) > 0:
 						StatusEffectManager.apply_effect(target, "DEF_DOWN", 0.15, 1.0, caster)
+				if moved_ok or not bool(target.get("displacement_immune", false)):
+					_try_break_enemy_charge(target, logs)
+			elif eff_type == "GUARD":
+				if int(target.get("id", -1)) == int(caster.get("id", -2)):
+					continue
+				StatusEffectManager.apply_effect(target, "GUARD", mult, dur, caster)
+				logs.append("→ %s에게 [%s의 호위] 부여 (%d턴)" % [target["name"], caster["name"], int(dur)])
 			else:
 				var applied: Dictionary = StatusEffectManager.apply_effect(target, eff_type, mult, dur, caster)
 				var eff_name: String = StatusEffectManager.get_effect_label(eff_type)
+				if eff_type == "STUN":
+					_try_break_enemy_charge(target, logs)
 				if eff_type == "SHIELD":
 					var sh_gain: int = int(applied.get("value", 0))
 					if sh_gain > 0:
@@ -1208,11 +1831,10 @@ func _execute_skill(caster: Dictionary, skill: Dictionary, clicked_target: Dicti
 				else:
 					logs.append("→ %s에게 [%s] 부여 (%d턴)" % [target["name"], eff_name, int(dur)])
 
-	if displaced_any and not _turn_queue.is_empty():
-		_turn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			return StatusEffectManager.get_effective_stat(a, "speed") > StatusEffectManager.get_effective_stat(b, "speed")
-		)
+	if caster["team"] == Team.ENEMY and bool(caster.get("ambush_dmg_reduced", false)) and _skill_has_effect(skill, PackedStringArray(["DAMAGE"])):
+		caster["ambush_dmg_reduced"] = false
 
+	_rebuild_turn_queue()
 	_set_log("\n".join(logs))
 
 
@@ -1379,23 +2001,56 @@ func _run_enemy_turn() -> void:
 	if not is_inside_tree() or _battle_over:
 		return
 
-	# 적이 장착한 액티브 스킬이 쿨타임 준비됐으면 우선 발동
 	var used_skill: bool = false
-	for slot_name in ["active1", "active2"]:
-		var meta: Dictionary = _get_skill_key_for_slot(slot_name)
-		var sid: String = str(_active_unit.get(meta["id_key"], ""))
-		if sid.is_empty() or int(_active_unit.get(meta["cd_key"], 0)) > 0:
-			continue
-		var sk := DataManager.get_skill(sid)
-		if not sk.is_empty():
-			var picked_target: Dictionary = _pick_enemy_skill_target(sk)
-			_execute_skill(_active_unit, sk, picked_target, slot_name)
-			used_skill = true
-			break
+	var is_silenced: bool = StatusEffectManager.is_silenced(_active_unit)
+
+	# 1) 보스 1턴 차지 완료 → 전장 광역 강타 발동
+	if bool(_active_unit.get("is_charging", false)):
+		_active_unit["is_charging"] = false
+		_active_unit["charge_cd"] = 2
+		var boss_aoe_skill: Dictionary = {
+			"name": "심연 붕괴 일격 (차지 해방)",
+			"cooldown": 0,
+			"effects": [
+				{
+					"effect_type": "DAMAGE",
+					"target_scope": "ALL_ENEMIES",
+					"multiplier": 2.15,
+					"duration": 0,
+					"skill_bonus_crit_rate": 0.2,
+					"skill_bonus_armor_pen": 0.25,
+				}
+			],
+		}
+		_execute_skill(_active_unit, boss_aoe_skill, {}, "active1")
+		used_skill = true
+
+	# 2) 보스 힘 모으기(차지) 개시 (침묵 상태가 아닐 때)
+	elif str(_active_unit.get("enemy_type", "")) == "BOSS" and int(_active_unit.get("charge_cd", 1)) <= 0 and not is_silenced:
+		_active_unit["is_charging"] = true
+		_spawn_unit_floating_text(_active_unit, "🔥 힘 모으기!", "CRIT")
+		_set_log("🔥 [보스 차지 개시!] %s이(가) 막대한 마력을 끌어모아 다음 턴 아군 전체를 강타합니다!\n(※ 기절(STUN)이나 강제 이동(밀치기/견인)으로 차지를 차단할 수 있습니다!)" % _active_unit["name"])
+		used_skill = true
+	elif str(_active_unit.get("enemy_type", "")) == "BOSS":
+		_active_unit["charge_cd"] = maxi(0, int(_active_unit.get("charge_cd", 0)) - 1)
+
+	# 3) 적이 장착한 액티브 스킬이 쿨타임 준비됐으면 우선 발동 (침묵 시 불가)
+	if not used_skill and not is_silenced:
+		for slot_name in ["active1", "active2"]:
+			var meta: Dictionary = _get_skill_key_for_slot(slot_name)
+			var sid: String = str(_active_unit.get(meta["id_key"], ""))
+			if sid.is_empty() or int(_active_unit.get(meta["cd_key"], 0)) > 0:
+				continue
+			var sk := DataManager.get_skill(sid)
+			if not sk.is_empty():
+				var picked_target: Dictionary = _pick_enemy_skill_target(sk)
+				_execute_skill(_active_unit, sk, picked_target, slot_name)
+				used_skill = true
+				break
 
 	if not used_skill:
 		var arch: String = str(_active_unit.get("archetype", ""))
-		if arch == "PREACHER":
+		if arch == "PREACHER" and not is_silenced:
 			var enemy_allies: Array[Dictionary] = _get_living_units(Team.ENEMY)
 			var injured: Dictionary = {}
 			var lowest_ratio: float = 0.85
@@ -1420,11 +2075,15 @@ func _run_enemy_turn() -> void:
 	if not used_skill:
 		var arch2: String = str(_active_unit.get("archetype", ""))
 		if arch2 == "CUTTHROAT":
-			var back_r: int = get_active_back_rank(Team.ALLY)
+			var taunters: Array[Dictionary] = _get_taunting_units(Team.ALLY)
 			var back_targets: Array[Dictionary] = []
-			for u in _get_living_units(Team.ALLY):
-				if int(u["rank"]) == back_r:
-					back_targets.append(u)
+			if not taunters.is_empty():
+				back_targets = taunters
+			else:
+				var back_r: int = get_active_back_rank(Team.ALLY)
+				for u in _get_living_units(Team.ALLY):
+					if int(u["rank"]) == back_r:
+						back_targets.append(u)
 			if not back_targets.is_empty():
 				back_targets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 					var ah: int = 1 if _can_unit_heal(a) else 0
@@ -1433,11 +2092,12 @@ func _run_enemy_turn() -> void:
 						return ah > bh
 					return int(a["hp"]) < int(b["hp"])
 				)
-				_execute_attack(_active_unit, back_targets[0], " [후열 암살 저격!]")
+				var tag_snipe: String = " [도발 유인!]" if not taunters.is_empty() else " [후열 암살 저격!]"
+				_execute_attack(_active_unit, back_targets[0], tag_snipe)
 				used_skill = true
 
 	if not used_skill:
-		var targets: Array[Dictionary] = get_targetable_units(Team.ALLY)
+		var targets: Array[Dictionary] = _get_targetable_units_respecting_taunt(Team.ALLY)
 		if not targets.is_empty():
 			targets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 				return int(a["hp"]) < int(b["hp"])
@@ -1461,6 +2121,13 @@ func _pick_enemy_skill_target(skill: Dictionary) -> Dictionary:
 			return int(a["hp"]) < int(b["hp"])
 		)
 		return foes[0]
+
+	var taunters: Array[Dictionary] = _get_taunting_units(Team.ALLY)
+	if not taunters.is_empty() and primary_scope in ["SINGLE_FRONT", "SINGLE_BACK"]:
+		taunters.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return int(a["hp"]) < int(b["hp"])
+		)
+		return taunters[0]
 
 	if primary_scope == "SINGLE_BACK":
 		var back_rank: int = get_active_back_rank(Team.ALLY)
@@ -1489,6 +2156,84 @@ func _pick_enemy_skill_target(skill: Dictionary) -> Dictionary:
 		return int(a["hp"]) < int(b["hp"])
 	)
 	return front_allies[0]
+
+
+func _predict_enemy_action(enemy: Dictionary) -> Dictionary:
+	if enemy.is_empty() or int(enemy.get("hp", 0)) <= 0:
+		return {"kind": "NONE", "summary": "-"}
+	if StatusEffectManager.is_stunned(enemy):
+		return {"kind": "STUNNED", "summary": "💫 기절(행동 불가)"}
+	if bool(enemy.get("is_charging", false)):
+		return {"kind": "CHARGED_AOE", "summary": "⚠ [차지 방출!] 아군 전원 광역 강타! (기절·이동으로 차단)"}
+
+	var is_active_now: bool = (not _active_unit.is_empty() and int(_active_unit.get("id", -1)) == int(enemy.get("id", -2)))
+	var is_silenced: bool = StatusEffectManager.is_silenced(enemy)
+	var cd_thresh: int = 0 if is_active_now else 1
+
+	if str(enemy.get("enemy_type", "")) == "BOSS" and not is_silenced and int(enemy.get("charge_cd", 1)) <= cd_thresh:
+		return {"kind": "CHARGE", "summary": "🔥 [힘 모으기 예정] 다음 턴 전장 광역 강타 준비"}
+
+	if not is_silenced:
+		for slot_name in ["active1", "active2"]:
+			var meta: Dictionary = _get_skill_key_for_slot(slot_name)
+			var sid: String = str(enemy.get(meta["id_key"], ""))
+			if sid.is_empty() or int(enemy.get(meta["cd_key"], 0)) > cd_thresh:
+				continue
+			var sk := DataManager.get_skill(sid)
+			if sk.is_empty():
+				continue
+			var effects: Array = sk.get("effects", [])
+			var scope: String = str(effects[0].get("target_scope", "SINGLE_FRONT")) if not effects.is_empty() else "SINGLE_FRONT"
+			var tgt: Dictionary = _pick_enemy_skill_target(sk)
+			var t_desc: String = ""
+			if scope == "ALL_ENEMIES" or scope == "AOE_LARGE":
+				t_desc = "아군 전체"
+			elif scope == "ALL_ALLIES":
+				t_desc = "적군 전체"
+			elif scope == "ROW":
+				t_desc = "%s 전체" % RANK_NAMES.get(int(tgt.get("rank", 0)), "전열")
+			elif not tgt.is_empty():
+				t_desc = "%s [%s]" % [RANK_NAMES.get(int(tgt.get("rank", 0)), "전열"), str(tgt.get("name", "대상"))]
+			return {"kind": "SKILL", "summary": "🎯 %s → %s" % [str(sk.get("name", "스킬")), t_desc]}
+
+	var arch: String = str(enemy.get("archetype", ""))
+	if arch == "PREACHER" and not is_silenced:
+		var injured: Dictionary = {}
+		var low_r: float = 0.85
+		for ea in _get_living_units(Team.ENEMY):
+			var r: float = float(ea["hp"]) / maxf(1.0, StatusEffectManager.get_effective_stat(ea, "max_hp"))
+			if r < low_r:
+				low_r = r
+				injured = ea
+		if not injured.is_empty():
+			return {"kind": "HEAL", "summary": "✚ 아군 치유 → [%s]" % str(injured.get("name", "적"))}
+		return {"kind": "BUFF", "summary": "▲ 적군 전체 공격력 축복"}
+
+	var taunters: Array[Dictionary] = _get_taunting_units(Team.ALLY)
+	if arch == "CUTTHROAT" and taunters.is_empty():
+		var back_r: int = get_active_back_rank(Team.ALLY)
+		var back_pool: Array[Dictionary] = []
+		for u in _get_living_units(Team.ALLY):
+			if int(u["rank"]) == back_r:
+				back_pool.append(u)
+		if not back_pool.is_empty():
+			back_pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				var ah: int = 1 if _can_unit_heal(a) else 0
+				var bh: int = 1 if _can_unit_heal(b) else 0
+				if ah != bh:
+					return ah > bh
+				return int(a["hp"]) < int(b["hp"])
+			)
+			var bt: Dictionary = back_pool[0]
+			return {"kind": "SNIPE", "summary": "🎯 후열 [%s] 암살 저격" % str(bt.get("name", "아군"))}
+
+	var front_allies: Array[Dictionary] = _get_targetable_units_respecting_taunt(Team.ALLY)
+	if not front_allies.is_empty():
+		front_allies.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["hp"]) < int(b["hp"]))
+		var ft: Dictionary = front_allies[0]
+		var taunt_mark: String = "(도발)" if not taunters.is_empty() else ""
+		return {"kind": "ATTACK", "summary": "🎯 %s [%s]%s 공격" % [RANK_NAMES.get(int(ft.get("rank", 0)), "전열"), str(ft.get("name", "아군")), taunt_mark]}
+	return {"kind": "ATTACK", "summary": "🎯 기본 공격"}
 
 
 # ==========================================
@@ -1532,6 +2277,9 @@ func _get_ready_skill_entries(caster: Dictionary, include_ultimate: bool) -> Arr
 			continue
 		var skill: Dictionary = DataManager.get_skill(sid)
 		if skill.is_empty() or (skill.get("effects", []) as Array).is_empty():
+			continue
+		var m_cost: int = DataManager.get_skill_mana_cost(skill)
+		if caster["team"] == Team.ALLY and int(caster.get("mana", 0)) < m_cost:
 			continue
 		entries.append({"slot": slot_name, "skill": skill})
 	return entries
@@ -1629,8 +2377,9 @@ func _execute_ally_ai_action(caster: Dictionary) -> void:
 			lowest_ally = a
 
 	var is_full_auto: bool = (GlobalData.auto_battle_mode == GlobalData.AutoBattleMode.FULL_AUTO)
-	var ready_actives: Array[Dictionary] = _get_ready_skill_entries(caster, false)
-	var ready_ult: Array[Dictionary] = _get_ready_skill_entries(caster, true).filter(func(e: Dictionary) -> bool: return str(e["slot"]) == "ultimate")
+	var silenced: bool = StatusEffectManager.is_silenced(caster)
+	var ready_actives: Array[Dictionary] = [] if silenced else _get_ready_skill_entries(caster, false)
+	var ready_ult: Array[Dictionary] = [] if silenced else _get_ready_skill_entries(caster, true).filter(func(e: Dictionary) -> bool: return str(e["slot"]) == "ultimate")
 
 	# 1) 긴급 케어: 체력 40% 이하 아군이 있으면 HEAL/SHIELD 액티브 우선 사용 (아군 전원 85% 이상이면 힐 아낌)
 	if lowest_ratio <= 0.40:
@@ -1709,50 +2458,65 @@ func _execute_ally_ai_action(caster: Dictionary) -> void:
 
 
 func _execute_attack(attacker: Dictionary, defender: Dictionary, extra_tag: String = "") -> void:
-	var def_team: Team = defender["team"]
+	var guard_logs: PackedStringArray = []
+	var actual_defender: Dictionary = defender
+	if int(attacker.get("team", -1)) != int(defender.get("team", -2)):
+		actual_defender = _resolve_guard_interceptor(defender, guard_logs)
+	var def_team: Team = actual_defender["team"]
 	var prev_front_rank: int = get_active_front_rank(def_team)
 
 	var atk_elem: String = str(attacker.get("element", ""))
-	var def_elem: String = str(defender.get("element", ""))
-	var skill_eff: Dictionary = {"multiplier": 1.0}
-	if str(attacker.get("sub_trait", "")) == "BACKLINE_SNIPE" and int(defender.get("rank", 0)) == get_active_back_rank(def_team):
+	var def_elem: String = str(actual_defender.get("element", ""))
+	var basic_dmg_type: String = str(attacker.get("basic_attack_type", "AD"))
+	var skill_eff: Dictionary = {"multiplier": 1.0, "damage_type": basic_dmg_type}
+	if str(attacker.get("sub_trait", "")) == "BACKLINE_SNIPE" and int(actual_defender.get("rank", 0)) == get_active_back_rank(def_team):
 		skill_eff["multiplier"] = 1.20
-	var calc: Dictionary = CombatCalculator.calculate_skill_damage(attacker, defender, skill_eff)
+	var calc: Dictionary = CombatCalculator.calculate_skill_damage(attacker, actual_defender, skill_eff)
+	if attacker["team"] == Team.ALLY:
+		_gain_unit_mana(attacker, 8, false)
 	var dmg: int = int(calc["damage"])
+	var sense_note: String = ""
+	if attacker["team"] == Team.ENEMY and bool(attacker.get("ambush_dmg_reduced", false)):
+		dmg = maxi(1, roundi(float(dmg) * 0.70))
+		attacker["ambush_dmg_reduced"] = false
+		sense_note = " [👁위험감지 -30%]"
 	var elem_mult: float = float(calc["element_multiplier"])
-	var hit_res: Dictionary = StatusEffectManager.apply_damage_with_shield(defender, dmg)
-	_spawn_unit_damage_float(defender, dmg, bool(calc.get("is_crit", false)), elem_mult, int(hit_res["shield_absorbed"]))
+	var hit_res: Dictionary = StatusEffectManager.apply_damage_with_shield(actual_defender, dmg)
+	_spawn_unit_damage_float(actual_defender, dmg, bool(calc.get("is_crit", false)), elem_mult, int(hit_res["shield_absorbed"]))
 
 	var elem_note: String = ""
 	if elem_mult > 1.05:
-		elem_note = " [상성 %.2gx!]" % elem_mult
+		elem_note = " [상성 %sx!]" % str(snappedf(elem_mult, 0.01))
 	elif elem_mult < 0.95:
-		elem_note = " [반감 %.2gx]" % elem_mult
+		elem_note = " [반감 %sx]" % str(snappedf(elem_mult, 0.01))
 	var crit_note: String = " [치명타!]" if bool(calc.get("is_crit", false)) else ""
 	var shield_note: String = " (보호막 -%d)" % int(hit_res["shield_absorbed"]) if int(hit_res["shield_absorbed"]) > 0 else ""
 
 	var miracle_logs: PackedStringArray = []
-	_try_unit_miracle_survival(defender, miracle_logs)
+	_try_unit_miracle_survival(actual_defender, miracle_logs)
 
 	var team_tag: String = "아군" if attacker["team"] == Team.ALLY else "적"
-	var msg: String = "[%s]%s %s(%s) → %s(%s)에게 %d 피해!%s%s%s (남은 HP: %d/%d)" % [
+	var msg: String = "[%s]%s %s(%s) → %s(%s)에게 %d 피해!%s%s%s%s (남은 HP: %d/%d)" % [
 		team_tag,
 		extra_tag,
 		attacker["name"],
 		DataManager.get_element_name(atk_elem),
-		defender["name"],
+		actual_defender["name"],
 		DataManager.get_element_name(def_elem),
 		dmg,
 		crit_note,
 		elem_note,
+		sense_note,
 		shield_note,
-		defender["hp"],
-		defender["max_hp"],
+		actual_defender["hp"],
+		actual_defender["max_hp"],
 	]
+	if not guard_logs.is_empty():
+		msg = "\n".join(guard_logs) + "\n" + msg
 	if not miracle_logs.is_empty():
 		msg += "\n" + "\n".join(miracle_logs)
 
-	if int(defender["hp"]) == 0:
+	if int(actual_defender["hp"]) == 0:
 		msg += " [처치!]"
 		if attacker["team"] == Team.ALLY:
 			attacker["_battle_kills"] = int(attacker.get("_battle_kills", 0)) + 1
@@ -1774,12 +2538,12 @@ func _execute_attack(attacker: Dictionary, defender: Dictionary, extra_tag: Stri
 
 	# 계절 환경 특성 부여 (여름: 화상 / 가을: 방감 / 겨울: 감속)
 	var s_eff: String = str(attacker.get("season_bonus_effect", ""))
-	if attacker["team"] == Team.ENEMY and not s_eff.is_empty() and int(defender["hp"]) > 0:
-		StatusEffectManager.apply_effect(defender, s_eff, 0.25, 2.0, attacker)
+	if attacker["team"] == Team.ENEMY and not s_eff.is_empty() and int(actual_defender["hp"]) > 0:
+		StatusEffectManager.apply_effect(actual_defender, s_eff, 0.25, 2.0, attacker)
 		msg += " [계절:%s]" % StatusEffectManager.get_effect_label(s_eff)
 
 	var passive_logs: PackedStringArray = []
-	_apply_unit_reactive_passives(attacker, defender, dmg, passive_logs)
+	_apply_unit_reactive_passives(attacker, actual_defender, dmg, passive_logs)
 	if not passive_logs.is_empty():
 		msg += "\n" + "\n".join(passive_logs)
 
@@ -1787,11 +2551,11 @@ func _execute_attack(attacker: Dictionary, defender: Dictionary, extra_tag: Stri
 
 
 func _execute_heal(healer: Dictionary, target: Dictionary) -> void:
-	var amount: int = _get_heal_amount(healer)
-	var t_max_chk: float = maxf(1.0, StatusEffectManager.get_effective_stat(target, "max_hp"))
-	if str(healer.get("sub_trait", "")) == "EMERGENCY_HEAL" and float(target["hp"]) / t_max_chk <= 0.40:
-		amount = roundi(float(amount) * 1.40)
+	var h_calc: Dictionary = CombatCalculator.calculate_heal_detailed(healer, target, 1.0, true)
+	var amount: int = int(h_calc["heal"])
 	var healed: int = heal_unit(target, amount)
+	if bool(h_calc.get("is_crit", false)) and healed > 0:
+		_spawn_unit_floating_text(target, "★ 치명 치유!", "CRIT", -20.0)
 	if int(healer.get("team", -1)) == Team.ALLY and healed > 0:
 		healer["_battle_healed"] = int(healer.get("_battle_healed", 0)) + healed
 	var ward_tag: String = ""
@@ -1800,10 +2564,12 @@ func _execute_heal(healer: Dictionary, target: Dictionary) -> void:
 		ward_tag = " [구호 결계: 1턴 피해 -10%]"
 	if str(healer.get("sub_trait", "")) == "WARD_PURIFY":
 		StatusEffectManager.clear_debuffs(target)
-	_set_log("[회복] %s → %s 체력 +%d 회복!%s (HP: %d/%d)" % [
+	var crit_h_tag: String = " [치명 치유!]" if bool(h_calc.get("is_crit", false)) else ""
+	_set_log("[회복] %s → %s 체력 +%d 회복!%s%s (HP: %d/%d)" % [
 		healer["name"],
 		target["name"],
 		healed,
+		crit_h_tag,
 		ward_tag,
 		target["hp"],
 		target["max_hp"],
@@ -1853,12 +2619,46 @@ func _check_battle_end() -> bool:
 		_sync_ally_hp_to_global()
 		GlobalData.apply_party_battle_fatigue()
 		var svc_logs: PackedStringArray = _finalize_hero_service_and_traumas(true)
+		var surviving_uids: Array[int] = []
+		for au in _units:
+			if au["team"] == Team.ALLY and int(au.get("hp", 0)) > 0:
+				var h_uid: int = int(au.get("hero_uid", -1))
+				if h_uid > 0:
+					surviving_uids.append(h_uid)
+		var reward_mult: float = maxf(1.0, GlobalData.get_calendar_difficulty_mult())
+		var base_exp: int = 75 if _is_boss_battle else (45 if _is_elite_battle else 25)
+		var exp_gain: int = maxi(1, roundi(float(base_exp) * reward_mult))
+		var exp_reports: Array[Dictionary] = GlobalData.grant_party_exp(surviving_uids, exp_gain)
 		var gold_mult: float = float(GlobalData.get_party_exploration_bonuses().get("gold_bonus_mult", 1.0))
 		var base_gold: int = 70 if _is_boss_battle else (50 if _is_elite_battle else 30)
 		var base_mat: int = 25 if _is_boss_battle else (18 if _is_elite_battle else 10)
-		var reward: Dictionary = {"gold": roundi(float(base_gold) * gold_mult), "materials": base_mat}
-		GlobalData.apply_deltas(reward)
-		var win_msg: String = "승리! 모든 적을 섬멸했습니다! (전리품: 골드 +%d, 자재 +%d / 직군별 전투 피로도 누적)" % [reward["gold"], reward["materials"]]
+		var fine_food_gain: int = 0
+		if _is_boss_battle:
+			fine_food_gain = 2 if randf() < 0.45 else 1
+		elif _is_elite_battle:
+			fine_food_gain = 1 if randf() < 0.50 else 0
+		else:
+			fine_food_gain = 1 if randf() < 0.22 else 0
+		var reward: Dictionary = {
+			"gold": maxi(1, roundi(float(base_gold) * gold_mult * reward_mult)),
+			"materials": base_mat,
+			"fine_food": fine_food_gain,
+			"exp_gained": exp_gain,
+			"exp_reports": exp_reports,
+		}
+		var delta_payload: Dictionary = {"gold": reward["gold"], "materials": reward["materials"]}
+		if fine_food_gain > 0:
+			delta_payload["fine_food"] = fine_food_gain
+		GlobalData.apply_deltas(delta_payload)
+		var lv_ups: PackedStringArray = []
+		for rep in exp_reports:
+			if bool(rep.get("leveled_up", false)):
+				lv_ups.append("★ %s Lv.%d 달성!" % [str(rep["hero_name"]), int(rep["new_level"])])
+		var lv_str: String = (" | " + ", ".join(lv_ups)) if not lv_ups.is_empty() else ""
+		var fine_str: String = (", 고급 식량 +%d" % fine_food_gain) if fine_food_gain > 0 else ""
+		var win_msg: String = "승리! 모든 적을 섬멸했습니다! (전리품: 골드 +%d, 자재 +%d%s, EXP +%d%s / 직군별 전투 피로도 누적)" % [
+			reward["gold"], reward["materials"], fine_str, exp_gain, lv_str
+		]
 		if not svc_logs.is_empty():
 			win_msg += "\n" + "\n".join(svc_logs)
 		_set_log(win_msg)
@@ -1866,6 +2666,8 @@ func _check_battle_end() -> bool:
 		skill_action_button.disabled = true
 		skill2_action_button.disabled = true
 		ultimate_action_button.disabled = true
+		guard_action_button.disabled = true
+		move_action_button.disabled = true
 		item_action_button.disabled = true
 		item_overlay.visible = false
 		if embedded_in_map:
@@ -1882,7 +2684,15 @@ func _check_battle_end() -> bool:
 		_sync_ally_hp_to_global()
 		GlobalData.apply_party_battle_fatigue()
 		var lose_svc_logs: PackedStringArray = _finalize_hero_service_and_traumas(false)
-		var lose_msg: String = "패배... 아군이 전멸했습니다."
+		var wipe_info: Dictionary = GlobalData.apply_offense_wipe_retreat_penalty()
+		var lose_msg: String = (
+			"⚠ 전투 패배 · 긴급 퇴각! 아군이 전멸해 마을로 긴급 호송되었습니다.\n"
+			+ "손실: 골드 -%d, 자재 -%d, 시민 사기 -%d | 파티원 전원 HP 1 · 피로도 90 · 후유증 획득"
+		) % [
+			int(wipe_info.get("gold_loss", 0)),
+			int(wipe_info.get("materials_loss", 0)),
+			int(wipe_info.get("morale_loss", 8)),
+		]
 		if not lose_svc_logs.is_empty():
 			lose_msg += "\n" + "\n".join(lose_svc_logs)
 		_set_log(lose_msg)
@@ -1890,11 +2700,13 @@ func _check_battle_end() -> bool:
 		skill_action_button.disabled = true
 		skill2_action_button.disabled = true
 		ultimate_action_button.disabled = true
+		guard_action_button.disabled = true
+		move_action_button.disabled = true
 		item_action_button.disabled = true
 		item_overlay.visible = false
-		if embedded_in_map:
-			finish_phase_button.text = "패배 - 정산으로 이동"
+		finish_phase_button.text = "마을(정산)로 귀환"
 		_refresh_ui()
+		_show_defeat_retreat_popup(wipe_info)
 		battle_finished.emit(false)
 		return true
 
@@ -1902,6 +2714,7 @@ func _check_battle_end() -> bool:
 
 
 func _sync_ally_hp_to_global() -> void:
+	var any_injured_update: bool = false
 	for unit in _units:
 		if unit["team"] != Team.ALLY:
 			continue
@@ -1914,6 +2727,14 @@ func _sync_ally_hp_to_global() -> void:
 		var cur_hp: int = int(unit.get("hp", 0))
 		var base_max: int = roundi(GlobalData.get_effective_stat(hero, "max_hp"))
 		GlobalData.set_hero_hp(uid, clampi(cur_hp, 0, base_max))
+		var cur_mp: int = int(unit.get("mana", 0))
+		var base_mp_max: int = maxi(0, roundi(GlobalData.get_effective_stat(hero, "max_mana")))
+		GlobalData.set_hero_mana(uid, clampi(cur_mp, 0, base_mp_max))
+		if cur_hp <= 0:
+			GlobalData.set_hero_critically_injured(uid, true, false)
+			any_injured_update = true
+	if any_injured_update:
+		GlobalData.roster_changed.emit()
 
 
 func _on_finish_phase_pressed() -> void:
@@ -1928,28 +2749,473 @@ func _on_finish_phase_pressed() -> void:
 		TimeManager.advance_phase()
 
 
+func _on_retreat_pressed() -> void:
+	if _battle_over:
+		return
+	_battle_over = true
+	_is_busy = false
+	_skill_targeting_mode = false
+	_item_targeting_mode = false
+	item_overlay.visible = false
+	_sync_ally_hp_to_global()
+	for unit in _units:
+		if int(unit.get("team", -1)) == Team.ALLY:
+			var uid: int = int(unit.get("hero_uid", -1))
+			if uid > 0:
+				GlobalData.add_hero_fatigue(uid, 6)
+	if retreat_button != null:
+		retreat_button.disabled = true
+	_set_log("전술 후퇴! 아군 피로도가 +6 누적되었으며 던전 안전 구역으로 후퇴합니다.")
+	if embedded_in_map:
+		retreat_requested.emit()
+	else:
+		retreat_requested.emit()
+
+
+func _on_slot_mouse_entered(team: Team, rank: Rank, row: int) -> void:
+	_hovered_team = int(team)
+	_hovered_slot = _slot_key(rank, row)
+	if not _battle_over and not _is_busy and not _active_unit.is_empty() and _active_unit["team"] == Team.ALLY:
+		_refresh_team_grid(Team.ALLY, get_active_front_rank(Team.ALLY))
+		_refresh_team_grid(Team.ENEMY, get_active_front_rank(Team.ENEMY))
+
+
+func _on_slot_mouse_exited() -> void:
+	_hovered_team = -1
+	_hovered_slot = Vector2i(-1, -1)
+	if not _battle_over and not _is_busy and not _active_unit.is_empty() and _active_unit["team"] == Team.ALLY:
+		_refresh_team_grid(Team.ALLY, get_active_front_rank(Team.ALLY))
+		_refresh_team_grid(Team.ENEMY, get_active_front_rank(Team.ENEMY))
+
+
+func _on_skill_button_hovered(slot_name: String) -> void:
+	_hovered_skill_slot = slot_name
+	if not _battle_over and not _is_busy and not _active_unit.is_empty() and _active_unit["team"] == Team.ALLY:
+		_refresh_team_grid(Team.ALLY, get_active_front_rank(Team.ALLY))
+		_refresh_team_grid(Team.ENEMY, get_active_front_rank(Team.ENEMY))
+
+
+func _on_skill_button_unhovered() -> void:
+	_hovered_skill_slot = ""
+	if not _battle_over and not _is_busy and not _active_unit.is_empty() and _active_unit["team"] == Team.ALLY:
+		_refresh_team_grid(Team.ALLY, get_active_front_rank(Team.ALLY))
+		_refresh_team_grid(Team.ENEMY, get_active_front_rank(Team.ENEMY))
+
+
+func _on_battle_header_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_open_battle_detail_overlay()
+
+
+func _build_battle_detail_overlay() -> void:
+	if _battle_detail_overlay != null:
+		return
+	_battle_detail_overlay = ColorRect.new()
+	_battle_detail_overlay.name = "BattleDetailOverlay"
+	_battle_detail_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_battle_detail_overlay.color = Color(0.02, 0.03, 0.06, 0.80)
+	_battle_detail_overlay.visible = false
+	_battle_detail_overlay.z_index = 65
+	add_child(_battle_detail_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_battle_detail_overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(760, 520)
+	panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.09, 0.11, 0.17, 0.98), AssetManager.COL_BORDER_GOLD, 10, 2, 0)
+	)
+	center.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 20)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	panel.add_child(margin)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	margin.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "전투 상세 · 데미지 공식 및 패시브·버프 현황"
+	hdr.add_theme_font_size_override("font_size", 19)
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.modulate = Color(0.98, 0.86, 0.48)
+	vb.add_child(hdr)
+
+	vb.add_child(HSeparator.new())
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = false
+	vb.add_child(scroll)
+
+	var body_vb := VBoxContainer.new()
+	body_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body_vb)
+
+	_battle_detail_body_label = Label.new()
+	_battle_detail_body_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battle_detail_body_label.add_theme_font_size_override("font_size", 13)
+	_battle_detail_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body_vb.add_child(_battle_detail_body_label)
+
+	var close_btn := Button.new()
+	close_btn.custom_minimum_size = Vector2(0, 40)
+	close_btn.text = "닫기 (ESC)"
+	AssetManager.style_cta_button(close_btn, "slate", 7)
+	close_btn.pressed.connect(func() -> void: _battle_detail_overlay.visible = false)
+	vb.add_child(close_btn)
+
+
+func _format_unit_effects_detailed(unit: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	if bool(unit.get("is_tired", false)):
+		parts.append("지침(ATK·SPD -15%)")
+	if bool(unit.get("is_guard_stance", false)):
+		parts.append("방어 태세(피해 -40%)")
+	if bool(unit.get("is_charging", false)):
+		parts.append("차지 중")
+	var effects: Array = unit.get("status_effects", [])
+	for eff in effects:
+		var eid: String = str(eff.get("id", ""))
+		var lbl: String = StatusEffectManager.get_effect_label(eid)
+		var dur: int = ceili(float(eff.get("duration", 0.0)))
+		var val: float = float(eff.get("value", 0.0))
+		if eid == "SHIELD":
+			parts.append("보호막 %d (%d턴)" % [StatusEffectManager.get_total_shield(unit), dur])
+		elif eid == "BURN" or eid == "POISON":
+			parts.append("%s %d/턴 (%d턴)" % [lbl, int(eff.get("tick_damage", 1)), dur])
+		elif val > 0.0 and val <= 2.5 and eid != "BUFF_SPEED_FLAT" and eid != "VANGUARD_INIT_SPD" and eid != "KILL_SPD_BOOST" and eid != "BUFF_MANA_REGEN":
+			parts.append("%s %d%% (%d턴)" % [lbl, roundi(val * 100.0), dur])
+		elif val > 0.0:
+			parts.append("%s +%.0f (%d턴)" % [lbl, val, dur])
+		else:
+			parts.append("%s (%d턴)" % [lbl, dur])
+	return ", ".join(parts) if not parts.is_empty() else "없음"
+
+
+func _open_battle_detail_overlay() -> void:
+	if _battle_detail_overlay == null:
+		_build_battle_detail_overlay()
+	var lines: PackedStringArray = [
+		"■ 확정 데미지 계산 공식 (무작위 난수 없음)",
+		"• 유효방어 = 대상 방어력 × (1 - 방어관통률)",
+		"• 방어계수 = 100 / (100 + 유효방어)",
+		"• 최종피해 = 공격력(AD/AP) × 스킬계수 × (1 + 피해증가합) × 치명타배율 × 방어계수 × 속성상성 × 최종배율",
+		"",
+		"■ 진형 열 보너스",
+		"• 전열(철벽): 최대 HP +15%, DEF +25%  |  중열(기동): ATK +12%, SPD +3  |  후열(포격): 피해 +18%, 치유 +15%",
+	]
+	if not _active_unit.is_empty() and int(_active_unit.get("hp", 0)) > 0:
+		var ad_v: int = roundi(StatusEffectManager.get_effective_stat(_active_unit, "ad"))
+		var ap_v: int = roundi(StatusEffectManager.get_effective_stat(_active_unit, "ap"))
+		var db_v: float = StatusEffectManager.get_effective_stat(_active_unit, "dmg_bonus") * 100.0
+		var cr_v: float = StatusEffectManager.get_effective_stat(_active_unit, "crit_rate") * 100.0
+		var cd_v: float = StatusEffectManager.get_effective_stat(_active_unit, "crit_dmg") * 100.0
+		var pen_v: float = StatusEffectManager.get_effective_stat(_active_unit, "armor_pen") * 100.0
+		var fm_v: float = StatusEffectManager.get_effective_stat(_active_unit, "final_dmg_mult")
+		lines.append("")
+		lines.append("■ 현재 행동 유닛 배율 [%s]" % str(_active_unit.get("name", "")))
+		lines.append("• AD %d · AP %d  |  피해증가 +%.0f%%  |  치명타 %.0f%%(×%.0f%%)  |  방관 %.0f%%  |  최종배율 ×%.2f" % [
+			ad_v, ap_v, db_v, cr_v, cd_v, pen_v, fm_v
+		])
+
+	lines.append("")
+	lines.append("■ 아군 활성 패시브 · 버프/디버프")
+	for u in _get_living_units(Team.ALLY):
+		var hero: Dictionary = GlobalData.get_hero_by_uid(int(u.get("hero_uid", -1)))
+		var p_txt: String = "[%s] %s" % [str(hero.get("passive_name", "기본")), str(hero.get("passive_desc", "-"))] if not hero.is_empty() else "-"
+		lines.append("• %s (%s): 버프/상태 [%s]  |  패시브 %s" % [
+			str(u.get("name", "")),
+			RANK_NAMES.get(int(u.get("rank", 0)), ""),
+			_format_unit_effects_detailed(u),
+			p_txt,
+		])
+
+	lines.append("")
+	lines.append("■ 적군 상태 · 다음 행동 의도")
+	for u in _get_living_units(Team.ENEMY):
+		var pred: Dictionary = _predict_enemy_action(u)
+		lines.append("• %s (%s): 의도 [%s]  |  버프/상태 [%s]" % [
+			str(u.get("name", "")),
+			RANK_NAMES.get(int(u.get("rank", 0)), ""),
+			str(pred.get("summary", "기본 공격")),
+			_format_unit_effects_detailed(u),
+		])
+
+	if _battle_detail_body_label != null:
+		_battle_detail_body_label.text = "\n".join(lines)
+	_battle_detail_overlay.visible = true
+
+
+func _build_unit_hover_tooltip(unit: Dictionary, team: Team, active_skill: Dictionary) -> String:
+	var elem_name: String = DataManager.get_element_name(str(unit.get("element", "")))
+	var rank_name: String = RANK_NAMES.get(int(unit.get("rank", 0)), "")
+	var eff_ad: int = roundi(StatusEffectManager.get_effective_stat(unit, "ad"))
+	var eff_ap: int = roundi(StatusEffectManager.get_effective_stat(unit, "ap"))
+	var eff_def: int = roundi(StatusEffectManager.get_effective_stat(unit, "def"))
+	var eff_spd: int = roundi(StatusEffectManager.get_effective_stat(unit, "speed"))
+	var eff_db: float = StatusEffectManager.get_effective_stat(unit, "dmg_bonus") * 100.0
+	var eff_cr: float = StatusEffectManager.get_effective_stat(unit, "crit_rate") * 100.0
+	var eff_cd: float = StatusEffectManager.get_effective_stat(unit, "crit_dmg") * 100.0
+	var eff_pen: float = StatusEffectManager.get_effective_stat(unit, "armor_pen") * 100.0
+	var eff_fm: float = StatusEffectManager.get_effective_stat(unit, "final_dmg_mult")
+	var status_str: String = _format_unit_effects_detailed(unit)
+
+	var atb_pct: int = clampi(roundi(float(unit.get("action_gauge", 0.0))), 0, 100)
+	var elem_badge_txt: String = DataManager.get_element_badge_text(elem)
+	var lines: PackedStringArray = []
+	if team == Team.ALLY:
+		var r_name: String = GlobalData.get_hero_race_name(unit)
+		lines.append("%s [%s · %s · %s]" % [str(unit.get("name", "아군")), r_name, elem_badge_txt, rank_name])
+		lines.append("스탯: AD %d · AP %d · DEF %d · HEAL %d · SPD %d (ATB %d%%)" % [eff_ad, eff_ap, eff_def, _get_heal_amount(unit), eff_spd, atb_pct])
+		lines.append("배율: 피해+%.0f%% · 치명 %.0f%%(×%.0f%%) · 방관 %.0f%% · 최종 ×%.2f" % [eff_db, eff_cr, eff_cd, eff_pen, eff_fm])
+		lines.append("버프/상태: %s" % status_str)
+		var hero: Dictionary = GlobalData.get_hero_by_uid(int(unit.get("hero_uid", -1)))
+		if not hero.is_empty():
+			lines.append("패시브 [%s]: %s" % [str(hero.get("passive_name", "기본 소양")), str(hero.get("passive_desc", "-"))])
+			var eq_ps: Array[Dictionary] = GlobalData.get_hero_equipment_passives(hero)
+			for ep in eq_ps:
+				var sk: Dictionary = ep["skill"]
+				lines.append("장비패시브 [%s]: %s" % [str(sk.get("name", "")), str(sk.get("description", ""))])
+	else:
+		var aff: Dictionary = DataManager.get_element_weaknesses_and_resistances(elem)
+		var weak_arr: Array = aff.get("weaknesses", [])
+		var res_arr: Array = aff.get("resistances", [])
+		var weak_names: PackedStringArray = []
+		for we in weak_arr:
+			weak_names.append(DataManager.get_element_badge_text(str(we)))
+		var res_names: PackedStringArray = []
+		for re in res_arr:
+			res_names.append(DataManager.get_element_badge_text(str(re)))
+		var weak_str: String = ", ".join(weak_names) if not weak_names.is_empty() else "없음"
+		var res_str: String = ", ".join(res_names) if not res_names.is_empty() else "없음"
+		lines.append("%s [%s · %s · %s]" % [str(unit.get("name", "적")), elem_badge_txt, str(unit.get("archetype", "MONSTER")), rank_name])
+		lines.append("속성 상성: 약점(1.5x) %s  |  내성(0.75x) %s" % [weak_str, res_str])
+		lines.append("스탯: AD %d · AP %d · DEF %d · SPD %d (ATB %d%%)" % [eff_ad, eff_ap, eff_def, eff_spd, atb_pct])
+		lines.append("버프/상태: %s" % status_str)
+		lines.append("(우클릭으로 상세 정보 팝업 열기)")
+		if not _active_unit.is_empty() and int(_active_unit.get("team", -1)) == Team.ALLY and int(_active_unit.get("hp", 0)) > 0:
+			var eff_dict: Dictionary = {}
+			var sk_label: String = "기본 공격"
+			if not active_skill.is_empty():
+				for e in active_skill.get("effects", []):
+					if str(e.get("effect_type", "")) == "DAMAGE":
+						eff_dict = e
+						sk_label = str(active_skill.get("name", "스킬"))
+						break
+			var dmg_pred: Dictionary = CombatCalculator.predict_damage_detailed(_active_unit, unit, eff_dict)
+			lines.append("── 예상 피해 [%s → %s] ──" % [str(_active_unit.get("name", "")), sk_label])
+			lines.append("예상 피해 %d  (유효방어 %.0f · 방어계수 ×%.2f · 상성 ×%.2f)" % [
+				int(dmg_pred.get("damage", 1)),
+				float(dmg_pred.get("effective_defense", 0.0)),
+				float(dmg_pred.get("defense_factor", 1.0)),
+				float(dmg_pred.get("element_multiplier", 1.0)),
+			])
+	return "\n".join(lines)
+
+
+func _build_turn_order_bar() -> void:
+	if _turn_order_bar_hbox != null or turn_queue_label == null:
+		return
+	var header_vb: Node = turn_queue_label.get_parent()
+	if header_vb == null or not (header_vb is VBoxContainer):
+		return
+	turn_queue_label.visible = false
+	_turn_order_bar_hbox = HBoxContainer.new()
+	_turn_order_bar_hbox.name = "TurnOrderBarHBox"
+	_turn_order_bar_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_turn_order_bar_hbox.custom_minimum_size = Vector2(0, 36)
+	_turn_order_bar_hbox.add_theme_constant_override("separation", 6)
+	header_vb.add_child(_turn_order_bar_hbox)
+
+
+func _refresh_turn_order_bar() -> void:
+	if _turn_order_bar_hbox == null:
+		return
+	GlobalData.clear_children(_turn_order_bar_hbox)
+
+	var hdr := Label.new()
+	hdr.text = "행동순서:"
+	hdr.add_theme_font_size_override("font_size", 12)
+	hdr.modulate = Color(0.84, 0.90, 1.0)
+	hdr.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_turn_order_bar_hbox.add_child(hdr)
+
+	var upcoming: Array[Dictionary] = _simulate_upcoming_turn_order(7)
+	_turn_queue = upcoming
+	var display_list: Array[Dictionary] = []
+	if not _active_unit.is_empty() and int(_active_unit.get("hp", 0)) > 0:
+		display_list.append({"unit": _active_unit, "is_current": true})
+	for u in upcoming:
+		if int(u.get("hp", 0)) > 0:
+			display_list.append({"unit": u, "is_current": false})
+
+	var shown: Array[Dictionary] = display_list.slice(0, mini(8, display_list.size()))
+	for i in range(shown.size()):
+		var entry: Dictionary = shown[i]
+		var u: Dictionary = entry["unit"]
+		var is_cur: bool = bool(entry["is_current"])
+		var is_ally: bool = (int(u.get("team", 0)) == int(Team.ALLY))
+		var eff_spd: int = roundi(_get_unit_atb_speed(u))
+		var g_pct: int = clampi(roundi(float(u.get("action_gauge", 0.0))), 0, 100)
+		var elem_id: String = str(u.get("element", ""))
+		var e_icon: String = DataManager.get_element_icon(elem_id)
+
+		var chip := PanelContainer.new()
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.custom_minimum_size = Vector2(0, 34)
+		var bg_col: Color = Color(0.28, 0.24, 0.10, 0.98) if is_cur else (Color(0.11, 0.18, 0.26, 0.94) if is_ally else Color(0.22, 0.11, 0.14, 0.94))
+		var bd_col: Color = Color(1.0, 0.88, 0.34, 1.0) if is_cur else (Color(0.36, 0.72, 0.98, 0.85) if is_ally else DataManager.get_element_color(elem_id))
+		chip.add_theme_stylebox_override("panel", AssetManager.make_panel_style(bg_col, bd_col, 6, 2 if is_cur else 1, 0))
+
+		var m := MarginContainer.new()
+		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		m.add_theme_constant_override("margin_left", 6)
+		m.add_theme_constant_override("margin_right", 6)
+		m.add_theme_constant_override("margin_top", 2)
+		m.add_theme_constant_override("margin_bottom", 2)
+		chip.add_child(m)
+
+		var hb := HBoxContainer.new()
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_theme_constant_override("separation", 4)
+		m.add_child(hb)
+
+		var icon_tex := TextureRect.new()
+		icon_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon_tex.custom_minimum_size = Vector2(22, 22)
+		icon_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_tex.texture = AssetManager.get_hero_sprite(u) if is_ally else AssetManager.get_enemy_sprite(str(u.get("enemy_id", "")), str(u.get("enemy_type", "NORMAL")), str(u.get("sprite_path", "")))
+		hb.add_child(icon_tex)
+
+		var lbl := Label.new()
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.clip_text = true
+		lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		lbl.add_theme_font_size_override("font_size", 11)
+		var short_name: String = str(u.get("name", ""))
+		lbl.text = "%s%s%s (%d)" % ["▶" if is_cur else "", e_icon, short_name, eff_spd]
+		lbl.modulate = Color(1.0, 0.94, 0.60) if is_cur else (Color(0.84, 0.94, 1.0) if is_ally else Color(1.0, 0.84, 0.84))
+		hb.add_child(lbl)
+
+		chip.tooltip_text = "%s [%s] | SPD %d | 현재 게이지 %d%%\n우클릭: 유닛 상세 정보" % [
+			short_name,
+			DataManager.get_element_badge_text(elem_id),
+			eff_spd,
+			100 if is_cur else g_pct,
+		]
+		var inspect_u: Dictionary = u
+		GlobalData.bind_inspect_interaction(chip, func() -> void: _show_battle_unit_detail_popup(inspect_u))
+		_turn_order_bar_hbox.add_child(chip)
+
+
+func _on_slot_gui_input(event: InputEvent, team: Team, rank: Rank, row: int) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_RIGHT:
+			var unit: Dictionary = _get_unit_at(team, rank, row)
+			if not unit.is_empty():
+				_show_battle_unit_detail_popup(unit)
+				get_viewport().set_input_as_handled()
+
+
+func _format_element_affinity_bbcode(elem_id: String) -> String:
+	var wr: Dictionary = DataManager.get_element_weaknesses_and_resistances(elem_id)
+	var weak_arr: Array = wr.get("weak_to", [])
+	var res_arr: Array = wr.get("resists", [])
+	var w_parts: PackedStringArray = []
+	for w in weak_arr:
+		var wc: String = DataManager.get_element_color(str(w)).to_html(false)
+		w_parts.append("[color=#%s]%s[/color]" % [wc, DataManager.get_element_badge_text(str(w))])
+	var r_parts: PackedStringArray = []
+	for r in res_arr:
+		var rc: String = DataManager.get_element_color(str(r)).to_html(false)
+		r_parts.append("[color=#%s]%s[/color]" % [rc, DataManager.get_element_badge_text(str(r))])
+	var w_str: String = ", ".join(w_parts) if not w_parts.is_empty() else "없음"
+	var r_str: String = ", ".join(r_parts) if not r_parts.is_empty() else "없음"
+	return "• [b][color=#ffe066]약점 (1.5x)[/color][/b]: %s\n• [b][color=#9db2ce]내성 (0.75x)[/color][/b]: %s" % [w_str, r_str]
+
+
+func _show_battle_unit_detail_popup(unit: Dictionary) -> void:
+	if unit.is_empty():
+		return
+	var is_ally: bool = (int(unit.get("team", 0)) == int(Team.ALLY))
+	var elem_id: String = str(unit.get("element", "FIRE"))
+	var elem_col: Color = DataManager.get_element_color(elem_id)
+	var elem_badge: String = DataManager.get_element_badge_text(elem_id)
+	var max_hp: int = roundi(StatusEffectManager.get_effective_stat(unit, "max_hp"))
+	var ad: int = roundi(StatusEffectManager.get_effective_stat(unit, "ad"))
+	var ap: int = roundi(StatusEffectManager.get_effective_stat(unit, "ap"))
+	var def_v: int = roundi(StatusEffectManager.get_effective_stat(unit, "def"))
+	var spd_v: int = roundi(_get_unit_atb_speed(unit))
+	var g_pct: int = clampi(roundi(float(unit.get("action_gauge", 0.0))), 0, 100)
+	var shield_v: int = StatusEffectManager.get_total_shield(unit)
+	var rank_str: String = str(RANK_NAMES.get(int(unit.get("rank", 0)), "전열"))
+	var badges: String = StatusEffectManager.get_active_effect_badges(unit)
+
+	var lines: PackedStringArray = [
+		"[b][color=#f6d87a]■ 전투 스탯 · 행동 게이지(ATB)[/color][/b]",
+		"• HP: %d / %d%s  |  위치: %s %d행" % [
+			int(unit.get("hp", 0)), max_hp,
+			" (보호막 +%d)" % shield_v if shield_v > 0 else "",
+			rank_str, int(unit.get("row", 0)) + 1,
+		],
+		"• 물공(AD): %d  |  마공(AP): %d  |  방어(DEF): %d" % [ad, ap, def_v],
+		"• 속도(SPD): %d  |  현재 행동 게이지: %d%% / 100%%" % [spd_v, g_pct],
+		"",
+		"[b][color=#8ed6ff]■ 속성 상성 정보 (%s)[/color][/b]" % elem_badge,
+		_format_element_affinity_bbcode(elem_id),
+	]
+	if is_ally:
+		var r_data: Dictionary = GlobalData.get_hero_race_data(unit)
+		var r_name: String = str(r_data.get("name", "인간"))
+		var r_hex: String = GlobalData.get_hero_race_badge_color(unit).to_html(false)
+		lines.append("")
+		lines.append("[b][color=#%s]■ 종족 특성 · [%s][/color][/b]" % [r_hex, r_name])
+		lines.append("• [color=#7ee0a8]▲ 장점:[/color] %s" % str(r_data.get("pros_text", "없음")))
+		lines.append("• [color=#f8968c]▼ 단점:[/color] %s" % str(r_data.get("cons_text", "없음")))
+	if not badges.is_empty():
+		lines.append("")
+		lines.append("[b][color=#9ff0b8]■ 적용 중인 상태이상 · 버프[/color][/b]")
+		lines.append("• " + badges)
+	if not is_ally and bool(unit.get("ambush_dmg_reduced", false)):
+		lines.append("• [color=#6ee7b7][👁 위험 감지 적용] 첫 선제 공격 피해량 -30%[/color]")
+
+	var sub_title: String = "%s  |  %s  |  SPD %d" % [
+		("아군 영웅 [%s]" % GlobalData.get_hero_race_name(unit)) if is_ally else ("적 [%s]" % str(unit.get("enemy_type", "NORMAL"))),
+		elem_badge,
+		spd_v,
+	]
+	GlobalData.show_detail_popup(str(unit.get("name", "유닛")), sub_title, "\n".join(lines), elem_col, elem_badge)
+
+
 func _refresh_ui() -> void:
-	round_label.text = "라운드 %d" % _round_number
+	round_label.text = "턴 %d (R%d)" % [maxi(1, _turn_counter), _round_number]
 
 	var enemy_front: int = get_active_front_rank(Team.ENEMY)
 	var ally_front: int = get_active_front_rank(Team.ALLY)
 	var enemy_front_str: String = RANK_NAMES.get(enemy_front, "전멸")
 	var ally_front_str: String = RANK_NAMES.get(ally_front, "전멸")
-	frontline_status_label.text = "%s  |  현재 교전 전선 — 아군: [%s]  |  적군: [%s]" % [_get_encounter_banner_text(), ally_front_str, enemy_front_str]
 
-	var queue_parts: PackedStringArray = []
-	if not _active_unit.is_empty() and int(_active_unit["hp"]) > 0:
-		var active_prefix: String = "아" if _active_unit["team"] == Team.ALLY else "적"
-		var eff_spd: int = roundi(StatusEffectManager.get_effective_stat(_active_unit, "speed"))
-		queue_parts.append("▶[%s:%s(%d)]" % [active_prefix, _active_unit["name"], eff_spd])
+	_refresh_turn_order_bar()
 
-	for queued in _turn_queue:
-		if int(queued["hp"]) > 0:
-			var prefix: String = "아" if queued["team"] == Team.ALLY else "적"
-			var eff_spd: int = roundi(StatusEffectManager.get_effective_stat(queued, "speed"))
-			queue_parts.append("[%s:%s(%d)]" % [prefix, queued["name"], eff_spd])
+	var enc_short: String = _get_encounter_banner_text().split("—")[0].strip_edges()
+	frontline_status_label.text = "%s  |  전선: 아군 [%s] vs 적군 [%s]  (적 우클릭: 속성·약점 상세)" % [enc_short, ally_front_str, enemy_front_str]
+	frontline_status_label.tooltip_text = "%s\n(클릭 시 데미지 공식·패시브·버프 상세 창 열기)" % _get_encounter_banner_text()
 
-	turn_queue_label.text = "행동 큐(SPD순): " + (" → ".join(queue_parts) if not queue_parts.is_empty() else "-")
+	if retreat_button != null:
+		retreat_button.disabled = _battle_over
 
 	_refresh_skill_button()
 	_refresh_team_grid(Team.ALLY, ally_front)
@@ -1970,39 +3236,73 @@ func _refresh_skill_button() -> void:
 		skill_action_button.text = "스킬: 대기"
 		skill2_action_button.visible = false
 		ultimate_action_button.visible = false
+		guard_action_button.disabled = true
+		guard_action_button.text = "방어"
+		move_action_button.disabled = true
+		move_action_button.text = "위치 이동"
 		item_action_button.disabled = true
 		item_action_button.text = "아이템 (포션)"
 		return
 
 	var rarity: String = DataManager.normalize_rarity(_active_unit.get("rarity", "N"))
 	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity)
+	var silenced: bool = StatusEffectManager.is_silenced(_active_unit)
 
 	if allow_auto_ult:
 		skill_action_button.visible = true
 		skill_action_button.disabled = true
 		skill_action_button.text = "자동 행동 중..."
 		skill2_action_button.visible = false
+		guard_action_button.disabled = true
+		move_action_button.disabled = true
 		ultimate_action_button.visible = bool(rules["ultimate"])
 		if ultimate_action_button.visible:
-			_update_single_skill_button(ultimate_action_button, "ultimate")
-			if not ultimate_action_button.disabled:
-				ultimate_action_button.text = "[R] " + ultimate_action_button.text
+			if silenced:
+				ultimate_action_button.disabled = true
+				ultimate_action_button.text = "궁극기: 침묵!"
+			else:
+				_update_single_skill_button(ultimate_action_button, "ultimate")
+				if not ultimate_action_button.disabled:
+					ultimate_action_button.text = "[R] " + ultimate_action_button.text
 		return
 
 	skill_action_button.visible = true
 	if not bool(rules["active1"]):
 		skill_action_button.disabled = true
 		skill_action_button.text = "액티브1: 없음 (N등급)"
+	elif silenced:
+		skill_action_button.disabled = true
+		skill_action_button.text = "침묵! (스킬 봉인)"
 	else:
 		_update_single_skill_button(skill_action_button, "active1")
 
 	skill2_action_button.visible = bool(rules["active2"])
 	if skill2_action_button.visible:
-		_update_single_skill_button(skill2_action_button, "active2")
+		if silenced:
+			skill2_action_button.disabled = true
+			skill2_action_button.text = "액티브2: 침묵!"
+		else:
+			_update_single_skill_button(skill2_action_button, "active2")
 
 	ultimate_action_button.visible = bool(rules["ultimate"])
 	if ultimate_action_button.visible:
-		_update_single_skill_button(ultimate_action_button, "ultimate")
+		if silenced:
+			ultimate_action_button.disabled = true
+			ultimate_action_button.text = "궁극기: 침묵!"
+		else:
+			_update_single_skill_button(ultimate_action_button, "ultimate")
+
+	guard_action_button.disabled = false
+	guard_action_button.text = "[G] 방어 (-40%)"
+	if _has_moved_this_turn:
+		move_action_button.disabled = true
+		move_action_button.text = "이동 완료"
+	elif _move_targeting_mode:
+		move_action_button.disabled = false
+		move_action_button.text = "[취소] 이동(V)"
+	else:
+		move_action_button.disabled = false
+		move_action_button.text = "[V] 위치 이동"
 
 	var combat_items: Array[Dictionary] = GlobalData.get_owned_items(true, false)
 	if _item_targeting_mode:
@@ -2016,20 +3316,77 @@ func _refresh_skill_button() -> void:
 func _update_single_skill_button(btn: Button, slot_name: String) -> void:
 	var meta: Dictionary = _get_skill_key_for_slot(slot_name)
 	var skill: Dictionary = _get_active_unit_skill(slot_name)
+	var key_tag: String = "[1]" if slot_name == "active1" else ("[2]" if slot_name == "active2" else "[3/R]")
+	var base_variant: String = "gold" if slot_name == "ultimate" else "azure"
 	if skill.is_empty():
 		btn.disabled = true
-		btn.text = "%s: 없음" % meta["label"]
+		btn.text = "%s %s: 없음" % [key_tag, meta["label"]]
+		btn.tooltip_text = ""
+		AssetManager.style_cta_button(btn, base_variant, 7)
 		return
 	var cd: int = int(_active_unit.get(meta["cd_key"], 0))
+	var m_cost: int = DataManager.get_skill_mana_cost(skill)
+	var cur_mp: int = int(_active_unit.get("mana", 0))
+	var mp_tag: String = " (MP %d)" % m_cost if m_cost > 0 else ""
+	var eff_parts: PackedStringArray = []
+	for eff in skill.get("effects", []):
+		eff_parts.append("%s(×%.2f)" % [StatusEffectManager.get_effect_label(str(eff.get("effect_type", ""))), float(eff.get("multiplier", 1.0))])
+	btn.tooltip_text = "%s [%s | MP %d | CD %d턴]\n%s\n효과 계수: %s" % [
+		str(skill.get("name", "")),
+		DataManager.get_skill_damage_type(skill),
+		m_cost,
+		int(skill.get("cooldown", 1)),
+		str(skill.get("description", "")),
+		", ".join(eff_parts) if not eff_parts.is_empty() else "-",
+	]
 	if cd > 0:
 		btn.disabled = true
-		btn.text = "%s: %s (CD %d)" % [meta["label"], skill["name"], cd]
+		btn.text = "%s %s (CD %d)" % [key_tag, skill["name"], cd]
+		AssetManager.style_cta_button(btn, base_variant, 7)
+	elif cur_mp < m_cost:
+		btn.disabled = true
+		btn.text = "%s %s (MP %d 부족)" % [key_tag, skill["name"], m_cost]
+		AssetManager.style_cta_button(btn, "slate", 7)
 	elif _skill_targeting_mode and _selected_skill_slot == slot_name:
 		btn.disabled = false
-		btn.text = "[취소] %s" % skill["name"]
+		btn.text = "[취소/ESC] %s%s" % [skill["name"], mp_tag]
+		AssetManager.style_cta_button(btn, "emerald", 7)
 	else:
 		btn.disabled = false
-		btn.text = "%s: %s" % [meta["label"], skill["name"]]
+		btn.text = "%s %s%s" % [key_tag, skill["name"], mp_tag]
+		AssetManager.style_cta_button(btn, base_variant, 7)
+
+
+func _resolve_scope_cells(target_team: Team, scope: String, anchor_rank: int, anchor_row: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	match scope:
+		"SELF":
+			if not _active_unit.is_empty() and target_team == _active_unit["team"]:
+				cells.append(Vector2i(int(_active_unit.get("rank", 0)), int(_active_unit.get("row", 0))))
+		"ALL_ENEMIES", "AOE_LARGE", "ALL_ALLIES":
+			for r in range(3):
+				for w in range(3):
+					cells.append(Vector2i(r, w))
+		"ROW":
+			for w in range(3):
+				cells.append(Vector2i(clampi(anchor_rank, 0, 2), w))
+		"COLUMN":
+			for r in range(3):
+				cells.append(Vector2i(r, clampi(anchor_row, 0, 2)))
+		"CROSS", "AOE_SMALL":
+			for r in range(3):
+				for w in range(3):
+					if absi(r - anchor_rank) + absi(w - anchor_row) <= 1:
+						cells.append(Vector2i(r, w))
+		"SQUARE_2X2":
+			var br: int = clampi(anchor_rank, 0, 1)
+			var bw: int = clampi(anchor_row, 0, 1)
+			for r in range(br, br + 2):
+				for w in range(bw, bw + 2):
+					cells.append(Vector2i(r, w))
+		_:
+			cells.append(Vector2i(clampi(anchor_rank, 0, 2), clampi(anchor_row, 0, 2)))
+	return cells
 
 
 func _refresh_team_grid(team: Team, active_front_rank: int) -> void:
@@ -2039,28 +3396,93 @@ func _refresh_team_grid(team: Team, active_front_rank: int) -> void:
 		and not _active_unit.is_empty()
 		and _active_unit["team"] == Team.ALLY
 	)
-	var skill: Dictionary = _get_active_unit_skill(_selected_skill_slot) if _skill_targeting_mode else {}
+	var skill: Dictionary = {}
+	if _skill_targeting_mode:
+		skill = _get_active_unit_skill(_selected_skill_slot)
+	elif not _hovered_skill_slot.is_empty():
+		var hov_sk: Dictionary = _get_active_unit_skill(_hovered_skill_slot)
+		var hov_meta: Dictionary = _get_skill_key_for_slot(_hovered_skill_slot)
+		if not hov_sk.is_empty() and int(_active_unit.get(hov_meta["cd_key"], 0)) <= 0:
+			skill = hov_sk
 	var skill_scope: String = ""
+	var skill_deals_damage: bool = false
 	if not skill.is_empty() and not (skill.get("effects", []) as Array).is_empty():
 		skill_scope = str(skill["effects"][0].get("target_scope", "SINGLE_FRONT"))
+		skill_deals_damage = _skill_has_effect(skill, PackedStringArray(["DAMAGE"]))
 	var pending_item: Dictionary = DataManager.get_item(_pending_item_id) if _item_targeting_mode else {}
 	var item_scope: String = str(pending_item.get("target_scope", ""))
+	var item_type: String = str(pending_item.get("item_type", ""))
+
+	# 3x3 스킬 범위 미리보기 셀 집합 계산 (대상 지정 모드 진입 시 + 슬롯/버튼 호버 시)
+	var preview_cells: Dictionary = {}
+	if is_ally_turn and not skill.is_empty() and not _move_targeting_mode and not _item_targeting_mode:
+		var preview_team: Team = Team.ALLY if _is_scope_ally(skill_scope) else Team.ENEMY
+		if team == preview_team:
+			if _is_scope_auto_cast(skill_scope):
+				for cell in _resolve_scope_cells(team, skill_scope, int(_active_unit.get("rank", 0)), int(_active_unit.get("row", 0))):
+					preview_cells[cell] = true
+			else:
+				var anchor_cell := Vector2i(-1, -1)
+				if _hovered_team == int(team) and _hovered_slot.x >= 0:
+					var hov_unit: Dictionary = _get_unit_at(team, _hovered_slot.x as Rank, _hovered_slot.y)
+					if not hov_unit.is_empty() and int(hov_unit["hp"]) > 0 and _is_valid_skill_click_target(hov_unit, skill_scope):
+						anchor_cell = _hovered_slot
+				if anchor_cell.x < 0:
+					var default_unit: Dictionary = _pick_smart_target_for_skill(_active_unit, skill)
+					if not default_unit.is_empty():
+						anchor_cell = _slot_key(int(default_unit.get("rank", 0)) as Rank, int(default_unit.get("row", 0)))
+				if anchor_cell.x >= 0:
+					for cell in _resolve_scope_cells(team, skill_scope, anchor_cell.x, anchor_cell.y):
+						preview_cells[cell] = true
+
+	var ally_elem: String = str(_active_unit.get("element", "")) if not _active_unit.is_empty() else ""
 
 	for rank in [Rank.FRONT, Rank.MIDDLE, Rank.BACK]:
 		for row in range(GRID_ROWS):
-			var view: Dictionary = _slot_views[team][_slot_key(rank, row)]
+			var cell_key := _slot_key(rank, row)
+			var view: Dictionary = _slot_views[team][cell_key]
 			var btn: Button = view["button"]
 			var bg: Panel = view["bg"]
 			var hp_bg: ColorRect = view["hp_bg"]
 			var hp_fill: ColorRect = view["hp_fill"]
+			var mp_bg: ColorRect = view.get("mp_bg", null)
+			var mp_fill: ColorRect = view.get("mp_fill", null)
+			var atb_bg: ColorRect = view.get("atb_bg", null)
+			var atb_fill: ColorRect = view.get("atb_fill", null)
+			var elem_badge: PanelContainer = view.get("elem_badge", null)
+			var elem_badge_lbl: Label = view.get("elem_badge_lbl", null)
+			var aff_badge: PanelContainer = view.get("aff_badge", null)
+			var aff_badge_lbl: Label = view.get("aff_badge_lbl", null)
+			var is_preview_cell: bool = preview_cells.has(cell_key)
 
 			var unit: Dictionary = _get_unit_at(team, rank, row)
 			if unit.is_empty():
-				btn.text = "(빈 칸)"
+				var can_move_empty: bool = (is_ally_turn and _move_targeting_mode and team == Team.ALLY and _is_valid_ally_move_slot(rank, row))
 				btn.icon = null
-				btn.disabled = true
-				bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_EMPTY_SLOT, Color(0.22, 0.25, 0.32, 0.7), 8, 1, 0))
+				btn.tooltip_text = ""
 				hp_bg.visible = false
+				if mp_bg != null:
+					mp_bg.visible = false
+				if atb_bg != null:
+					atb_bg.visible = false
+				if elem_badge != null:
+					elem_badge.visible = false
+				if aff_badge != null:
+					aff_badge.visible = false
+				if can_move_empty:
+					btn.text = "[이동 가능]\n%s %d행" % [RANK_NAMES[int(rank)], row + 1]
+					btn.disabled = false
+					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.14, 0.36, 0.44, 0.9), Color(0.35, 0.92, 1.0, 1.0), 8, 2, 0))
+				elif is_preview_cell:
+					btn.text = "[범위내]"
+					btn.disabled = true
+					var prev_fill := Color(0.16, 0.46, 0.34, 0.55) if team == Team.ALLY else Color(0.65, 0.30, 0.12, 0.55)
+					var prev_bord := Color(0.45, 0.98, 0.68, 0.90) if team == Team.ALLY else Color(1.0, 0.78, 0.25, 0.95)
+					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(prev_fill, prev_bord, 8, 2, 0))
+				else:
+					btn.text = "(빈 칸)"
+					btn.disabled = true
+					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_EMPTY_SLOT, Color(0.22, 0.25, 0.32, 0.7), 8, 1, 0))
 				continue
 
 			hp_bg.visible = true
@@ -2070,66 +3492,187 @@ func _refresh_team_grid(team: Team, active_front_rank: int) -> void:
 
 			var hp_ratio: float = clampf(float(unit["hp"]) / float(eff_max_hp), 0.0, 1.0)
 			hp_fill.anchor_right = hp_ratio
+			var eff_max_mp: int = maxi(0, roundi(StatusEffectManager.get_effective_stat(unit, "max_mana")))
+			var cur_mp: int = clampi(int(unit.get("mana", eff_max_mp)), 0, maxi(1, eff_max_mp))
+			if mp_bg != null and mp_fill != null:
+				mp_bg.visible = (team == Team.ALLY and is_alive and eff_max_mp > 0)
+				if mp_bg.visible:
+					mp_fill.anchor_right = clampf(float(cur_mp) / float(maxi(1, eff_max_mp)), 0.0, 1.0)
 
 			if not is_alive:
-				btn.text = "%s\n[전투불능]" % unit["name"]
+				var is_revive_target: bool = (is_ally_turn and _item_targeting_mode and item_type == "REVIVE_ALLY" and team == Team.ALLY)
+				if mp_bg != null:
+					mp_bg.visible = false
+				if atb_bg != null:
+					atb_bg.visible = false
+				if elem_badge != null:
+					elem_badge.visible = false
+				if aff_badge != null:
+					aff_badge.visible = false
 				btn.icon = null
-				btn.disabled = true
-				bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_DEAD_UNIT, Color(0.25, 0.25, 0.28, 0.6), 8, 1, 0))
+				btn.tooltip_text = "%s [전투불능]" % str(unit.get("name", ""))
+				if is_revive_target:
+					btn.text = "%s\n[전투불능 → 소생 가능!]" % unit["name"]
+					btn.disabled = false
+					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.16, 0.44, 0.48, 0.95), Color(0.45, 0.98, 0.85, 1.0), 8, 3, 0))
+				else:
+					btn.text = "%s\n[전투불능]" % unit["name"]
+					btn.disabled = true
+					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_DEAD_UNIT, Color(0.25, 0.25, 0.28, 0.6), 8, 1, 0))
 				continue
 
-			var is_item_ally: bool = is_ally_turn and _item_targeting_mode and item_scope == "SINGLE_ALLY" and team == Team.ALLY
+			var is_move_swap: bool = (is_ally_turn and _move_targeting_mode and team == Team.ALLY and _is_valid_ally_move_slot(rank, row))
+			var is_item_ally: bool = is_ally_turn and _item_targeting_mode and item_scope == "SINGLE_ALLY" and item_type != "REVIVE_ALLY" and team == Team.ALLY
 			var is_item_enemy: bool = is_ally_turn and _item_targeting_mode and item_scope == "SINGLE_ENEMY" and team == Team.ENEMY
 			var is_skill_target: bool = (is_ally_turn and _skill_targeting_mode and _is_valid_skill_click_target(unit, skill_scope)) or is_item_ally or is_item_enemy
-			var can_heal_ally: bool = is_ally_turn and not _skill_targeting_mode and not _item_targeting_mode and _can_unit_heal(_active_unit)
+			var can_heal_ally: bool = is_ally_turn and not _skill_targeting_mode and not _item_targeting_mode and not _move_targeting_mode and _can_unit_heal(_active_unit)
 			var is_healable_ally: bool = (
 				team == Team.ALLY
-				and (is_skill_target or (can_heal_ally and int(unit["hp"]) < eff_max_hp))
+				and (is_move_swap or is_skill_target or (can_heal_ally and int(unit["hp"]) < eff_max_hp))
 			)
 			var can_back_snipe: bool = (is_ally_turn and str(_active_unit.get("sub_trait", "")) == "BACKLINE_SNIPE" and int(rank) == get_active_back_rank(Team.ENEMY))
 			var is_targetable_enemy: bool = (
 				team == Team.ENEMY
 				and is_ally_turn
+				and not _move_targeting_mode
 				and ((not _skill_targeting_mode and not _item_targeting_mode and (int(rank) == active_front_rank or can_back_snipe)) or is_skill_target)
 			)
 
+			var is_preview_hit: bool = is_preview_cell
 			var state_tag: String = ""
 			if is_active:
 				state_tag = " [행동]"
+			elif is_move_swap:
+				state_tag = " [자리교대]"
+			elif is_preview_hit:
+				state_tag = " [범위내!]"
 			elif is_skill_target:
 				state_tag = " [스킬대상]"
 			elif is_healable_ally:
 				state_tag = " [회복]"
 			elif is_targetable_enemy:
 				state_tag = " [공격]"
+			if team == Team.ENEMY and bool(unit.get("is_charging", false)):
+				state_tag += " 🔥차지"
 
-			var elem_name: String = DataManager.get_element_name(str(unit.get("element", "")))
-			var eff_atk: int = roundi(StatusEffectManager.get_effective_stat(unit, "atk"))
-			var eff_spd: int = roundi(StatusEffectManager.get_effective_stat(unit, "speed"))
+			# ATB 행동 게이지 미니 바 업데이트
+			var g_ratio: float = 1.0 if is_active else clampf(float(unit.get("action_gauge", 0.0)) / ATB_THRESHOLD, 0.0, 1.0)
+			if atb_bg != null and atb_fill != null:
+				atb_bg.visible = true
+				atb_fill.anchor_right = g_ratio
+				atb_fill.color = Color(1.0, 0.92, 0.35, 1.0) if is_active else Color(0.95, 0.78, 0.28, 0.92)
+
+			var unit_elem: String = str(unit.get("element", "FIRE"))
+			var elem_col: Color = DataManager.get_element_color(unit_elem)
+			var elem_badge_txt: String = DataManager.get_element_badge_text(unit_elem)
+
+			# 적 카드 상단 속성 컬러 배지 표시
+			if elem_badge != null and elem_badge_lbl != null:
+				if team == Team.ENEMY:
+					elem_badge.visible = true
+					elem_badge_lbl.text = "[%s]" % elem_badge_txt
+					elem_badge_lbl.modulate = elem_col.lightened(0.35)
+					elem_badge.add_theme_stylebox_override(
+						"panel",
+						AssetManager.make_panel_style(elem_col.darkened(0.72), elem_col, 5, 1, 2)
+					)
+				else:
+					elem_badge.visible = false
+
+			# 상성 예고 배지 ([약점 1.5x!] / [반감 0.75x])
+			var elem_adv_tag: String = ""
+			var show_aff_badge: bool = false
+			if is_ally_turn and team == Team.ENEMY:
+				var show_affinity: bool = (
+					(is_preview_hit and skill_deals_damage)
+					or (is_skill_target and skill_deals_damage)
+					or is_targetable_enemy
+					or (_hovered_team == int(Team.ENEMY) and _hovered_slot == cell_key)
+				)
+				if show_affinity:
+					var e_mult: float = DataManager.get_element_multiplier(ally_elem, unit_elem)
+					if e_mult >= 1.45:
+						elem_adv_tag = " [약점 1.5x!]"
+						show_aff_badge = true
+						if aff_badge != null and aff_badge_lbl != null:
+							aff_badge.visible = true
+							aff_badge_lbl.text = "약점 1.5x!"
+							aff_badge_lbl.modulate = Color(1.0, 0.96, 0.55)
+							aff_badge.add_theme_stylebox_override(
+								"panel",
+								AssetManager.make_panel_style(Color(0.14, 0.44, 0.22, 0.96), Color(0.50, 1.0, 0.56, 1.0), 5, 1, 2)
+							)
+					elif e_mult <= 0.80:
+						elem_adv_tag = " [반감 0.75x]"
+						show_aff_badge = true
+						if aff_badge != null and aff_badge_lbl != null:
+							aff_badge.visible = true
+							aff_badge_lbl.text = "반감 0.75x"
+							aff_badge_lbl.modulate = Color(0.95, 0.72, 0.72)
+							aff_badge.add_theme_stylebox_override(
+								"panel",
+								AssetManager.make_panel_style(Color(0.32, 0.14, 0.16, 0.94), Color(0.82, 0.42, 0.44, 0.95), 5, 1, 2)
+							)
+			if aff_badge != null and not show_aff_badge:
+				aff_badge.visible = false
+
+			var elem_name: String = DataManager.get_element_name(unit_elem)
+			var eff_ad: int = roundi(StatusEffectManager.get_effective_stat(unit, "ad"))
+			var eff_ap: int = roundi(StatusEffectManager.get_effective_stat(unit, "ap"))
+			var eff_spd: int = roundi(_get_unit_atb_speed(unit))
 			var shield_val: int = StatusEffectManager.get_total_shield(unit)
 			var shield_str: String = " (+%d)" % shield_val if shield_val > 0 else ""
 			var badges: String = StatusEffectManager.get_active_effect_badges(unit)
 
-			var stat_line: String = "HEAL %d | SPD %d" % [_get_heal_amount(unit), eff_spd] if (str(unit.get("class_group", "")) == "의료" or str(unit.get("job_class", "")) == "힐러") else "ATK %d | SPD %d" % [eff_atk, eff_spd]
+			var atk_str: String = "HEAL %d · AP %d" % [_get_heal_amount(unit), eff_ap] if (str(unit.get("class_group", "")) == "의료" or str(unit.get("job_class", "")) == "힐러") else "AD %d · AP %d" % [eff_ad, eff_ap]
+			var stat_line: String = "%s | SPD %d" % [atk_str, eff_spd]
+			var mp_line: String = "  |  MP %d/%d" % [cur_mp, eff_max_mp] if (team == Team.ALLY and eff_max_mp > 0) else ""
+			var weak_line: String = ""
+			if team == Team.ENEMY:
+				var wr_info: Dictionary = DataManager.get_element_weaknesses_and_resistances(unit_elem)
+				var w_list: Array = wr_info.get("weak_to", [])
+				if not w_list.is_empty():
+					var w_tags: PackedStringArray = []
+					for wk in w_list.slice(0, mini(2, w_list.size())):
+						w_tags.append(DataManager.get_element_badge_text(str(wk)))
+					weak_line = "\n약점: %s" % "·".join(w_tags)
 			var status_line: String = "\n" + badges if not badges.is_empty() else ""
 
-			btn.text = "%s[%s]%s\nHP %d/%d%s\n%s%s" % [
-				unit["name"],
-				elem_name,
-				state_tag,
-				unit["hp"],
-				eff_max_hp,
-				shield_str,
-				stat_line,
-				status_line,
-			]
+			if team == Team.ENEMY:
+				btn.text = "%s%s\nHP %d/%d%s | SPD %d%s%s" % [
+					unit["name"],
+					state_tag,
+					unit["hp"],
+					eff_max_hp,
+					shield_str,
+					eff_spd,
+					weak_line,
+					status_line,
+				]
+			else:
+				btn.text = "%s[%s]%s\nHP %d/%d%s%s\n%s%s" % [
+					unit["name"],
+					elem_badge_txt,
+					state_tag,
+					unit["hp"],
+					eff_max_hp,
+					shield_str,
+					mp_line,
+					stat_line,
+					status_line,
+				]
 
+			btn.tooltip_text = _build_unit_hover_tooltip(unit, team, skill)
 			if team == Team.ALLY:
 				btn.icon = AssetManager.get_hero_sprite(unit)
 				btn.self_modulate = Color.WHITE
 				btn.disabled = not is_healable_ally
-				if is_active:
+				if is_preview_hit:
+					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.18, 0.56, 0.42, 0.95), Color(0.45, 0.98, 0.72, 1.0), 8, 3, 0))
+				elif is_active:
 					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_ACTIVE_TURN.darkened(0.35), Color(1.0, 0.86, 0.30, 1.0), 8, 2, 0))
+				elif is_move_swap:
+					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.14, 0.36, 0.44, 0.9), Color(0.35, 0.92, 1.0, 1.0), 8, 2, 0))
 				elif is_healable_ally:
 					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_ALLY_HEALABLE.darkened(0.25), Color(0.35, 0.95, 0.65, 1.0), 8, 2, 0))
 				else:
@@ -2142,16 +3685,19 @@ func _refresh_team_grid(team: Team, active_front_rank: int) -> void:
 				else:
 					btn.self_modulate = Color.WHITE
 				btn.disabled = not is_targetable_enemy
-				if is_active:
-					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_ACTIVE_TURN.darkened(0.35), Color(1.0, 0.86, 0.30, 1.0), 8, 2, 0))
+				# 적 카드 테두리는 속성 고유 컬러로 통일 (타겟팅/미리보기 시 굵기 강화)
+				if is_preview_hit:
+					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.82, 0.34, 0.14, 0.95), Color(1.0, 0.92, 0.35, 1.0), 8, 3, 0))
+				elif is_active:
+					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_ACTIVE_TURN.darkened(0.35), Color(1.0, 0.86, 0.30, 1.0), 8, 3, 0))
 				elif is_skill_target:
-					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_ENEMY_SKILL_TARGET.darkened(0.25), Color(1.0, 0.62, 0.22, 1.0), 8, 2, 0))
+					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_ENEMY_SKILL_TARGET.darkened(0.25), elem_col.lightened(0.22), 8, 3, 0))
 				elif is_targetable_enemy:
-					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_ENEMY_TARGETABLE.darkened(0.25), Color(1.0, 0.35, 0.35, 1.0), 8, 2, 0))
+					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_ENEMY_TARGETABLE.darkened(0.25), elem_col.lightened(0.18), 8, 2, 0))
 				elif int(rank) == active_front_rank:
-					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_ENEMY_NORMAL.darkened(0.2), Color(0.65, 0.32, 0.35, 0.9), 8, 1, 0))
+					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_ENEMY_NORMAL.darkened(0.2), elem_col, 8, 2, 0))
 				else:
-					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_ENEMY_BLOCKED, Color(0.35, 0.24, 0.28, 0.7), 8, 1, 0))
+					bg.add_theme_stylebox_override("panel", AssetManager.make_panel_style(COLOR_ENEMY_BLOCKED, elem_col.darkened(0.25), 8, 1, 0))
 
 
 func _set_log(message: String) -> void:
@@ -2172,10 +3718,13 @@ func _on_item_action_pressed() -> void:
 		return
 
 	_skill_targeting_mode = false
-	for child in combat_items_vbox.get_children():
-		child.queue_free()
+	GlobalData.clear_children(combat_items_vbox)
 
-	var owned: Array[Dictionary] = GlobalData.get_owned_items(true, false)
+	var owned: Array[Dictionary] = []
+	for it in GlobalData.get_owned_items(true, false):
+		var itype: String = str(it.get("item_type", ""))
+		if not (itype in ["REPAIR_WALL", "OVERDRIVE_TOWERS"]):
+			owned.append(it)
 	if owned.is_empty():
 		var empty_lbl := Label.new()
 		empty_lbl.text = "전투 중 사용할 수 있는 아이템이 없습니다."
@@ -2215,6 +3764,17 @@ func _on_combat_item_chosen(item_id: String) -> void:
 	var item: Dictionary = DataManager.get_item(item_id)
 	if item.is_empty():
 		return
+	var itype: String = str(item.get("item_type", "HEAL_HP"))
+	if itype == "REVIVE_ALLY":
+		var has_fallen: bool = false
+		for u in _units:
+			if u["team"] == Team.ALLY and int(u.get("hp", 0)) <= 0:
+				has_fallen = true
+				break
+		if not has_fallen:
+			_set_log("소생시킬 전투 불능(HP 0) 아군이 없습니다.")
+			_refresh_ui()
+			return
 	var scope: String = str(item.get("target_scope", "SINGLE_ALLY"))
 	if scope == "ALL_ALLIES" or scope == "ALL_ENEMIES":
 		_execute_combat_item(_active_unit, item, {})
@@ -2241,6 +3801,28 @@ func _execute_combat_item(caster: Dictionary, item: Dictionary, target: Dictiona
 	var iname: String = str(item.get("name", iid))
 
 	match itype:
+		"REVIVE_ALLY":
+			if not target.is_empty() and int(target.get("hp", 0)) <= 0:
+				var eff_max_hp: int = maxi(1, roundi(StatusEffectManager.get_effective_stat(target, "max_hp")))
+				var rev_hp: int = clampi(maxi(1, roundi(float(eff_max_hp) * pwr)), 1, eff_max_hp)
+				target["hp"] = rev_hp
+				var rev_mp: int = roundi(StatusEffectManager.get_effective_stat(target, "max_mana") * pwr)
+				target["mana"] = maxi(int(target.get("mana", 0)), rev_mp)
+				StatusEffectManager.clear_debuffs(target)
+				var h_uid: int = int(target.get("hero_uid", -1))
+				if h_uid > 0:
+					GlobalData.set_hero_critically_injured(h_uid, false, false)
+					GlobalData.set_hero_hp(h_uid, rev_hp)
+				var t_id: int = int(target.get("id", -1))
+				var in_q: bool = false
+				for q in _turn_queue:
+					if int(q.get("id", -2)) == t_id:
+						in_q = true
+						break
+				if not in_q:
+					_turn_queue.append(target)
+				_spawn_unit_floating_text(target, "★ 소생! +%d HP" % rev_hp, "HEAL")
+				_set_log("[아이템: %s] %s이(가) HP %d로 소생하며 중상이 해제되었습니다!" % [iname, target["name"], rev_hp])
 		"HEAL_HP":
 			if not target.is_empty():
 				var healed: int = heal_unit(target, int(round(pwr)))
@@ -2254,6 +3836,24 @@ func _execute_combat_item(caster: Dictionary, item: Dictionary, target: Dictiona
 			for a in allies:
 				heal_unit(a, int(round(pwr)))
 			_set_log("[아이템: %s] 아군 전원 체력 +%d 회복!" % [iname, int(round(pwr))])
+		"RESTORE_MANA":
+			if not target.is_empty():
+				var gained_mp: int = _gain_unit_mana(target, int(round(pwr)), true)
+				_set_log("[아이템: %s] %s 마나 +%d 회복!" % [iname, target["name"], gained_mp])
+		"RESTORE_ALL_MANA":
+			for a in _get_living_units(Team.ALLY):
+				_gain_unit_mana(a, int(round(pwr)), true)
+			_set_log("[아이템: %s] 아군 전원 마나 +%d 회복!" % [iname, int(round(pwr))])
+		"RESTORE_HP_MANA":
+			if not target.is_empty():
+				var h_gained: int = heal_unit(target, int(round(pwr)))
+				var m_gained: int = _gain_unit_mana(target, int(round(pwr * 0.7)), true)
+				_set_log("[아이템: %s] %s 체력 +%d · 마나 +%d 회복!" % [iname, target["name"], h_gained, m_gained])
+		"BUFF_MANA_REGEN":
+			for a in _get_living_units(Team.ALLY):
+				StatusEffectManager.apply_effect(a, "BUFF_MANA_REGEN", pwr, dur, caster)
+				StatusEffectManager.apply_effect(a, "BUFF_AP", 0.15, dur, caster)
+			_set_log("[아이템: %s] 아군 전원 %d턴간 MP재생 +%d 및 AP +15%%!" % [iname, int(dur), int(round(pwr))])
 		"BUFF_ATK", "BUFF_DEF":
 			for a in _get_living_units(Team.ALLY):
 				StatusEffectManager.apply_effect(a, itype, pwr, dur, caster)
@@ -2278,11 +3878,45 @@ func _execute_combat_item(caster: Dictionary, item: Dictionary, target: Dictiona
 				var it_res: Dictionary = StatusEffectManager.apply_damage_with_shield(e, dmg_amt)
 				_spawn_unit_damage_float(e, dmg_amt, false, 1.0, int(it_res["shield_absorbed"]))
 			_set_log("[아이템: %s] 적 %d기에게 %d 고정 피해!" % [iname, targets.size(), dmg_amt])
+		"STUN_ENEMIES":
+			var targets: Array[Dictionary] = [target] if (str(item.get("target_scope", "")) == "SINGLE_ENEMY" and not target.is_empty()) else _get_living_units(Team.ENEMY)
+			var dmg_amt: int = maxi(1, int(round(pwr)))
+			for e in targets:
+				var it_res: Dictionary = StatusEffectManager.apply_damage_with_shield(e, dmg_amt)
+				StatusEffectManager.apply_effect(e, "SLOW", 0.35, dur, caster)
+				if randf() < 0.65:
+					StatusEffectManager.apply_effect(e, "STUN", 1.0, 1.0, caster)
+				_spawn_unit_damage_float(e, dmg_amt, false, 1.0, int(it_res["shield_absorbed"]))
+			_set_log("[아이템: %s] 적 %d기에게 %d 피해 + 감속/기절 함정 발동!" % [iname, targets.size(), dmg_amt])
 
 
 # ==========================================
 # 전투 승리 알림창 & 전투 후 정비 오버레이
 # ==========================================
+func _show_defeat_retreat_popup(wipe_info: Dictionary) -> void:
+	victory_title_label.text = "⚠ 전투 패배 · 긴급 퇴각"
+	var trauma_parts: PackedStringArray = []
+	for tr in wipe_info.get("traumas", []):
+		trauma_parts.append("%s→[%s]" % [str(tr.get("hero_name", "")), str(tr.get("temp_name", ""))])
+	var trauma_line: String = "\n• 신규 후유증: %s" % ", ".join(trauma_parts) if not trauma_parts.is_empty() else ""
+	victory_summary_label.text = (
+		"출정 파티가 전멸하여 영지 구조대가 마을로 긴급 호송했습니다.\n\n"
+		+ "[긴급 퇴각 손실]\n"
+		+ "• 던전 전리품 상실 & 골드 -%d, 자재 -%d (보유량의 20%%)\n"
+		+ "• 시민 사기 -%d 하락\n"
+		+ "• 출정 파티원 전원: HP 1 (중상) · 피로도 90 상태 복귀%s\n\n"
+		+ "정산 페이즈로 이동해 영웅을 회복하고 재정비하세요."
+	) % [
+		int(wipe_info.get("gold_loss", 0)),
+		int(wipe_info.get("materials_loss", 0)),
+		int(wipe_info.get("morale_loss", 8)),
+		trauma_line,
+	]
+	victory_direct_return_button.text = "마을(정산)로 강제 송환"
+	victory_prep_button.visible = false
+	victory_overlay.visible = true
+
+
 func _show_victory_popup(reward: Dictionary) -> void:
 	victory_title_label.text = "★ 보스전 승리!" if _is_boss_battle else ("★ 정예 전투 승리!" if _is_elite_battle else "★ 전투 승리!")
 	var party_lines: PackedStringArray = []
@@ -2295,12 +3929,26 @@ func _show_victory_popup(reward: Dictionary) -> void:
 			int(h.get("fatigue", 0)),
 		])
 	var party_text: String = "\n".join(party_lines) if not party_lines.is_empty() else "생존 아군 없음"
+	var exp_gain: int = int(reward.get("exp_gained", 0))
+	var exp_lines: PackedStringArray = []
+	for rep in reward.get("exp_reports", []):
+		if bool(rep.get("leveled_up", false)):
+			exp_lines.append("★ [%s] 레벨업! Lv.%d → Lv.%d (EXP %d/%d)" % [
+				str(rep["hero_name"]),
+				int(rep["prev_level"]),
+				int(rep["new_level"]),
+				int(rep["exp"]),
+				int(rep["max_exp"]),
+			])
+	var exp_block: String = ("\n" + "\n".join(exp_lines)) if not exp_lines.is_empty() else ""
+	var fine_gain: int = int(reward.get("fine_food", 0))
+	var fine_txt: String = (", 고급 식량 +%d" % fine_gain) if fine_gain > 0 else ""
 	victory_summary_label.text = (
 		"전투에서 승리했습니다!\n"
-		+ "전리품 획득: 골드 +%d, 자재 +%d (직군별 피로도 누적)\n\n"
+		+ "전리품 획득: 골드 +%d, 자재 +%d%s, 생존 영웅 EXP +%d (직군별 피로도 누적)%s\n\n"
 		+ "[출정 파티 현재 상태]\n%s\n\n"
 		+ "전투 후 포션으로 정비한 뒤 돌아갈지, 바로 복귀할지 선택하세요."
-	) % [int(reward.get("gold", 0)), int(reward.get("materials", 0)), party_text]
+	) % [int(reward.get("gold", 0)), int(reward.get("materials", 0)), fine_txt, exp_gain, exp_block, party_text]
 	victory_direct_return_button.text = "바로 던전으로 돌아가기" if embedded_in_map else "바로 다음으로 진행"
 	victory_prep_button.visible = embedded_in_map
 	post_prep_done_button.text = "정비 완료 · 던전으로 복귀" if embedded_in_map else "정비 완료 · 다음 진행"
@@ -2315,10 +3963,8 @@ func _open_post_prep_overlay() -> void:
 
 
 func _refresh_post_prep_overlay() -> void:
-	for child in post_prep_hero_hbox.get_children():
-		child.queue_free()
-	for child in post_prep_items_vbox.get_children():
-		child.queue_free()
+	GlobalData.clear_children(post_prep_hero_hbox)
+	GlobalData.clear_children(post_prep_items_vbox)
 
 	var party: Array[Dictionary] = GlobalData.get_active_party_heroes()
 	if _prep_target_hero_uid < 0 or GlobalData.get_hero_by_uid(_prep_target_hero_uid).is_empty():
@@ -2333,8 +3979,10 @@ func _refresh_post_prep_overlay() -> void:
 		b.custom_minimum_size = Vector2(0, 46)
 		b.add_theme_font_size_override("font_size", 12)
 		var sel: bool = (uid == _prep_target_hero_uid)
-		b.text = "%s%s\nHP %d/%d | 피로 %d%%" % ["▶ " if sel else "", str(h.get("name", "영웅")), int(h.get("hp", 0)), max_hp, int(h.get("fatigue", 0))]
-		b.modulate = Color(0.55, 0.92, 1.0) if sel else Color.WHITE
+		var h_hp: int = int(h.get("hp", 0))
+		var status_tag: String = " [중상]" if GlobalData.is_hero_critically_injured(h) else (" [전투불능]" if h_hp <= 0 else "")
+		b.text = "%s%s%s\nHP %d/%d | 피로 %d%%" % ["▶ " if sel else "", str(h.get("name", "영웅")), status_tag, h_hp, max_hp, int(h.get("fatigue", 0))]
+		b.modulate = Color(0.55, 0.92, 1.0) if sel else (Color(1.0, 0.45, 0.45) if h_hp <= 0 else Color.WHITE)
 		b.pressed.connect(_on_prep_hero_selected.bind(uid))
 		post_prep_hero_hbox.add_child(b)
 
@@ -2380,9 +4028,25 @@ func _on_prep_use_item_pressed(item_id: String) -> void:
 	var itype: String = str(it.get("item_type", "HEAL_HP"))
 	var pwr: float = float(it.get("power", 30.0))
 
-	if itype == "HEAL_HP":
+	if itype == "REVIVE_ALLY":
 		var hero: Dictionary = GlobalData.get_hero_by_uid(_prep_target_hero_uid)
 		if hero.is_empty():
+			return
+		if int(hero.get("hp", 0)) > 0:
+			post_prep_status_label.text = "%s은(는) 전투 불능(HP 0) 상태가 아닙니다." % str(hero.get("name", ""))
+			post_prep_status_label.modulate = Color(1.0, 0.78, 0.35)
+			return
+		if not GlobalData.consume_item(item_id, 1):
+			return
+		var rev_hp: int = GlobalData.revive_hero(_prep_target_hero_uid, pwr, true)
+		post_prep_status_label.text = "[%s] 사용! %s이(가) HP %d로 소생하며 중상이 해제되었습니다!" % [str(it.get("name", "")), str(hero.get("name", "")), rev_hp]
+	elif itype == "HEAL_HP":
+		var hero: Dictionary = GlobalData.get_hero_by_uid(_prep_target_hero_uid)
+		if hero.is_empty():
+			return
+		if int(hero.get("hp", 0)) <= 0:
+			post_prep_status_label.text = "%s은(는) 전투 불능(HP 0) 상태입니다. [구호의 성수]로 먼저 소생시키세요." % str(hero.get("name", ""))
+			post_prep_status_label.modulate = Color(1.0, 0.55, 0.40)
 			return
 		var max_hp: int = roundi(GlobalData.get_effective_stat(hero, "max_hp"))
 		if int(hero.get("hp", 0)) >= max_hp:

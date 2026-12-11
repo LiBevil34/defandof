@@ -1,0 +1,31 @@
+{
+	"description": "채석장 아래에서 푸른 마력석이 섞인 광맥이 솟아올랐습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s3_mana_vein_surge",
+	"max_stage": 6,
+	"min_stage": 2,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"stone": -6
+		},
+		"grant_item_id": "item_holy_scroll",
+		"text": "마력석을 정제해 수호 결계 두루마리를 얻는다"
+	},
+	"option_b": {
+		"deltas": {
+			"gold": 24,
+			"materials": 22
+		},
+		"text": "원석 그대로 공방에 넘겨 자재와 금화를 챙긴다"
+	},
+	"option_c": {
+		"deltas": {
+			"morale": 5,
+			"wall_hp": 22
+		},
+		"text": "성벽 룬 각인에 투입해 방어를 굳힌다",
+		"wall_atk_bonus": 3
+	},
+	"title": "지하 마력석 맥동 현상"
+}

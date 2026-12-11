@@ -34,8 +34,21 @@ func _ready() -> void:
 	title_crest.modulate = Color(0.98, 0.84, 0.45, 0.95)
 	(main_menu_panel as PanelContainer).add_theme_stylebox_override(
 		"panel",
-		AssetManager.make_panel_style(Color(0.09, 0.11, 0.17, 0.94), AssetManager.COL_BORDER_GOLD, 12, 2, 0)
+		AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.95), AssetManager.COL_BORDER_GOLD, 12, 2, 0)
 	)
+	(save_slots_panel as PanelContainer).add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.96), AssetManager.COL_BORDER_GOLD, 12, 2, 0)
+	)
+	(settings_panel as PanelContainer).add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.96), AssetManager.COL_BORDER_GOLD, 12, 2, 0)
+	)
+	AssetManager.style_cta_button(start_game_button, "gold", 8)
+	AssetManager.style_cta_button(settings_button, "slate", 8)
+	AssetManager.style_cta_button(save_back_button, "slate", 7)
+	AssetManager.style_cta_button(settings_save_button, "emerald", 7)
+	AssetManager.style_cta_button(settings_back_button, "slate", 7)
 	start_game_button.pressed.connect(_on_start_game_pressed)
 	settings_button.pressed.connect(_on_settings_pressed)
 	save_back_button.pressed.connect(_show_main_menu)
@@ -47,7 +60,22 @@ func _ready() -> void:
 	sfx_slider.value_changed.connect(func(v: float) -> void: sfx_value_label.text = "%d%%" % roundi(v * 100.0))
 
 	SaveManager.save_slots_updated.connect(_refresh_save_slots)
+	AssetManager.play_bgm("title")
+	_build_delete_confirm_dialog()
 	_show_main_menu()
+
+
+var _pending_delete_slot: int = -1
+var _delete_confirm_dialog: ConfirmationDialog = null
+
+
+func _build_delete_confirm_dialog() -> void:
+	_delete_confirm_dialog = ConfirmationDialog.new()
+	_delete_confirm_dialog.title = "저장 슬롯 삭제 확인"
+	_delete_confirm_dialog.ok_button_text = "삭제"
+	_delete_confirm_dialog.cancel_button_text = "취소"
+	_delete_confirm_dialog.confirmed.connect(_on_confirm_delete_slot)
+	add_child(_delete_confirm_dialog)
 
 
 func _show_main_menu() -> void:
@@ -71,8 +99,7 @@ func _on_settings_pressed() -> void:
 
 
 func _refresh_save_slots() -> void:
-	for child in slots_vbox.get_children():
-		child.queue_free()
+	GlobalData.clear_children(slots_vbox)
 
 	for slot_idx in range(1, SaveManager.MAX_SLOTS + 1):
 		var summary: Dictionary = SaveManager.get_slot_summary(slot_idx)
@@ -81,7 +108,18 @@ func _refresh_save_slots() -> void:
 
 
 func _build_slot_card(slot_idx: int, summary: Dictionary) -> PanelContainer:
+	var exists: bool = bool(summary.get("exists", false))
 	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(
+			Color(0.11, 0.14, 0.22, 0.96) if exists else Color(0.08, 0.10, 0.15, 0.90),
+			AssetManager.COL_BORDER_GOLD if exists else AssetManager.COL_BORDER,
+			8,
+			1,
+			0
+		)
+	)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 16)
 	margin.add_theme_constant_override("margin_top", 12)
@@ -90,8 +128,17 @@ func _build_slot_card(slot_idx: int, summary: Dictionary) -> PanelContainer:
 	panel.add_child(margin)
 
 	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 12)
+	hbox.add_theme_constant_override("separation", 14)
 	margin.add_child(hbox)
+
+	var badge_lbl := Label.new()
+	badge_lbl.custom_minimum_size = Vector2(64, 42)
+	badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge_lbl.add_theme_font_size_override("font_size", 14)
+	badge_lbl.text = "SLOT %d" % slot_idx
+	badge_lbl.modulate = AssetManager.COL_TEXT_GOLD if exists else AssetManager.COL_TEXT_MUTED
+	hbox.add_child(badge_lbl)
 
 	var info_vbox := VBoxContainer.new()
 	info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -99,24 +146,24 @@ func _build_slot_card(slot_idx: int, summary: Dictionary) -> PanelContainer:
 	hbox.add_child(info_vbox)
 
 	var title_lbl := Label.new()
-	title_lbl.add_theme_font_size_override("font_size", 17)
+	title_lbl.add_theme_font_size_override("font_size", 16)
 
 	var detail_lbl := Label.new()
 	detail_lbl.add_theme_font_size_override("font_size", 13)
+	detail_lbl.modulate = AssetManager.COL_TEXT_MUTED
 
-	var exists: bool = bool(summary.get("exists", false))
 	if exists:
 		var season_enum: TimeManager.Season = int(summary["season"]) as TimeManager.Season
 		var phase_enum: GlobalData.GamePhase = int(summary["phase"]) as GlobalData.GamePhase
-		title_lbl.text = "슬롯 %d  —  %d년차 %s %d일 (총 %d일차) [%s]" % [
-			slot_idx,
+		title_lbl.text = "%d년차 %s %d일 (총 %d일차) · [%s]" % [
 			summary["year"],
 			TimeManager.get_season_name(season_enum),
 			summary["day_of_month"],
 			summary["total_day"],
 			TimeManager.get_phase_name(phase_enum),
 		]
-		detail_lbl.text = "골드 %d | 식량 %d | 자재 %d | 성벽 %d/%d   (저장: %s)" % [
+		title_lbl.modulate = Color(0.98, 0.94, 0.82)
+		detail_lbl.text = "골드 %d  |  식량 %d  |  자재 %d  |  성벽 %d/%d   (저장: %s)" % [
 			summary["gold"],
 			summary["food"],
 			summary["materials"],
@@ -125,7 +172,8 @@ func _build_slot_card(slot_idx: int, summary: Dictionary) -> PanelContainer:
 			summary["saved_at"],
 		]
 	else:
-		title_lbl.text = "슬롯 %d  —  [비어 있음]" % slot_idx
+		title_lbl.text = "비어 있는 슬롯"
+		title_lbl.modulate = AssetManager.COL_TEXT_MUTED
 		detail_lbl.text = "저장된 데이터가 없습니다. 새 게임을 시작할 수 있습니다."
 
 	info_vbox.add_child(title_lbl)
@@ -133,20 +181,23 @@ func _build_slot_card(slot_idx: int, summary: Dictionary) -> PanelContainer:
 
 	if exists:
 		var load_btn := Button.new()
-		load_btn.custom_minimum_size = Vector2(105, 42)
+		load_btn.custom_minimum_size = Vector2(110, 42)
 		load_btn.text = "불러오기"
+		AssetManager.style_cta_button(load_btn, "emerald", 7)
 		load_btn.pressed.connect(_on_load_slot_pressed.bind(slot_idx))
 		hbox.add_child(load_btn)
 
 		var delete_btn := Button.new()
-		delete_btn.custom_minimum_size = Vector2(76, 42)
+		delete_btn.custom_minimum_size = Vector2(78, 42)
 		delete_btn.text = "삭제"
+		AssetManager.style_cta_button(delete_btn, "crimson", 7)
 		delete_btn.pressed.connect(_on_delete_slot_pressed.bind(slot_idx))
 		hbox.add_child(delete_btn)
 	else:
 		var new_btn := Button.new()
-		new_btn.custom_minimum_size = Vector2(130, 42)
+		new_btn.custom_minimum_size = Vector2(138, 42)
 		new_btn.text = "새 게임 시작"
+		AssetManager.style_cta_button(new_btn, "gold", 7)
 		new_btn.pressed.connect(_on_new_slot_pressed.bind(slot_idx))
 		hbox.add_child(new_btn)
 
@@ -164,7 +215,18 @@ func _on_new_slot_pressed(slot_idx: int) -> void:
 
 
 func _on_delete_slot_pressed(slot_idx: int) -> void:
-	SaveManager.delete_slot(slot_idx)
+	if _delete_confirm_dialog == null:
+		SaveManager.delete_slot(slot_idx)
+		return
+	_pending_delete_slot = slot_idx
+	_delete_confirm_dialog.dialog_text = "슬롯 %d의 저장 데이터를 정말 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다." % slot_idx
+	_delete_confirm_dialog.popup_centered()
+
+
+func _on_confirm_delete_slot() -> void:
+	if _pending_delete_slot > 0:
+		SaveManager.delete_slot(_pending_delete_slot)
+		_pending_delete_slot = -1
 
 
 func _load_settings_to_ui() -> void:

@@ -4,11 +4,16 @@
 		{
 			"id": "dun_outer_wasteland",
 			"name": "성벽 외곽 황무지",
-			"description": "안개에 가려진 외곽 지역. 적 전초기지를 파괴하면 다음 디펜스 웨이브가 약화됩니다.",
+			"description": "안개에 가려진 외곽 경계선. 적 전초기지를 파괴하면 다음 디펜스 웨이브가 약화됩니다.",
 			"dungeon_type": "FIELD_GRID",
+			"min_stage": 1,
+			"max_stage": 99,
+			"preferred_seasons": ["SPRING", "SUMMER", "AUTUMN", "WINTER"],
+			"feature_tag": "기본 외곽 · 전초기지 약화 · 초반 장비",
 			"grid_width": 19,
 			"grid_height": 13,
 			"depth": 1,
+			"difficulty_bonus": 0.0,
 			"drop_equipment_ids": [
 				"eq_iron_sword",
 				"eq_leather_armor",
@@ -19,13 +24,60 @@
 			]
 		},
 		{
+			"id": "dun_frost_frontier",
+			"name": "서리 골짜기 전선",
+			"description": "험준한 협곡과 빙결 괴수들이 도사리는 외곽 전선. 정예 전초기지가 많아 높은 보상을 노릴 수 있습니다.",
+			"dungeon_type": "FIELD_GRID",
+			"min_stage": 2,
+			"max_stage": 99,
+			"preferred_seasons": ["AUTUMN", "WINTER"],
+			"feature_tag": "정예 전선 · 보상 +10% · 중급/빙결 장비",
+			"grid_width": 21,
+			"grid_height": 13,
+			"depth": 1,
+			"difficulty_bonus": 0.1,
+			"drop_equipment_ids": [
+				"eq_hunter_bow",
+				"eq_steel_bulwark",
+				"eq_mage_frost_orb",
+				"eq_wind_boots",
+				"eq_berserk_axe"
+			]
+		},
+		{
+			"id": "dun_ashen_keep",
+			"name": "잿빛 요새 외곽폐허",
+			"description": "반란군과 심연 교단이 암약하는 무너진 전진 기지 외곽입니다.",
+			"dungeon_type": "FIELD_GRID",
+			"min_stage": 3,
+			"max_stage": 99,
+			"preferred_seasons": ["SPRING", "SUMMER", "AUTUMN", "WINTER"],
+			"feature_tag": "고위험 대형 요새 · 보상 +20% · 고급 SR 장비",
+			"grid_width": 21,
+			"grid_height": 15,
+			"depth": 1,
+			"difficulty_bonus": 0.2,
+			"drop_equipment_ids": [
+				"eq_knight_flamebrand",
+				"eq_steel_bulwark",
+				"eq_rune_greatsword",
+				"eq_archmage_circlet",
+				"eq_berserk_axe"
+			]
+		},
+		{
 			"id": "dun_crimson_crypt",
 			"name": "심연의 비보 유적",
 			"description": "외곽 포탈과 연결된 5단계 분기형 미니 던전. 희귀 장비와 네임드 유물을 파밍할 수 있습니다.",
 			"dungeon_type": "MINI_ROGUE",
+			"min_stage": 1,
+			"max_stage": 99,
+			"preferred_seasons": ["SPRING", "SUMMER", "AUTUMN", "WINTER"],
+			"feature_tag": "5단계 분기 유적 · 희귀/네임드 유물",
 			"grid_width": 5,
 			"grid_height": 3,
 			"depth": 5,
+			"difficulty_bonus": 0.15,
 			"drop_equipment_ids": [
 				"eq_hunter_bow",
 				"eq_steel_bulwark",
@@ -39,6 +91,30 @@
 				"eq_berserk_axe",
 				"eq_named_camilla_tempest",
 				"eq_named_moros_grimoire"
+			]
+		},
+		{
+			"id": "dun_sunken_armory",
+			"name": "침묵의 고대 병기고",
+			"description": "옛 기사단이 남긴 무구가 봉인된 6단계 심층 분기 유적. 고등급 무장과 치유 성물을 획득할 수 있습니다.",
+			"dungeon_type": "MINI_ROGUE",
+			"min_stage": 3,
+			"max_stage": 99,
+			"preferred_seasons": ["SPRING", "SUMMER", "AUTUMN", "WINTER"],
+			"feature_tag": "6단계 심층 병기고 · 고등급/네임드 무장",
+			"grid_width": 6,
+			"grid_height": 3,
+			"depth": 6,
+			"difficulty_bonus": 0.25,
+			"drop_equipment_ids": [
+				"eq_steel_bulwark",
+				"eq_berserk_axe",
+				"eq_rune_greatsword",
+				"eq_archmage_circlet",
+				"eq_named_leon_solaris",
+				"eq_named_seraphina_chalice",
+				"eq_named_gideon_aegis",
+				"eq_named_camilla_tempest"
 			]
 		}
 	]

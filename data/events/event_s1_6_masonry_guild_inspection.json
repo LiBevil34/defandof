@@ -1,0 +1,32 @@
+{
+	"description": "석공들이 성벽 외곽 기둥에 미세한 균열을 발견했다며 보수 방식을 묻습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s1_6_masonry_guild_inspection",
+	"max_stage": 6,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"stone": -8,
+			"wall_hp": 25,
+			"wood": -6
+		},
+		"text": "석재와 목재를 들여 지금 완벽히 보강한다"
+	},
+	"option_b": {
+		"deltas": {
+			"materials": -8,
+			"wall_hp": 10
+		},
+		"text": "임시 쇠장식만 덧대고 성벽 포탑을 강화한다",
+		"wall_atk_bonus": 4
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 20,
+			"morale": -2
+		},
+		"text": "보수는 다음으로 미루고 장비를 챙겨둔다"
+	},
+	"title": "성벽 석공 조합의 정기 균열 진단"
+}

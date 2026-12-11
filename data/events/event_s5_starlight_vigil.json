@@ -1,0 +1,32 @@
+{
+	"description": "성 앞 광장에 시민들이 촛불을 들고 모여 생존과 승리를 함께 기원하고 있습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s5_starlight_vigil",
+	"max_stage": 6,
+	"min_stage": 4,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"food": -14,
+			"morale": 15,
+			"unrest": -2
+		},
+		"text": "함께 맹세를 낭독하고 특식을 나눠 결속을 다진다"
+	},
+	"option_b": {
+		"deltas": {
+			"gold": -14,
+			"morale": 6
+		},
+		"grant_item_id": "item_holy_scroll",
+		"text": "기도문을 두루마리에 새겨 수호 결계를 준비한다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 36,
+			"morale": 4
+		},
+		"text": "집회를 마치고 자발적 방위 성금을 모은다"
+	},
+	"title": "결전 전야의 성화 촛불 집회"
+}

@@ -41,17 +41,15 @@ func refresh_calendar() -> void:
 	var d_day_str: String = "오늘 밤 방어전 (D-Day)" if days_left == 0 else "D-%d (%d일 후)" % [days_left, days_left]
 	var debuff_str: String = GlobalData.get_territory_debuff_summary()
 	var debuff_part: String = "  |  " + debuff_str if not debuff_str.is_empty() else ""
-	cal_meta_label.text = "시기: [%s · 이벤트 스케일 ×%.2f]  |  다음 디펜스: %s  |  반란 위험도: %d/10%s\n예상 디펜스 적 속성: [%s]" % [
+	cal_meta_label.text = "시기: [%s · 이벤트 스케일 ×%.2f]  |  다음 디펜스: %s%s\n예상 디펜스 적 속성: [%s]" % [
 		stage_label,
 		scale_mult,
 		d_day_str,
-		GlobalData.rebellion_risk,
 		debuff_part,
 		GlobalData.get_upcoming_defense_elements_text(),
 	]
 
-	for child in cal_grid.get_children():
-		child.queue_free()
+	GlobalData.clear_children(cal_grid)
 
 	for d in range(1, TimeManager.DAYS_PER_MONTH + 1):
 		var is_today: bool = (d == cur_day)

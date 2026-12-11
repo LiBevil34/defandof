@@ -1,0 +1,33 @@
+{
+	"description": "주점 구석에서 외곽 정찰병과 첩보원이 귀중한 동향을 팔려 합니다.",
+	"event_category": "NORMAL",
+	"id": "event_s1_4_tavern_rumors",
+	"max_stage": 6,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"ap_delta": 1,
+		"deltas": {
+			"gold": -14,
+			"morale": 4
+		},
+		"text": "정보 값을 치르고 적 약점과 금일 AP를 확보한다",
+		"wall_atk_bonus": 3
+	},
+	"option_b": {
+		"deltas": {
+			"food": 18,
+			"gold": -8,
+			"materials": 10
+		},
+		"text": "정보상에게 역으로 군량 물자 계약을 제안한다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 15,
+			"unrest": -1
+		},
+		"text": "소문을 흘린 자를 조사해 치안 위험을 낮춘다"
+	},
+	"title": "주점 밤거리의 소문과 정보상"
+}

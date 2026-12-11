@@ -1,0 +1,32 @@
+{
+	"description": "함락된 외곽 변경에서 온 피난민 3명이 성문 앞에서 애타게 문을 두드립니다.",
+	"event_category": "NORMAL",
+	"id": "event_s4_refugee_convoy",
+	"max_stage": 6,
+	"min_stage": 3,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"food": -12,
+			"morale": 6
+		},
+		"population": 3,
+		"text": "전원 수용하고 긴급 구호 식량을 배분한다"
+	},
+	"option_b": {
+		"deltas": {
+			"gold": -15,
+			"materials": 15
+		},
+		"population": 1,
+		"text": "장정 1명만 받아들이고 물품은 매입한다"
+	},
+	"option_c": {
+		"deltas": {
+			"food": -6,
+			"morale": -4
+		},
+		"text": "성문 밖 임시 거처에 식량만 건네주고 돌려보낸다"
+	},
+	"title": "대규모 피난민 행렬 도착"
+}

@@ -1,0 +1,36 @@
+{
+	"description": "겨울과 전선 압박을 앞두고 부녀회와 수비 가족들이 식량 배급 기준을 상향 고정할 것을 요구합니다.",
+	"event_category": "NORMAL",
+	"id": "event_petition_ration_charter",
+	"max_stage": 6,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"morale": 10,
+			"unrest": -1
+		},
+		"force_policy_days": 2,
+		"force_ration_policy": "GENEROUS",
+		"text": "특식 배급 조례를 2일간 강제 고정한다"
+	},
+	"option_b": {
+		"deltas": {
+			"food": -8,
+			"morale": 4
+		},
+		"grant_item_id": "item_hp_potion_small",
+		"text": "표준 배급을 유지하고 약초 보급품을 나눠준다"
+	},
+	"option_c": {
+		"deltas": {
+			"food": 12,
+			"morale": -8,
+			"unrest": 1
+		},
+		"force_policy_days": 1,
+		"force_ration_policy": "SPARSE",
+		"text": "비축을 위해 1일간 [절식] 조례를 강제한다"
+	},
+	"title": "시민 건의: 배급소 특식 조례 청원"
+}

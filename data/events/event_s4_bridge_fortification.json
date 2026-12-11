@@ -1,0 +1,32 @@
+{
+	"description": "적이 몰려오는 성문 앞 다리에 철제 방호문을 추가 설치할 수 있습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s4_bridge_fortification",
+	"max_stage": 6,
+	"min_stage": 3,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"materials": -10,
+			"stone": -12,
+			"wall_hp": 35
+		},
+		"text": "석재와 자재를 대거 투입해 성벽 내구를 크게 높인다"
+	},
+	"option_b": {
+		"deltas": {
+			"wood": -10
+		},
+		"grant_item_id": "item_caltrops_trap",
+		"text": "바리케이드 함정을 설치해 적 진군을 저지할 준비를 한다",
+		"wall_atk_bonus": 4
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 30,
+			"morale": -4
+		},
+		"text": "통행 상인에게 통행료를 올려 유지비를 번다"
+	},
+	"title": "진입로 석교 철문 보강"
+}

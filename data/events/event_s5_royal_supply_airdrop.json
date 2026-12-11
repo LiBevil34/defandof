@@ -1,0 +1,32 @@
+{
+	"description": "혹한과 결전을 버티는 전초 요새에 본국에서 보낸 긴급 보급 마차대가 도착했습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s5_royal_supply_airdrop",
+	"max_stage": 6,
+	"min_stage": 4,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"food": 24,
+			"morale": 8
+		},
+		"grant_item_id": "item_revive_elixir",
+		"text": "구호의 성수와 식량을 우선 수령한다"
+	},
+	"option_b": {
+		"deltas": {
+			"materials": 28,
+			"stone": 16,
+			"wood": 18
+		},
+		"text": "성벽 보수 자재와 목재·석재를 가득 받는다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 45,
+			"morale": 12
+		},
+		"text": "금화와 병력 격려금을 배분해 시민 사기를 높인다"
+	},
+	"title": "왕국 구원군 보급 마차대 도착"
+}

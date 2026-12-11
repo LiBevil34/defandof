@@ -1,0 +1,32 @@
+{
+	"description": "밤안개와 한기를 막기 위해 성벽 곳곳의 화로에 땔감을 채워야 합니다.",
+	"event_category": "NORMAL",
+	"id": "event_s2_wall_brazier_fuel",
+	"max_stage": 5,
+	"min_stage": 2,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"morale": 6,
+			"wood": -12
+		},
+		"text": "목재를 태워 성벽 가시거리와 화력을 높인다",
+		"wall_atk_bonus": 4
+	},
+	"option_b": {
+		"deltas": {
+			"gold": -14,
+			"morale": 2
+		},
+		"grant_item_id": "item_fire_flask",
+		"text": "연금용 불꽃 비약을 지급받는다"
+	},
+	"option_c": {
+		"deltas": {
+			"morale": -3,
+			"wood": 6
+		},
+		"text": "화로를 절반만 켜서 자원을 아낀다"
+	},
+	"title": "성벽 봉화대 화로 점화"
+}

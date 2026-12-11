@@ -45,59 +45,89 @@ func get_game_theme() -> Theme:
 func build_game_theme() -> Theme:
 	var t := Theme.new()
 
-	# 기본 텍스트 색상
+	# 기본 텍스트 색상 & 폰트 가독성
 	t.set_color("font_color", "Label", COL_TEXT_PRIMARY)
-	t.set_color("font_shadow_color", "Label", Color(0.0, 0.0, 0.0, 0.45))
+	t.set_color("font_shadow_color", "Label", Color(0.0, 0.0, 0.0, 0.55))
 	t.set_constant("shadow_offset_x", "Label", 1)
 	t.set_constant("shadow_offset_y", "Label", 1)
+	t.set_constant("line_spacing", "Label", 3)
 
-	# PanelContainer / Panel
+	# PanelContainer / Panel (입체 베벨 + 은은한 그림자)
 	var panel_sb := make_panel_style(COL_SURFACE, COL_BORDER, 8, 1, 0)
-	panel_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
-	panel_sb.shadow_size = 6
+	panel_sb.border_width_top = 2
+	panel_sb.border_width_bottom = 2
+	panel_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
+	panel_sb.shadow_size = 8
+	panel_sb.shadow_offset = Vector2(0, 2)
 	t.set_stylebox("panel", "PanelContainer", panel_sb)
-	t.set_stylebox("panel", "Panel", make_panel_style(COL_SURFACE_ALT, COL_BORDER, 6, 1, 0))
+	var sub_panel_sb := make_panel_style(COL_SURFACE_ALT, COL_BORDER, 6, 1, 0)
+	sub_panel_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.25)
+	sub_panel_sb.shadow_size = 4
+	t.set_stylebox("panel", "Panel", sub_panel_sb)
 
-	# Button
+	# Button (상단 하이라이트 / 하단 두께 베벨)
 	var btn_norm := make_button_style(COL_BTN_NORMAL, COL_BORDER)
 	var btn_hover := make_button_style(COL_BTN_HOVER, COL_BORDER_GOLD)
 	var btn_press := make_button_style(COL_BTN_PRESSED, COL_BORDER_GOLD)
-	var btn_dis := make_button_style(COL_BTN_DISABLED, Color(0.20, 0.23, 0.30, 0.55))
+	btn_press.border_width_top = 2
+	btn_press.border_width_bottom = 1
+	var btn_dis := make_button_style(COL_BTN_DISABLED, Color(0.20, 0.23, 0.30, 0.45))
+	btn_dis.border_width_bottom = 1
 	t.set_stylebox("normal", "Button", btn_norm)
 	t.set_stylebox("hover", "Button", btn_hover)
 	t.set_stylebox("pressed", "Button", btn_press)
 	t.set_stylebox("focus", "Button", btn_hover)
 	t.set_stylebox("disabled", "Button", btn_dis)
 	t.set_color("font_color", "Button", COL_TEXT_PRIMARY)
-	t.set_color("font_hover_color", "Button", Color(1.0, 0.96, 0.85, 1.0))
+	t.set_color("font_hover_color", "Button", Color(1.0, 0.97, 0.86, 1.0))
 	t.set_color("font_pressed_color", "Button", COL_TEXT_GOLD)
-	t.set_color("font_disabled_color", "Button", Color(0.52, 0.56, 0.64, 0.72))
+	t.set_color("font_focus_color", "Button", Color(1.0, 0.97, 0.86, 1.0))
+	t.set_color("font_disabled_color", "Button", Color(0.50, 0.54, 0.62, 0.68))
+	t.set_constant("outline_size", "Button", 1)
+	t.set_color("font_outline_color", "Button", Color(0.0, 0.0, 0.0, 0.35))
 
-	# OptionButton / CheckButton
+	# OptionButton / CheckButton / CheckBox
 	t.set_stylebox("normal", "OptionButton", btn_norm)
 	t.set_stylebox("hover", "OptionButton", btn_hover)
 	t.set_stylebox("pressed", "OptionButton", btn_press)
 	t.set_stylebox("disabled", "OptionButton", btn_dis)
+	t.set_color("font_color", "OptionButton", COL_TEXT_PRIMARY)
+	t.set_color("font_hover_color", "OptionButton", COL_TEXT_GOLD)
+
+	t.set_stylebox("normal", "CheckButton", make_panel_style(Color(0.11, 0.14, 0.21, 0.85), COL_BORDER, 6, 1, 6))
+	t.set_stylebox("hover", "CheckButton", make_panel_style(Color(0.16, 0.20, 0.30, 0.95), COL_BORDER_GOLD, 6, 1, 6))
+	t.set_stylebox("pressed", "CheckButton", make_panel_style(Color(0.12, 0.15, 0.23, 0.95), COL_BORDER_GOLD, 6, 1, 6))
+	t.set_color("font_color", "CheckButton", COL_TEXT_PRIMARY)
+	t.set_color("font_hover_color", "CheckButton", COL_TEXT_GOLD)
 
 	# TabContainer
-	var tab_panel := make_panel_style(Color(0.09, 0.11, 0.16, 0.96), COL_BORDER, 8, 1, 10)
-	var tab_sel := make_panel_style(Color(0.18, 0.23, 0.35, 1.0), COL_BORDER_GOLD, 6, 2, 0)
-	tab_sel.content_margin_left = 16
-	tab_sel.content_margin_right = 16
-	tab_sel.content_margin_top = 7
-	tab_sel.content_margin_bottom = 7
+	var tab_panel := make_panel_style(Color(0.08, 0.10, 0.15, 0.97), COL_BORDER, 8, 1, 12)
+	tab_panel.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+	tab_panel.shadow_size = 6
+	var tab_sel := make_panel_style(Color(0.19, 0.25, 0.38, 1.0), COL_BORDER_GOLD, 6, 2, 0)
+	tab_sel.content_margin_left = 18
+	tab_sel.content_margin_right = 18
+	tab_sel.content_margin_top = 8
+	tab_sel.content_margin_bottom = 8
 	tab_sel.corner_radius_bottom_left = 0
 	tab_sel.corner_radius_bottom_right = 0
-	var tab_unsel := make_panel_style(Color(0.11, 0.14, 0.21, 0.9), COL_BORDER, 6, 1, 0)
-	tab_unsel.content_margin_left = 14
-	tab_unsel.content_margin_right = 14
-	tab_unsel.content_margin_top = 6
-	tab_unsel.content_margin_bottom = 6
+	var tab_hov := make_panel_style(Color(0.15, 0.20, 0.31, 0.96), Color(0.55, 0.65, 0.84, 0.8), 6, 1, 0)
+	tab_hov.content_margin_left = 16
+	tab_hov.content_margin_right = 16
+	tab_hov.content_margin_top = 7
+	tab_hov.content_margin_bottom = 7
+	tab_hov.corner_radius_bottom_left = 0
+	tab_hov.corner_radius_bottom_right = 0
+	var tab_unsel := make_panel_style(Color(0.10, 0.13, 0.20, 0.92), COL_BORDER, 6, 1, 0)
+	tab_unsel.content_margin_left = 16
+	tab_unsel.content_margin_right = 16
+	tab_unsel.content_margin_top = 7
+	tab_unsel.content_margin_bottom = 7
 	tab_unsel.corner_radius_bottom_left = 0
 	tab_unsel.corner_radius_bottom_right = 0
 	t.set_stylebox("panel", "TabContainer", tab_panel)
 	t.set_stylebox("tab_selected", "TabContainer", tab_sel)
-	t.set_stylebox("tab_hovered", "TabContainer", tab_sel)
+	t.set_stylebox("tab_hovered", "TabContainer", tab_hov)
 	t.set_stylebox("tab_unselected", "TabContainer", tab_unsel)
 	t.set_color("font_selected_color", "TabContainer", COL_TEXT_GOLD)
 	t.set_color("font_unselected_color", "TabContainer", COL_TEXT_MUTED)
@@ -105,7 +135,7 @@ func build_game_theme() -> Theme:
 
 	# ItemList
 	var list_bg := make_panel_style(COL_SURFACE_DARK, COL_BORDER, 6, 1, 6)
-	var list_sel := make_panel_style(Color(0.22, 0.31, 0.48, 0.95), COL_BORDER_GOLD, 4, 1, 4)
+	var list_sel := make_panel_style(Color(0.22, 0.31, 0.48, 0.95), COL_BORDER_GOLD, 5, 1, 5)
 	t.set_stylebox("panel", "ItemList", list_bg)
 	t.set_stylebox("selected", "ItemList", list_sel)
 	t.set_stylebox("selected_focus", "ItemList", list_sel)
@@ -119,8 +149,42 @@ func build_game_theme() -> Theme:
 	t.set_stylebox("focus", "LineEdit", input_focus)
 	t.set_stylebox("normal", "TextEdit", input_bg)
 	t.set_stylebox("focus", "TextEdit", input_focus)
-	t.set_stylebox("panel", "PopupMenu", make_panel_style(COL_SURFACE, COL_BORDER_GOLD, 6, 1, 6))
+	var pop_sb := make_panel_style(COL_SURFACE, COL_BORDER_GOLD, 7, 1, 6)
+	pop_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	pop_sb.shadow_size = 8
+	t.set_stylebox("panel", "PopupMenu", pop_sb)
 	t.set_stylebox("hover", "PopupMenu", list_sel)
+	t.set_color("font_color", "PopupMenu", COL_TEXT_PRIMARY)
+	t.set_color("font_hover_color", "PopupMenu", COL_TEXT_GOLD)
+
+	# ScrollBar (VScrollBar / HScrollBar - 기본 회색 스크롤바 제거)
+	var scroll_track := make_panel_style(Color(0.05, 0.06, 0.10, 0.85), Color(0.16, 0.20, 0.28, 0.6), 4, 1, 2)
+	var grab_norm := make_panel_style(Color(0.26, 0.32, 0.44, 0.9), Color(0.38, 0.46, 0.62, 0.8), 4, 1, 0)
+	var grab_hov := make_panel_style(Color(0.38, 0.46, 0.62, 1.0), COL_BORDER_GOLD, 4, 1, 0)
+	var grab_press := make_panel_style(COL_BORDER_GOLD, Color(1.0, 0.90, 0.58, 1.0), 4, 1, 0)
+	for sb_type in ["VScrollBar", "HScrollBar"]:
+		t.set_stylebox("scroll", sb_type, scroll_track)
+		t.set_stylebox("scroll_focus", sb_type, scroll_track)
+		t.set_stylebox("grabber", sb_type, grab_norm)
+		t.set_stylebox("grabber_highlight", sb_type, grab_hov)
+		t.set_stylebox("grabber_pressed", sb_type, grab_press)
+
+	# HSlider
+	var slider_bg := make_panel_style(Color(0.07, 0.09, 0.14, 1.0), COL_BORDER, 4, 1, 3)
+	var slider_fill := make_panel_style(Color(0.68, 0.54, 0.24, 0.95), COL_BORDER_GOLD, 4, 1, 0)
+	var slider_fill_hl := make_panel_style(Color(0.86, 0.69, 0.32, 1.0), Color(1.0, 0.92, 0.58, 1.0), 4, 1, 0)
+	t.set_stylebox("slider", "HSlider", slider_bg)
+	t.set_stylebox("grabber_area", "HSlider", slider_fill)
+	t.set_stylebox("grabber_area_highlight", "HSlider", slider_fill_hl)
+
+	# TooltipPanel / TooltipLabel / Dialog
+	var tip_sb := make_panel_style(Color(0.07, 0.09, 0.14, 0.97), COL_BORDER_GOLD, 6, 1, 8)
+	tip_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.6)
+	tip_sb.shadow_size = 6
+	t.set_stylebox("panel", "TooltipPanel", tip_sb)
+	t.set_color("font_color", "TooltipLabel", Color(0.96, 0.95, 0.92, 1.0))
+	t.set_stylebox("panel", "AcceptDialog", make_panel_style(COL_SURFACE, COL_BORDER_GOLD, 8, 2, 12))
+	t.set_stylebox("panel", "ConfirmationDialog", make_panel_style(COL_SURFACE, COL_BORDER_GOLD, 8, 2, 12))
 
 	# ProgressBar
 	t.set_stylebox("background", "ProgressBar", make_panel_style(Color(0.06, 0.07, 0.11, 1.0), COL_BORDER, 5, 1, 0))
@@ -128,12 +192,12 @@ func build_game_theme() -> Theme:
 
 	# HSeparator / VSeparator
 	var hsep := StyleBoxLine.new()
-	hsep.color = Color(0.32, 0.38, 0.50, 0.55)
+	hsep.color = Color(0.36, 0.43, 0.58, 0.55)
 	hsep.thickness = 1
 	t.set_stylebox("separator", "HSeparator", hsep)
 	var vsep := StyleBoxLine.new()
 	vsep.vertical = true
-	vsep.color = Color(0.32, 0.38, 0.50, 0.55)
+	vsep.color = Color(0.36, 0.43, 0.58, 0.55)
 	vsep.thickness = 1
 	t.set_stylebox("separator", "VSeparator", vsep)
 
@@ -161,13 +225,112 @@ func make_button_style(bg_color: Color, border_color: Color, radius: int = 6) ->
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg_color
 	sb.border_color = border_color
-	sb.set_border_width_all(1)
+	sb.border_width_left = 1
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 3
 	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.28)
+	sb.shadow_size = 3
+	sb.shadow_offset = Vector2(0, 1)
+	return sb
+
+
+func make_pill_style(bg_color: Color, border_color: Color = COL_BORDER) -> StyleBoxFlat:
+	var sb := make_panel_style(bg_color, border_color, 12, 1, 0)
 	sb.content_margin_left = 10
 	sb.content_margin_right = 10
-	sb.content_margin_top = 5
-	sb.content_margin_bottom = 5
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
 	return sb
+
+
+## 역할별 게임 버튼 스타일 적용 ("gold", "emerald", "crimson", "azure", "slate")
+func style_cta_button(btn: Button, variant: String = "gold", radius: int = 7) -> void:
+	if btn == null or not is_instance_valid(btn):
+		return
+	var norm_bg := COL_BTN_NORMAL
+	var norm_bd := COL_BORDER
+	var hov_bg := COL_BTN_HOVER
+	var hov_bd := COL_BORDER_GOLD
+	var font_col := COL_TEXT_PRIMARY
+
+	match variant:
+		"gold":
+			norm_bg = Color(0.28, 0.22, 0.11, 1.0)
+			norm_bd = Color(0.76, 0.60, 0.26, 0.95)
+			hov_bg = Color(0.38, 0.30, 0.14, 1.0)
+			hov_bd = Color(0.98, 0.84, 0.44, 1.0)
+			font_col = Color(1.0, 0.94, 0.72, 1.0)
+		"emerald":
+			norm_bg = Color(0.11, 0.26, 0.19, 1.0)
+			norm_bd = Color(0.32, 0.72, 0.50, 0.92)
+			hov_bg = Color(0.15, 0.35, 0.25, 1.0)
+			hov_bd = Color(0.48, 0.94, 0.68, 1.0)
+			font_col = Color(0.86, 1.0, 0.90, 1.0)
+		"crimson":
+			norm_bg = Color(0.29, 0.11, 0.13, 1.0)
+			norm_bd = Color(0.75, 0.30, 0.32, 0.92)
+			hov_bg = Color(0.39, 0.15, 0.17, 1.0)
+			hov_bd = Color(0.96, 0.46, 0.46, 1.0)
+			font_col = Color(1.0, 0.86, 0.86, 1.0)
+		"azure":
+			norm_bg = Color(0.12, 0.21, 0.34, 1.0)
+			norm_bd = Color(0.35, 0.60, 0.90, 0.92)
+			hov_bg = Color(0.17, 0.29, 0.46, 1.0)
+			hov_bd = Color(0.55, 0.82, 1.0, 1.0)
+			font_col = Color(0.88, 0.95, 1.0, 1.0)
+		_:
+			pass
+
+	var sb_n := make_button_style(norm_bg, norm_bd, radius)
+	var sb_h := make_button_style(hov_bg, hov_bd, radius)
+	var sb_p := make_button_style(norm_bg.darkened(0.22), hov_bd, radius)
+	sb_p.border_width_top = 2
+	sb_p.border_width_bottom = 1
+	var sb_d := make_button_style(COL_BTN_DISABLED, Color(0.20, 0.23, 0.30, 0.45), radius)
+	sb_d.border_width_bottom = 1
+	btn.add_theme_stylebox_override("normal", sb_n)
+	btn.add_theme_stylebox_override("hover", sb_h)
+	btn.add_theme_stylebox_override("pressed", sb_p)
+	btn.add_theme_stylebox_override("focus", sb_h)
+	btn.add_theme_stylebox_override("disabled", sb_d)
+	btn.add_theme_color_override("font_color", font_col)
+	btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	btn.add_theme_color_override("font_pressed_color", COL_TEXT_GOLD)
+
+
+func get_resource_svg_icon(res_key: String) -> Texture2D:
+	var cache_key := "res_ico_" + res_key
+	var path_svg := ""
+	match res_key:
+		"food":
+			path_svg = "<path d='M16 4 C19 9 21 13 18 19 L18 28 L14 28 L14 19 C11 13 13 9 16 4 Z' fill='#7FE37D'/><path d='M9 12 C12 14 13 18 13 22 L10 22 C8 19 8 15 9 12 Z' fill='#B7F7A8'/>"
+		"materials":
+			path_svg = "<polygon points='16,4 27,10 27,22 16,28 5,22 5,10' fill='#7EC4FF' stroke='#D7F0FF' stroke-width='1.5'/><polyline points='5,10 16,16 27,10' fill='none' stroke='#D7F0FF' stroke-width='1.5'/><line x1='16' y1='16' x2='16' y2='28' stroke='#D7F0FF' stroke-width='1.5'/>"
+		"wood":
+			path_svg = "<rect x='6' y='11' width='20' height='10' rx='3' fill='#B97A45' stroke='#ECC49A' stroke-width='1.4'/><circle cx='9' cy='16' r='3' fill='#7E4E28'/><line x1='14' y1='14' x2='23' y2='14' stroke='#7E4E28' stroke-width='1.4'/>"
+		"fine_food":
+			path_svg = "<ellipse cx='16' cy='21' rx='11' ry='5' fill='#D98A36' stroke='#FFE5A3' stroke-width='1.5'/><path d='M8 20 C8 12 24 12 24 20 Z' fill='#C85A32' stroke='#FFD49E' stroke-width='1.4'/><circle cx='16' cy='10' r='2.4' fill='#FFE28A'/><path d='M12 15 Q16 12 20 15' fill='none' stroke='#FFF2C6' stroke-width='1.3'/>"
+		"stone":
+			path_svg = "<polygon points='7,24 5,15 12,7 22,8 27,16 24,25' fill='#98A3B8' stroke='#D7DFEE' stroke-width='1.5'/><polyline points='12,7 15,16 24,25' fill='none' stroke='#667085' stroke-width='1.4'/>"
+		"gold":
+			path_svg = "<circle cx='16' cy='16' r='11' fill='#F3BE42' stroke='#FFF1B0' stroke-width='1.8'/><polygon points='16,9 21,16 16,23 11,16' fill='#C98617'/>"
+		"pop":
+			path_svg = "<circle cx='12' cy='11' r='4' fill='#E6ECF8'/><path d='M5 25 C5 19 19 19 19 25 Z' fill='#AFC4E8'/><circle cx='21' cy='12' r='3.2' fill='#CBD8F0'/><path d='M16 25 C17 20 26 20 27 25 Z' fill='#8DA4D0'/>"
+		"morale":
+			path_svg = "<path d='M16 27 L6 17 C3 13 6 7 11 7 C13.8 7 15.2 8.7 16 10.5 C16.8 8.7 18.2 7 21 7 C26 7 29 13 26 17 Z' fill='#FF7A90' stroke='#FFD4DC' stroke-width='1.4'/>"
+		"rebellion":
+			path_svg = "<polygon points='16,4 28,26 4,26' fill='#E85346' stroke='#FFD2CC' stroke-width='1.5'/><rect x='14.6' y='11' width='2.8' height='8' fill='#FFF5F2'/><circle cx='16' cy='22.5' r='1.6' fill='#FFF5F2'/>"
+		"wall":
+			path_svg = "<path d='M6 8 L10 8 L10 11 L14 11 L14 8 L18 8 L18 11 L22 11 L22 8 L26 8 L26 26 L6 26 Z' fill='#96A6C8' stroke='#DCE6FA' stroke-width='1.5'/><rect x='13' y='18' width='6' height='8' rx='2' fill='#46526B'/>"
+		_:
+			path_svg = "<circle cx='16' cy='16' r='9' fill='#9EB4D8'/>"
+	return _svg_to_texture(cache_key, "<g transform='scale(2)'>%s</g>" % path_svg, 0.5)
 
 
 # ==========================================
@@ -210,6 +373,31 @@ func clear_asset_cache() -> void:
 	_texture_cache.clear()
 
 
+func _get_class_portrait_texture(hero: Dictionary) -> Texture2D:
+	var sub_c: String = str(hero.get("sub_class", hero.get("job_class", ""))).strip_edges()
+	var cg: String = str(hero.get("class_group", "")).strip_edges()
+	if not sub_c.is_empty():
+		var cls_info: Dictionary = DataManager.get_sub_class_info(sub_c)
+		var cls_p: String = str(cls_info.get("portrait_path", "")).strip_edges()
+		var tex_cls: Texture2D = get_texture("classes", sub_c, cls_p)
+		if tex_cls != null:
+			return tex_cls
+	if not cg.is_empty():
+		var tex_cg: Texture2D = get_texture("classes", cg)
+		if tex_cg != null:
+			return tex_cg
+	return null
+
+
+func has_hero_portrait_asset(hero: Dictionary) -> bool:
+	var hid: String = str(hero.get("id", hero.get("hero_id", ""))).strip_edges()
+	if get_texture("heroes/portraits", hid, str(hero.get("portrait_path", ""))) != null:
+		return true
+	if get_texture("heroes/sprites", hid, str(hero.get("sprite_path", ""))) != null:
+		return true
+	return _get_class_portrait_texture(hero) != null
+
+
 func get_hero_portrait(hero: Dictionary) -> Texture2D:
 	var hid: String = str(hero.get("id", hero.get("hero_id", ""))).strip_edges()
 	var explicit_p: String = str(hero.get("portrait_path", "")).strip_edges()
@@ -219,7 +407,10 @@ func get_hero_portrait(hero: Dictionary) -> Texture2D:
 	tex = get_texture("heroes/sprites", hid, str(hero.get("sprite_path", "")))
 	if tex != null:
 		return tex
-	return get_job_emblem_texture(str(hero.get("job_class", hero.get("role", "근접딜러"))))
+	tex = _get_class_portrait_texture(hero)
+	if tex != null:
+		return tex
+	return get_job_emblem_texture(str(hero.get("sub_class", hero.get("job_class", hero.get("role", "근접딜러")))))
 
 
 func get_hero_sprite(hero: Dictionary) -> Texture2D:
@@ -231,7 +422,10 @@ func get_hero_sprite(hero: Dictionary) -> Texture2D:
 	tex = get_texture("heroes/portraits", hid, str(hero.get("portrait_path", "")))
 	if tex != null:
 		return tex
-	return get_job_emblem_texture(str(hero.get("job_class", hero.get("role", "근접딜러"))))
+	tex = _get_class_portrait_texture(hero)
+	if tex != null:
+		return tex
+	return get_job_emblem_texture(str(hero.get("sub_class", hero.get("job_class", hero.get("role", "근접딜러")))))
 
 
 func get_enemy_sprite(enemy_id: String, enemy_type: String = "NORMAL", explicit_path: String = "") -> Texture2D:
@@ -334,24 +528,29 @@ func _get_or_build_procedural_backdrop(
 	bottom_color: Color,
 	grid_alpha: float
 ) -> ImageTexture:
-	var key: String = "%s_%s_%s_%.3f" % [bg_key, top_color.to_html(), bottom_color.to_html(), grid_alpha]
+	var key: String = "%s_%s_%s_%.3f_v2" % [bg_key, top_color.to_html(), bottom_color.to_html(), grid_alpha]
 	if _backdrop_cache.has(key):
 		return _backdrop_cache[key] as ImageTexture
 
-	var w: int = 240
-	var h: int = 135
+	var w: int = 256
+	var h: int = 144
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	var center := Vector2(w * 0.5, h * 0.42)
-	var max_dist: float = Vector2(w * 0.6, h * 0.65).length()
+	var center := Vector2(w * 0.5, h * 0.36)
+	var max_dist: float = Vector2(w * 0.58, h * 0.62).length()
+	var ember_glow := Color(0.95, 0.72, 0.32, 1.0)
 
 	for y in range(h):
 		var v_t: float = float(y) / float(h - 1)
-		var base_row: Color = top_color.lerp(bottom_color, v_t)
+		var base_row: Color = top_color.lerp(bottom_color, pow(v_t, 0.92))
 		for x in range(w):
 			var dist_ratio: float = clampf(Vector2(x, y).distance_to(center) / max_dist, 0.0, 1.0)
-			var c: Color = base_row.darkened(dist_ratio * 0.34)
-			if grid_alpha > 0.0 and ((x % 24 == 0) or (y % 24 == 0)):
-				c = c.lightened(grid_alpha)
+			var spotlight: float = pow(1.0 - dist_ratio, 2.2) * 0.09
+			var c: Color = base_row.lerp(ember_glow, spotlight).darkened(dist_ratio * 0.42)
+			if grid_alpha > 0.0:
+				var brick_row: int = int(y / 18)
+				var offset_x: int = 16 if (brick_row % 2 == 1) else 0
+				if (y % 18 == 0) or ((x + offset_x) % 32 == 0):
+					c = c.lightened(grid_alpha * 0.75)
 			img.set_pixel(x, y, c)
 
 	var itex := ImageTexture.create_from_image(img)
@@ -430,11 +629,7 @@ func update_hero_portrait(frame: Control, hero: Dictionary, use_sprite: bool = f
 		elem_bar.color = elem_color
 	var tex_rect := inner.get_node_or_null("PortraitTex") as TextureRect
 	if tex_rect != null:
-		var hid: String = str(hero.get("id", hero.get("hero_id", ""))).strip_edges()
-		var has_real_art: bool = (
-			get_texture("heroes/portraits", hid, str(hero.get("portrait_path", ""))) != null
-			or get_texture("heroes/sprites", hid, str(hero.get("sprite_path", ""))) != null
-		)
+		var has_real_art: bool = has_hero_portrait_asset(hero)
 		tex_rect.texture = get_hero_sprite(hero) if use_sprite else get_hero_portrait(hero)
 		tex_rect.modulate = Color.WHITE if has_real_art else elem_color.lightened(0.32)
 	var named_badge := inner.get_node_or_null("NamedBadge") as Label
@@ -510,6 +705,8 @@ func get_item_emblem_texture(item_type: String) -> Texture2D:
 	match item_type.strip_edges().to_upper():
 		"DAMAGE_ENEMY":
 			return _svg_to_texture("item_bomb", '<circle cx="30" cy="38" r="16" fill="white" fill-opacity="0.95"/><path d="M38 24 L46 14 M46 14 L52 12 M46 14 L48 20" stroke="white" stroke-width="4" stroke-linecap="round"/>')
+		"REVIVE_ALLY":
+			return get_job_emblem_texture("의료")
 		"SHIELD_ALL":
 			return get_job_emblem_texture("탱커")
 		_:
@@ -538,6 +735,14 @@ func get_tile_emblem_texture(tile_key: String) -> Texture2D:
 			return _svg_to_texture("tile_event", '<path d="M24 22 C24 14 40 14 40 22 C40 28 32 30 32 37" stroke="white" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="32" cy="48" r="4" fill="white"/>', 0.55)
 		"tile_portal":
 			return _svg_to_texture("tile_portal", '<circle cx="32" cy="32" r="20" stroke="white" stroke-width="5" fill="none"/><circle cx="32" cy="32" r="10" fill="white" fill-opacity="0.85"/>', 0.55)
+		"tile_trap":
+			return _svg_to_texture("tile_trap", '<polygon points="10,50 18,22 26,50 32,16 38,50 46,22 54,50" fill="white" fill-opacity="0.92"/><rect x="10" y="50" width="44" height="5" fill="white"/>', 0.55)
+		"tile_gather":
+			return _svg_to_texture("tile_gather", '<polygon points="32,10 14,34 26,34 18,48 46,48 38,34 50,34" fill="white" fill-opacity="0.9"/><rect x="29" y="48" width="6" height="8" fill="white"/>', 0.55)
+		"tile_shrine":
+			return _svg_to_texture("tile_shrine", '<polygon points="32,10 44,24 38,24 38,44 26,44 26,24 20,24" fill="white" fill-opacity="0.92"/><rect x="16" y="46" width="32" height="8" rx="2" fill="white"/>', 0.55)
+		"tile_vault":
+			return _svg_to_texture("tile_vault", '<rect x="14" y="16" width="36" height="38" rx="4" fill="white" fill-opacity="0.9"/><circle cx="32" cy="34" r="9" fill="#182030"/><rect x="30" y="34" width="4" height="10" fill="white"/>', 0.55)
 		"tile_exit":
 			return _svg_to_texture("tile_exit", '<path d="M16 52 V24 C16 14 48 14 48 24 V52 Z" fill="white" fill-opacity="0.9"/><path d="M24 52 V27 C24 21 40 21 40 27 V52 Z" fill="#182030" fill-opacity="0.65"/>', 0.55)
 		"tile_player":
@@ -564,3 +769,92 @@ func get_element_emblem_texture(element_id: String) -> Texture2D:
 			return _svg_to_texture("el_dark", '<path d="M40 12 C24 14 16 28 20 42 C24 52 38 56 48 50 C36 50 28 42 28 30 C28 20 34 15 40 12 Z" fill="white" fill-opacity="0.95"/>', 0.5)
 		_:
 			return _svg_to_texture("el_none", '<circle cx="32" cy="32" r="14" fill="white" fill-opacity="0.8"/>', 0.5)
+
+
+# ==========================================
+# 오디오(BGM / SFX) 재생 기반 (에셋 배치 시 자동 재생)
+# ==========================================
+const AUDIO_EXTS: PackedStringArray = ["ogg", "wav", "mp3"]
+var _bgm_player: AudioStreamPlayer = null
+var _sfx_players: Array[AudioStreamPlayer] = []
+var _audio_cache: Dictionary = {}
+var _current_bgm_key: String = ""
+
+
+func _ensure_audio_buses_and_players() -> void:
+	for bus_name in ["BGM", "SFX"]:
+		if AudioServer.get_bus_index(bus_name) == -1:
+			var idx: int = AudioServer.bus_count
+			AudioServer.add_bus(idx)
+			AudioServer.set_bus_name(idx, bus_name)
+			AudioServer.set_bus_send(idx, "Master")
+
+	if _bgm_player == null:
+		_bgm_player = AudioStreamPlayer.new()
+		_bgm_player.name = "GlobalBGMPlayer"
+		_bgm_player.bus = "BGM"
+		add_child(_bgm_player)
+
+	if _sfx_players.is_empty():
+		for i in range(6):
+			var sp := AudioStreamPlayer.new()
+			sp.name = "GlobalSFXPlayer_%d" % i
+			sp.bus = "SFX"
+			add_child(sp)
+			_sfx_players.append(sp)
+
+
+func load_audio_stream(subfolder: String, key: String) -> AudioStream:
+	var clean_key: String = key.strip_edges()
+	if clean_key.is_empty():
+		return null
+	var cache_id: String = "%s/%s" % [subfolder, clean_key]
+	if _audio_cache.has(cache_id):
+		return _audio_cache[cache_id] as AudioStream
+
+	var candidate_dirs: PackedStringArray = [
+		ASSET_ROOT.path_join("audio").path_join(subfolder),
+		ASSET_ROOT.path_join("audio"),
+	]
+	for dir_path in candidate_dirs:
+		for ext in AUDIO_EXTS:
+			var fp: String = dir_path.path_join("%s.%s" % [clean_key, ext])
+			if FileAccess.file_exists(fp) or ResourceLoader.exists(fp):
+				var res: Resource = ResourceLoader.load(fp)
+				if res is AudioStream:
+					_audio_cache[cache_id] = res
+					return res as AudioStream
+	_audio_cache[cache_id] = null
+	return null
+
+
+func play_bgm(track_key: String) -> void:
+	_ensure_audio_buses_and_players()
+	if track_key == _current_bgm_key and _bgm_player.playing:
+		return
+	_current_bgm_key = track_key
+	var stream: AudioStream = load_audio_stream("bgm", track_key)
+	if stream == null:
+		return
+	_bgm_player.stream = stream
+	_bgm_player.play()
+
+
+func stop_bgm() -> void:
+	_current_bgm_key = ""
+	if _bgm_player != null:
+		_bgm_player.stop()
+
+
+func play_sfx(sfx_key: String) -> void:
+	_ensure_audio_buses_and_players()
+	var stream: AudioStream = load_audio_stream("sfx", sfx_key)
+	if stream == null:
+		return
+	for sp in _sfx_players:
+		if not sp.playing:
+			sp.stream = stream
+			sp.play()
+			return
+	_sfx_players[0].stream = stream
+	_sfx_players[0].play()

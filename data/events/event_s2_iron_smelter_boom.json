@@ -1,0 +1,31 @@
+{
+	"description": "장인이 화력을 높이는 신형 송풍구를 시험 제작하고 싶어 합니다.",
+	"event_category": "NORMAL",
+	"id": "event_s2_iron_smelter_boom",
+	"max_stage": 5,
+	"min_stage": 2,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"gold": -14,
+			"materials": 26,
+			"stone": -8
+		},
+		"text": "자금과 석재를 지원해 강철 자재를 대량 생산한다"
+	},
+	"option_b": {
+		"deltas": {
+			"materials": -8
+		},
+		"grant_item_id": "item_war_elixir",
+		"text": "광전사의 비약을 시험 추출한다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 10,
+			"materials": 12
+		},
+		"text": "안전을 위해 기존 공정대로 가동한다"
+	},
+	"title": "대장간 용광로 신식 송풍구"
+}

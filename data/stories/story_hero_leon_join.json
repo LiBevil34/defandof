@@ -1,0 +1,39 @@
+{
+	"id": "story_hero_leon_join",
+	"title": "홍련의 검성 합류",
+	"description": "네임드 영웅 레온이 로스터에 합류할 때 재생되는 합류 스토리 컷신입니다.",
+	"trigger_type": "HERO_RECRUITED",
+	"trigger_year": 0,
+	"trigger_season": "",
+	"trigger_day": 0,
+	"trigger_phase": "",
+	"trigger_hero_id": "hero_named_leon",
+	"play_once": true,
+	"priority": 80,
+	"steps": [
+		{
+			"type": "NARRATION",
+			"bg_key": "town_bg",
+			"text": "불꽃 같은 붉은 망토를 두른 기사가 성채 성문 앞으로 걸어 들어옵니다."
+		},
+		{
+			"type": "DIALOGUE",
+			"speaker": "레온 «홍련의 검성»",
+			"portrait_id": "hero_named_leon",
+			"side": "LEFT",
+			"text": "그대가 이 변경 성채를 지키는 지휘관인가. 내 검 솔라리스는 오직 쓰러지지 않는 방패 곁에서만 불타오른다."
+		},
+		{
+			"type": "DIALOGUE",
+			"speaker": "레온 «홍련의 검성»",
+			"portrait_id": "hero_named_leon",
+			"side": "LEFT",
+			"text": "전열의 선봉은 내게 맡기게. 3년 뒤 최후의 날까지 함께 검을 겨누겠네!"
+		},
+		{
+			"type": "EFFECT",
+			"deltas": { "morale": 3 },
+			"set_flag": "leon_joined_story_seen"
+		}
+	]
+}

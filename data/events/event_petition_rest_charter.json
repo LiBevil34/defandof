@@ -1,0 +1,36 @@
+{
+	"description": "작업장 대표들이 광장에 모여 하루만이라도 전 시민에게 휴식을 보장해 달라고 공식 청원서를 올렸습니다.",
+	"event_category": "NORMAL",
+	"id": "event_petition_rest_charter",
+	"max_stage": 6,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"food": -6,
+			"morale": 12,
+			"unrest": -2
+		},
+		"force_policy_days": 1,
+		"force_work_directive": "REST",
+		"text": "청원을 수락해 내일까지 [구호 및 휴식]으로 고정한다"
+	},
+	"option_b": {
+		"deltas": {
+			"gold": -14,
+			"morale": 2
+		},
+		"text": "소액의 격려금만 지급하고 기존 일정대로 유지한다"
+	},
+	"option_c": {
+		"deltas": {
+			"materials": 12,
+			"morale": -10,
+			"unrest": 1
+		},
+		"force_policy_days": 1,
+		"force_work_directive": "OVERTIME",
+		"text": "비상 시기임을 알리고 [비상 연장 교대]를 강제 집행한다"
+	},
+	"title": "시민 건의: 과로 철회 및 의무 휴식 청원"
+}

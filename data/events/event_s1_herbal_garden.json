@@ -1,0 +1,30 @@
+{
+	"description": "의료반이 부상병 치료를 위해 성내 공터에 약초 밭을 일구길 원합니다.",
+	"event_category": "NORMAL",
+	"id": "event_s1_herbal_garden",
+	"max_stage": 4,
+	"min_stage": 1,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"morale": 5,
+			"wood": -8
+		},
+		"grant_item_id": "item_hp_potion_small",
+		"text": "온실 자재를 대주고 치유 물약을 조제받는다"
+	},
+	"option_b": {
+		"deltas": {
+			"food": 14,
+			"morale": 3
+		},
+		"text": "식용 작물과 섞어 심어 식량도 보탠다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 20
+		},
+		"text": "말린 약초를 상인에게 내다 판다"
+	},
+	"title": "성내 약초 온실 가꾸기"
+}

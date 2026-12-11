@@ -113,45 +113,51 @@ func get_season_key(season: Season = current_season) -> String:
 			return "SPRING"
 
 
+## 총 경과 일수(1일차 시작)를 반환합니다.
+func get_total_days() -> int:
+	return maxi(1, GlobalData.current_day)
+
+
 ## 연차·계절별 적 스탯 스케일링 배율 및 환경 특성을 반환합니다.
+## (달력 경과에 따른 기본 성장 배율과 초반 역상수 보정은 GlobalData.get_effective_difficulty_mult()가 담당합니다.)
 func get_season_enemy_multipliers() -> Dictionary:
-	var year_mult: float = 1.0 + float(maxi(0, current_year - 1)) * 0.35
+	var eff_text: String = GlobalData.format_effective_difficulty_text()
 	match current_season:
 		Season.SUMMER:
 			return {
-				"hp": 1.15 * year_mult,
-				"atk": 1.18 * year_mult,
-				"def": 1.00 * year_mult,
+				"hp": 1.15,
+				"atk": 1.18,
+				"def": 1.00,
 				"speed": 1.15,
 				"bonus_effect": "BURN",
-				"trait_label": "여름 열파 (적 HP×1.15, ATK×1.18, 속도+15% / 화상 특성)",
+				"trait_label": "여름 열파 (계절 HP×1.15, ATK×1.18, 속도+15% / 실효 %s / 화상 특성)" % eff_text,
 			}
 		Season.AUTUMN:
 			return {
-				"hp": 1.30 * year_mult,
-				"atk": 1.25 * year_mult,
-				"def": 1.15 * year_mult,
+				"hp": 1.30,
+				"atk": 1.25,
+				"def": 1.15,
 				"speed": 1.10,
 				"bonus_effect": "DEF_DOWN",
-				"trait_label": "가을 침공 (적 HP×1.30, ATK×1.25, DEF×1.15 / 파쇄 특성)",
+				"trait_label": "가을 침공 (계절 HP×1.30, ATK×1.25, DEF×1.15 / 실효 %s / 파쇄 특성)" % eff_text,
 			}
 		Season.WINTER:
 			return {
-				"hp": 1.50 * year_mult,
-				"atk": 1.30 * year_mult,
-				"def": 1.35 * year_mult,
+				"hp": 1.50,
+				"atk": 1.30,
+				"def": 1.35,
 				"speed": 1.00,
 				"bonus_effect": "SLOW",
-				"trait_label": "겨울 혹한 (적 HP×1.50, ATK×1.30, DEF×1.35 / 빙결 감속)",
+				"trait_label": "겨울 혹한 (계절 HP×1.50, ATK×1.30, DEF×1.35 / 실효 %s / 빙결 감속)" % eff_text,
 			}
 		_:
 			return {
-				"hp": 1.00 * year_mult,
-				"atk": 1.00 * year_mult,
-				"def": 1.00 * year_mult,
+				"hp": 1.00,
+				"atk": 1.00,
+				"def": 1.00,
 				"speed": 1.00,
 				"bonus_effect": "",
-				"trait_label": "봄 평온 (표준 배율 ×%.2f)" % year_mult,
+				"trait_label": "봄 평온 (실효 난이도 %s)" % eff_text,
 			}
 
 

@@ -1,0 +1,38 @@
+{
+	"description": "전선 위협이 고조되면서 수비 사령부가 내정 일정 전체를 성벽 방위와 자재 증산 위주로 강제 편성하자고 제안합니다.",
+	"event_category": "NORMAL",
+	"id": "event_petition_martial_conscription",
+	"max_stage": 6,
+	"min_stage": 4,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"materials": 18,
+			"morale": -10,
+			"unrest": 1,
+			"wall_hp": 18
+		},
+		"force_policy_days": 2,
+		"force_work_directive": "OVERTIME",
+		"text": "2일간 [비상 연장 교대] 강제 편성 + 성벽 화력 증강",
+		"wall_atk_bonus": 5
+	},
+	"option_b": {
+		"ap_delta": -1,
+		"deltas": {
+			"wall_hp": 15,
+			"wood": 10
+		},
+		"text": "금일 AP 1을 방위 점검에 우선 투입해 성벽을 정비한다",
+		"wall_atk_bonus": 3
+	},
+	"option_c": {
+		"deltas": {
+			"gold": -20,
+			"morale": 5,
+			"unrest": -1
+		},
+		"text": "시민 자율에 맡기고 치안 유지 지원금만 집행한다"
+	},
+	"title": "사령부 포고: 비상 동원령 및 중노동 편성"
+}

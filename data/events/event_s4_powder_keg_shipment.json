@@ -1,0 +1,32 @@
+{
+	"description": "암시장 화약상이 대량의 폭약통과 포탑 부품을 비밀리에 팔러 왔습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s4_powder_keg_shipment",
+	"max_stage": 6,
+	"min_stage": 3,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"gold": -28,
+			"materials": 12
+		},
+		"text": "거금을 내고 성벽 화력을 대폭 강화한다",
+		"wall_atk_bonus": 7
+	},
+	"option_b": {
+		"deltas": {
+			"gold": -24
+		},
+		"grant_item_id": "item_tower_overdrive_scroll",
+		"text": "화염병과 과부하 주문서를 확보한다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 25,
+			"materials": 10,
+			"unrest": 1
+		},
+		"text": "밀거래를 단속해 압수하고 벌금을 걷는다"
+	},
+	"title": "화약 상단의 위험한 비밀 거래"
+}

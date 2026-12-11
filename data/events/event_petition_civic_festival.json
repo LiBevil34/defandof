@@ -1,0 +1,35 @@
+{
+	"description": "오랜 경계로 지친 시민들이 성내 광장에서 하루 쉬며 축제를 열 수 있도록 원정 대신 성내 휴식을 요청합니다.",
+	"event_category": "NORMAL",
+	"id": "event_petition_civic_festival",
+	"max_stage": 6,
+	"min_stage": 2,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"food": -12,
+			"morale": 16,
+			"unrest": -3
+		},
+		"force_policy_days": 1,
+		"force_work_directive": "REST",
+		"forced_schedule": "TOWN_LOCKDOWN",
+		"text": "금일 원정을 중지(강제 일정)하고 성내 축제를 허가한다"
+	},
+	"option_b": {
+		"ap_delta": 1,
+		"deltas": {
+			"gold": -15,
+			"morale": 6
+		},
+		"text": "성내 축제는 저녁으로 미루고 마을 AP +1을 추가 확보한다"
+	},
+	"option_c": {
+		"deltas": {
+			"gold": 22,
+			"morale": -4
+		},
+		"text": "축제 대신 작업장에서 자발적 모금함을 돌린다"
+	},
+	"title": "시민 건의: 수확 감사제 및 영내 휴일 지정"
+}

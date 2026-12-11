@@ -1,0 +1,31 @@
+{
+	"description": "성 중앙의 고대 청동 종이 저절로 울리며 병사들의 사기와 용기를 깨우고 있습니다.",
+	"event_category": "NORMAL",
+	"id": "event_s6_ancient_bell_resonance",
+	"max_stage": 6,
+	"min_stage": 5,
+	"once": false,
+	"option_a": {
+		"deltas": {
+			"morale": 16,
+			"unrest": -3
+		},
+		"text": "종의 공명을 받아 전투 사기를 최고조로 끌어올린다"
+	},
+	"option_b": {
+		"deltas": {
+			"materials": 10
+		},
+		"text": "종탑 마력을 포탑에 연결해 포격을 강화한다",
+		"wall_atk_bonus": 8
+	},
+	"option_c": {
+		"deltas": {
+			"gold": -18,
+			"morale": 6
+		},
+		"grant_item_id": "item_revive_elixir",
+		"text": "성스러운 구호의 성수를 제단에 봉헌받는다"
+	},
+	"title": "요새 종탑의 고대 공명"
+}

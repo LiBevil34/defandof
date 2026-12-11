@@ -1,0 +1,42 @@
+{
+	"id": "event_rebellion_council_ultimatum",
+	"event_category": "REBELLION",
+	"min_stage": 2,
+	"max_stage": 6,
+	"title": "시민·장인 평의회의 최후통첩!",
+	"description": "상인과 장인 대표들이 연합해 작업장 가동 중단을 선언하며 영주관 앞에서 강경 요구안을 들이밀었습니다.",
+	"option_a": {
+		"text": "평의회의 자치권을 인정해 3일간 저세율·휴식 체제를 수용한다",
+		"deltas": {
+			"gold": -40,
+			"morale": 10,
+			"unrest": -5
+		},
+		"ap_delta": -1,
+		"force_tax_policy": "LOW",
+		"force_work_directive": "REST",
+		"force_policy_days": 3
+	},
+	"option_b": {
+		"text": "비상 군수령으로 작업장을 강제 가동하고 증세로 충당한다",
+		"deltas": {
+			"food": -20,
+			"morale": -16,
+			"unrest": -3
+		},
+		"force_work_directive": "OVERTIME",
+		"force_tax_policy": "HIGH",
+		"force_policy_days": 3
+	},
+	"option_c": {
+		"text": "평의회 지도부를 체포해 추방하고 오늘 하루 성문을 잠근다",
+		"deltas": {
+			"gold": -30,
+			"wall_hp": -25,
+			"morale": -14,
+			"unrest": -4
+		},
+		"population": -2,
+		"forced_schedule": "TOWN_LOCKDOWN"
+	}
+}
