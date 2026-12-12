@@ -1,2230 +1,2461 @@
 {
-	"skills": [
-		{
-			"cooldown": 2.0,
-			"damage_type": "HYBRID",
-			"description": "전열 적에게 1.8배 화염 피해를 입히고 2턴간 화상 피해를 부여합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.8,
-					"skill_bonus_armor_pen": 0.2,
-					"skill_bonus_crit_rate": 0.25,
-					"target_scope": "SINGLE_FRONT"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "BURN",
-					"multiplier": 0.5,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_FRONT"
-				}
-			],
-			"id": "skill_fire_slash",
-			"mana_cost": 22,
-			"name": "화염 강타",
-			"required_aptitudes": {
-				"arcane": 20,
-				"martial": 45
-			}
-		},
-		{
-			"cooldown": 3.0,
-			"damage_type": "AD",
-			"description": "전열 적을 가격해 1턴간 기절시키고, 자신에게 공격력 1.5배 보호막과 2턴 도발(TAUNT)을 부여합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.3,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_FRONT"
-				},
-				{
-					"duration": 1.0,
-					"effect_type": "STUN",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_FRONT"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "SHIELD",
-					"multiplier": 1.5,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "TAUNT",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_shield_bash",
-			"mana_cost": 18,
-			"name": "방패 강타",
-			"required_aptitudes": {
-				"guard": 45,
-				"martial": 30
-			}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AD",
-			"description": "대상 열 전체를 관통 공격하고 방어력을 35% 감소시킵니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.4,
-					"skill_bonus_armor_pen": 0.35,
-					"skill_bonus_crit_rate": 0.15,
-					"target_scope": "ROW"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "DEF_DOWN",
-					"multiplier": 0.35,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ROW"
-				}
-			],
-			"id": "skill_armor_pierce",
-			"mana_cost": 24,
-			"name": "방진 관통",
-			"required_aptitudes": {
-				"martial": 55
-			}
-		},
-		{
-			"cooldown": 3.0,
-			"damage_type": "AD",
-			"description": "전선을 넘어 적 후열을 직접 저격합니다. 높은 치명타 확률과 방어관통을 가집니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.9,
-					"skill_bonus_armor_pen": 0.4,
-					"skill_bonus_crit_rate": 0.5,
-					"target_scope": "SINGLE_BACK"
-				}
-			],
-			"id": "skill_snipe_back",
-			"mana_cost": 20,
-			"name": "후방 저격",
-			"required_aptitudes": {
-				"martial": 48,
-				"tactics": 35
-			}
-		},
-		{
-			"cooldown": 3.0,
-			"damage_type": "AP",
-			"description": "모든 적에게 1.1배 냉기 피해를 입히고 속도를 30% 감속시킵니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.1,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.1,
-					"target_scope": "ALL_ENEMIES"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "SLOW",
-					"multiplier": 0.3,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ENEMIES"
-				}
-			],
-			"id": "skill_frost_nova",
-			"mana_cost": 26,
-			"name": "서리 폭발",
-			"required_aptitudes": {
-				"arcane": 55
-			}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AP",
-			"description": "모든 아군의 체력을 회복하고 공격력과 방어력을 2턴간 증가시킵니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "HEAL",
-					"multiplier": 1.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "BUFF_DEF",
-					"multiplier": 0.3,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_holy_blessing",
-			"mana_cost": 22,
-			"name": "성스러운 축복",
-			"required_aptitudes": {
-				"faith": 48
-			}
-		},
-		{
-			"cooldown": 3.0,
-			"damage_type": "AP",
-			"description": "적 전체에 최대 체력 비례 독을 부여하고 아군 전체의 치명타와 최종 피해를 강화합니다.",
-			"effects": [
-				{
-					"duration": 3.0,
-					"effect_type": "POISON",
-					"multiplier": 0.12,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ENEMIES"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "BUFF_CRIT_RATE",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "BUFF_FINAL_DMG",
-					"multiplier": 0.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_poison_alchemy",
-			"mana_cost": 24,
-			"name": "맹독과 광분",
-			"required_aptitudes": {
-				"arcane": 48,
-				"tactics": 52
-			}
-		},
-		{
-			"cooldown": 3.0,
-			"damage_type": "HYBRID",
-			"description": "자신의 공격력과 치명타 확률을 강화하고 전열 적을 강타합니다.",
-			"effects": [
-				{
-					"duration": 2.0,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.3,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "BUFF_CRIT_RATE",
-					"multiplier": 0.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.35,
-					"skill_bonus_armor_pen": 0.1,
-					"skill_bonus_crit_rate": 0.15,
-					"target_scope": "SINGLE_FRONT"
-				}
-			],
-			"id": "skill_flame_aura",
-			"mana_cost": 24,
-			"name": "불꽃의 투지",
-			"required_aptitudes": {
-				"martial": 40,
-				"tactics": 40
-			}
-		},
-		{
-			"cooldown": 3.0,
-			"damage_type": "AP",
-			"description": "모든 아군에게 보호막과 2턴간 호위(GUARD)·행동 속도 +20%를 부여합니다.",
-			"effects": [
-				{
-					"duration": 2.0,
-					"effect_type": "SHIELD",
-					"multiplier": 1.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "GUARD",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "BUFF_SPEED",
-					"multiplier": 0.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_sanctuary_ward",
-			"mana_cost": 26,
-			"name": "성역의 방벽",
-			"required_aptitudes": {
-				"faith": 45,
-				"guard": 35
-			}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AP",
-			"description": "대상 열 전체에 1.45배 마법 피해를 입히고 방어력을 25% 감소시킵니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.45,
-					"skill_bonus_armor_pen": 0.25,
-					"skill_bonus_crit_rate": 0.15,
-					"target_scope": "ROW"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "DEF_DOWN",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ROW"
-				}
-			],
-			"id": "skill_arcane_bolt",
-			"mana_cost": 18,
-			"name": "비전 연쇄탄",
-			"required_aptitudes": {
-				"arcane": 42
-			}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AP",
-			"description": "전열 적에게 산성 피해를 입혀 방어력을 40%, 공격력을 30% 낮추고 속도를 감속시킵니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.35,
-					"skill_bonus_armor_pen": 0.2,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_FRONT"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "DEF_DOWN",
-					"multiplier": 0.4,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_FRONT"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "ATK_DOWN",
-					"multiplier": 0.3,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_FRONT"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "SLOW",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_FRONT"
-				}
-			],
-			"id": "skill_acid_flask",
-			"mana_cost": 22,
-			"name": "부식 산성병",
-			"required_aptitudes": {
-				"arcane": 38,
-				"tactics": 48
-			}
-		},
-		{
-			"cooldown": 5.0,
-			"damage_type": "AP",
-			"description": "[궁극기] 모든 적에게 2.1배 냉기 피해를 입히고 1턴간 빙결(기절) 및 감속시킵니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 2.1,
-					"skill_bonus_armor_pen": 0.3,
-					"skill_bonus_crit_rate": 0.25,
-					"target_scope": "ALL_ENEMIES"
-				},
-				{
-					"duration": 1.0,
-					"effect_type": "STUN",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ENEMIES"
-				},
-				{
-					"duration": 3.0,
-					"effect_type": "SLOW",
-					"multiplier": 0.4,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ENEMIES"
-				}
-			],
-			"id": "skill_ult_absolute_zero",
-			"mana_cost": 55,
-			"name": "절대영도",
-			"required_aptitudes": {
-				"arcane": 75
-			}
-		},
-		{
-			"cooldown": 5.0,
-			"damage_type": "AP",
-			"description": "[궁극기] 적 전체에 고농도 맹독을 살포하고 아군 전체를 회복 및 대폭 강화합니다.",
-			"effects": [
-				{
-					"duration": 3.0,
-					"effect_type": "POISON",
-					"multiplier": 0.18,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ENEMIES"
-				},
-				{
-					"duration": 0.0,
-					"effect_type": "HEAL",
-					"multiplier": 1.4,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.3,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "BUFF_FINAL_DMG",
-					"multiplier": 0.3,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_ult_philosopher_elixir",
-			"mana_cost": 50,
-			"name": "현자의 비약",
-			"required_aptitudes": {
-				"faith": 65,
-				"tactics": 50
-			}
-		},
-		{
-			"cooldown": 5.0,
-			"damage_type": "AD",
-			"description": "[궁극기 · 발키리 고유] 천공에서 낙뢰 폭풍을 내려 적 전체에 2.15배 번개 피해를 입히고 감전(방감)·기절을 가하며 아군 속도를 상승시킵니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 2.15,
-					"skill_bonus_armor_pen": 0.25,
-					"skill_bonus_crit_rate": 0.3,
-					"target_scope": "ALL_ENEMIES"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "DEF_DOWN",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ENEMIES"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "BUFF_SPEED_FLAT",
-					"multiplier": 5.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_ult_radiant_nova",
-			"mana_cost": 50,
-			"name": "창공의 뇌신 섬광",
-			"required_aptitudes": {
-				"martial": 50
-			}
-		},
-		{
-			"cooldown": 5.0,
-			"damage_type": "AP",
-			"description": "[궁극기 · 레온 고유] 성검 솔라리스를 해방해 적 전열·십자에 2.35배 화염 일섬과 화상을 입히고 자신에게 두터운 보호막과 공격력 상승을 부여합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 2.35,
-					"skill_bonus_armor_pen": 0.35,
-					"skill_bonus_crit_rate": 0.25,
-					"target_scope": "CROSS"
-				},
-				{
-					"duration": 3.0,
-					"effect_type": "BURN",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "CROSS"
-				},
-				{
-					"duration": 3.0,
-					"effect_type": "SHIELD",
-					"multiplier": 1.5,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 3.0,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.35,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_ult_solaris_judgement",
-			"mana_cost": 50,
-			"name": "홍련 태양의 심판",
-			"required_aptitudes": {
-				"arcane": 50
-			}
-		},
-		{
-			"cooldown": 5.0,
-			"damage_type": "AP",
-			"description": "[궁극기 · 모로스 고유] 심연의 별빛을 붕괴시켜 적 전체에 2.2배 암흑 피해를 가하고 방어력 감소 및 1턴 침묵을 강제합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 2.2,
-					"skill_bonus_armor_pen": 0.4,
-					"skill_bonus_crit_rate": 0.2,
-					"target_scope": "ALL_ENEMIES"
-				},
-				{
-					"duration": 3.0,
-					"effect_type": "DEF_DOWN",
-					"multiplier": 0.3,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ENEMIES"
-				},
-				{
-					"duration": 1.0,
-					"effect_type": "SILENCE",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ENEMIES"
-				}
-			],
-			"id": "skill_ult_abyssal_eclipse",
-			"mana_cost": 50,
-			"name": "심연의 일식 붕괴",
-			"required_aptitudes": {
-				"arcane": 50
-			}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "전투 시작 시 자신의 공격력을 15%, 피해량을 15% 강화합니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_DMG_BONUS",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_passive_knight_oath",
-			"mana_cost": 0,
-			"name": "[패시브] 불꽃 기사의 맹세",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "전투 시작 시 자신에게 공격력 1.5배 보호막을 생성하고 방어력을 20% 높입니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "SHIELD",
-					"multiplier": 1.5,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_DEF",
-					"multiplier": 0.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_passive_guardian_shield",
-			"mana_cost": 0,
-			"name": "[패시브] 강철 수호 결계",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AP",
-			"description": "전투 시작 시 아군 전체의 속도를 15% 높이고 자신의 최종 피해를 15% 증폭시킵니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_SPEED",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_FINAL_DMG",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_passive_arcane_resonance",
-			"mana_cost": 0,
-			"name": "[패시브] 비전 공명",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "전투 시작 시 자신의 치명타 확률 15%, 방어관통 20%가 영구 증가합니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_CRIT_RATE",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_ARMOR_PEN",
-					"multiplier": 0.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_passive_sniper_focus",
-			"mana_cost": 0,
-			"name": "[패시브] 매의 눈",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "HYBRID",
-			"description": "레온이 전용 성검을 쥐면 전투 시작 시 치명타 피해 +35%, 최종 피해 +20%가 적용됩니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_CRIT_DMG",
-					"multiplier": 0.35,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_FINAL_DMG",
-					"multiplier": 0.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_res_leon_crimson",
-			"mana_cost": 0,
-			"name": "[전용 공명] 홍련 각성",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AP",
-			"description": "엘레나가 전용 지팡이를 들면 전투 시작 시 아군 전체 피해 +15%, 본인 치명타율 +20%가 적용됩니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_DMG_BONUS",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_CRIT_RATE",
-					"multiplier": 0.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_res_elena_eternity",
-			"mana_cost": 0,
-			"name": "[전용 공명] 영원한 설원",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AP",
-			"description": "세라피나가 전용 성배를 들면 전투 시작 시 아군 전체에 보호막(1.4배)과 공격력 +15%를 부여합니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "SHIELD",
-					"multiplier": 1.4,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_res_seraphina_grace",
-			"mana_cost": 0,
-			"name": "[전용 공명] 성녀의 성가",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "기데온이 전용 대방패를 들면 전투 시작 시 보호막(2.2배)과 방어력 +35%를 얻습니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "SHIELD",
-					"multiplier": 2.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_DEF",
-					"multiplier": 0.35,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_res_gideon_bastion",
-			"mana_cost": 0,
-			"name": "[전용 공명] 불멸의 방벽",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "피격 시 입은 피해의 25%를 공격자에게 반사합니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "REFLECT",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_enemy_thorns",
-			"mana_cost": 0,
-			"name": "[적 패시브] 가시 갑옷",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "사망 시 폭발하여 대상 진영에 공격력의 120% 피해를 입힙니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "EXPLODE_ON_DEATH",
-					"multiplier": 1.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_enemy_volatile",
-			"mana_cost": 0,
-			"name": "[적 패시브] 불안정 자폭 핵",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "전투 시작 시 모든 적 아군의 속도를 25%, 공격력을 15% 상승시킵니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_SPEED",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_enemy_warcry_aura",
-			"mana_cost": 0,
-			"name": "[적 패시브] 군단의 포효",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "방어 관통 35% 및 추가 피해 15%를 얻습니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_ARMOR_PEN",
-					"multiplier": 0.35,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_DMG_BONUS",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_enemy_pierce_fang",
-			"mana_cost": 0,
-			"name": "[적 패시브] 공성 철갑 송곳니",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AD",
-			"description": "아군 전열 1열 전체에 1.35배 피해를 입힙니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.35,
-					"skill_bonus_armor_pen": 0.1,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ROW"
-				}
-			],
-			"id": "skill_enemy_cleave",
-			"mana_cost": 0,
-			"name": "전열 횡베기",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 3.0,
-			"damage_type": "AD",
-			"description": "십자 범위(CROSS)로 1.4배 암흑 피해를 입히고 방어력을 25% 감소시킵니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.4,
-					"skill_bonus_armor_pen": 0.2,
-					"skill_bonus_crit_rate": 0.15,
-					"target_scope": "CROSS"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "DEF_DOWN",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "CROSS"
-				}
-			],
-			"id": "skill_enemy_abyss_cross",
-			"mana_cost": 0,
-			"name": "심연 십자 파멸",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 3.0,
-			"damage_type": "AP",
-			"description": "2x2 사각형 범위 적들에게 1.5배 피해와 2턴 화상을 부여합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.5,
-					"skill_bonus_armor_pen": 0.1,
-					"skill_bonus_crit_rate": 0.15,
-					"target_scope": "SQUARE_2X2"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "BURN",
-					"multiplier": 0.4,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SQUARE_2X2"
-				}
-			],
-			"id": "skill_aoe_meteor_2x2",
-			"mana_cost": 32,
-			"name": "유성 2x2 폭격",
-			"required_aptitudes": {
-				"arcane": 65
-			}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AD",
-			"description": "세로 1열(COLUMN) 전체를 관통해 1.45배 피해를 입힙니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.45,
-					"skill_bonus_armor_pen": 0.3,
-					"skill_bonus_crit_rate": 0.2,
-					"target_scope": "COLUMN"
-				}
-			],
-			"id": "skill_aoe_pierce_col",
-			"mana_cost": 28,
-			"name": "직선 관통 섬광",
-			"required_aptitudes": {
-				"martial": 55,
-				"tactics": 45
-			}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AP",
-			"description": "소형 광역 내 적들의 이동 및 공격 속도를 35% 감속시킵니다.",
-			"effects": [
-				{
-					"duration": 3.0,
-					"effect_type": "SLOW",
-					"multiplier": 0.35,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "AOE_SMALL"
-				}
-			],
-			"id": "skill_tower_frost_slow",
-			"mana_cost": 0,
-			"name": "[타워 효과] 서리 결빙탄",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AP",
-			"description": "대형 광역 내 적들에게 3초간 강력한 지속 화상 피해를 입힙니다.",
-			"effects": [
-				{
-					"duration": 3.0,
-					"effect_type": "BURN",
-					"multiplier": 0.7,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "AOE_LARGE"
-				}
-			],
-			"id": "skill_tower_flame_burn",
-			"mana_cost": 0,
-			"name": "[타워 효과] 작렬 화염탄",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "명중한 적의 방어력을 35% 감소시킵니다.",
-			"effects": [
-				{
-					"duration": 3.0,
-					"effect_type": "DEF_DOWN",
-					"multiplier": 0.35,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_FRONT"
-				}
-			],
-			"id": "skill_tower_shatter_def",
-			"mana_cost": 0,
-			"name": "[타워 효과] 파쇄 철갑탄",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AD",
-			"description": "세로 1열(COLUMN) 적 전체에 번개 화살을 퍼붓고 2턴간 감속을 부여합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.6,
-					"skill_bonus_armor_pen": 0.25,
-					"skill_bonus_crit_rate": 0.3,
-					"target_scope": "COLUMN"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "SLOW",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "COLUMN"
-				}
-			],
-			"id": "skill_storm_barrage",
-			"mana_cost": 28,
-			"name": "폭풍 일제 관통",
-			"required_aptitudes": {
-				"martial": 58,
-				"tactics": 45
-			}
-		},
-		{
-			"cooldown": 3.0,
-			"damage_type": "AP",
-			"description": "십자 범위(CROSS) 적에게 1.75배 암흑 마법 피해를 입히고 방어력을 30% 감소시킵니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.75,
-					"skill_bonus_armor_pen": 0.3,
-					"skill_bonus_crit_rate": 0.2,
-					"target_scope": "CROSS"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "DEF_DOWN",
-					"multiplier": 0.3,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "CROSS"
-				}
-			],
-			"id": "skill_eclipse_burst",
-			"mana_cost": 30,
-			"name": "일식 십자 붕괴",
-			"required_aptitudes": {
-				"arcane": 60,
-				"tactics": 40
-			}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "카밀라가 뇌신궁을 들면 전투 시작 시 아군 전체 속도 +20%, 치명타율 +25%가 적용됩니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_SPEED",
-					"multiplier": 0.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_CRIT_RATE",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_res_camilla_storm",
-			"mana_cost": 0,
-			"name": "[전용 공명] 뇌신의 가호",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AP",
-			"description": "모로스가 일식 마도서를 들면 아군 전체 공격력 +18%, 본인 최종 피해 +25%를 얻습니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.18,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_FINAL_DMG",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_res_moros_eclipse",
-			"mana_cost": 0,
-			"name": "[전용 공명] 심연의 계약",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AD",
-			"description": "적 후열(SINGLE_BACK)을 꿰뚫어 1.55배 피해를 입히고 아군 쪽(전열 방향)으로 강제 견인(PULL_FRONT)합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.55,
-					"skill_bonus_armor_pen": 0.2,
-					"skill_bonus_crit_rate": 0.15,
-					"target_scope": "SINGLE_BACK"
-				},
-				{
-					"duration": 0.0,
-					"effect_type": "PULL_FRONT",
-					"multiplier": 2.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_BACK"
-				}
-			],
-			"id": "skill_spear_drag",
-			"mana_cost": 20,
-			"name": "투창 견인",
-			"required_aptitudes": {
-				"martial": 42,
-				"tactics": 45
-			}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AD",
-			"description": "대형 방패로 적 전열을 강타해 1.35배 피해를 입히며 뒤(PUSH_BACK)로 밀어내고, 자신에게 보호막과 도발(TAUNT)을 부여합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.35,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.05,
-					"target_scope": "SINGLE_FRONT"
-				},
-				{
-					"duration": 0.0,
-					"effect_type": "PUSH_BACK",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_FRONT"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "SHIELD",
-					"multiplier": 0.8,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "TAUNT",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_shield_charge_push",
-			"mana_cost": 22,
-			"name": "철벽 밀치기",
-			"required_aptitudes": {
-				"guard": 50,
-				"tactics": 35
-			}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AD",
-			"description": "적에게 1.5배 치명 암습 피해를 입히고 대상을 2턴간 침묵(SILENCE)시킨 뒤 진형 위치를 맞교환(SWAP_POS)합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.5,
-					"skill_bonus_armor_pen": 0.25,
-					"skill_bonus_crit_rate": 0.25,
-					"target_scope": "SINGLE_FRONT"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "SILENCE",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_FRONT"
-				},
-				{
-					"duration": 0.0,
-					"effect_type": "SWAP_POS",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_FRONT"
-				}
-			],
-			"id": "skill_shadow_step_swap",
-			"mana_cost": 22,
-			"name": "그림자 교란습",
-			"required_aptitudes": {
-				"martial": 35,
-				"tactics": 52
-			}
-		},
-		{
-			"cooldown": 3.0,
-			"damage_type": "AD",
-			"description": "거센 돌풍으로 적 전체(ALL_ENEMIES)에게 1.25배 바람 피해를 입히고 진형을 뒤섞으며(SHUFFLE_POS) 행동 순서를 지연시킵니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.25,
-					"skill_bonus_armor_pen": 0.1,
-					"skill_bonus_crit_rate": 0.15,
-					"target_scope": "ALL_ENEMIES"
-				},
-				{
-					"duration": 0.0,
-					"effect_type": "SHUFFLE_POS",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ENEMIES"
-				},
-				{
-					"duration": 1.0,
-					"effect_type": "ACTION_DELAY",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ENEMIES"
-				}
-			],
-			"id": "skill_gale_scatter",
-			"mana_cost": 24,
-			"name": "폭풍 진형 파쇄",
-			"required_aptitudes": {
-				"martial": 40,
-				"tactics": 45
-			}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AD",
-			"description": "아군 후열(SINGLE_BACK)의 딜러·힐러를 갈고리로 낚아채 피해를 주며 전열로 강제 견인(PULL_FRONT)합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.3,
-					"skill_bonus_armor_pen": 0.15,
-					"skill_bonus_crit_rate": 0.1,
-					"target_scope": "SINGLE_BACK"
-				},
-				{
-					"duration": 0.0,
-					"effect_type": "PULL_FRONT",
-					"multiplier": 2.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_BACK"
-				}
-			],
-			"id": "skill_enemy_hook_pull",
-			"mana_cost": 0,
-			"name": "[적] 사슬 갈고리 견인",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AD",
-			"description": "전열 아군을 육중한 몸으로 들이받아 1.4배 피해를 주며 후방으로 밀어내(PUSH_BACK) 전선을 붕괴시킵니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.4,
-					"skill_bonus_armor_pen": 0.1,
-					"skill_bonus_crit_rate": 0.05,
-					"target_scope": "SINGLE_FRONT"
-				},
-				{
-					"duration": 0.0,
-					"effect_type": "PUSH_BACK",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_FRONT"
-				}
-			],
-			"id": "skill_enemy_ram_push",
-			"mana_cost": 0,
-			"name": "[적] 공성 충각 밀어내기",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 3.0,
-			"damage_type": "AD",
-			"description": "차원의 포효로 아군 전원에게 암흑 피해를 입히고 진형 배치를 무작위로 뒤섞습니다(SHUFFLE_POS).",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.05,
-					"skill_bonus_armor_pen": 0.1,
-					"skill_bonus_crit_rate": 0.1,
-					"target_scope": "ALL_ENEMIES"
-				},
-				{
-					"duration": 0.0,
-					"effect_type": "SHUFFLE_POS",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ENEMIES"
-				}
-			],
-			"id": "skill_enemy_chaos_howl",
-			"mana_cost": 0,
-			"name": "[적] 왜곡의 포효",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "척후 정찰 훈련으로 던전 탐색 시야 반경을 +1칸 넓히고(VISION_UP) 기탐사 방의 매복 위험을 사전에 감지(DANGER_SENSE)합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "VISION_UP",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 0.0,
-					"effect_type": "DANGER_SENSE",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_eagle_eye",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "매의 눈 (탐색 패시브)",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AP",
-			"description": "부상 입은 적 아군을 치유하고 아군 전체의 공격력을 2턴간 강화합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "HEAL",
-					"multiplier": 1.35,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SINGLE_ALLY"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_enemy_preacher_hymn",
-			"mana_cost": 0,
-			"name": "[적] 교단 광신 성가",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 2.0,
-			"damage_type": "AP",
-			"description": "강력한 산성 포자를 분출해 맹독(POISON)과 방어력 약화(DEF_DOWN)를 동시에 입힙니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.05,
-					"skill_bonus_armor_pen": 0.15,
-					"skill_bonus_crit_rate": 0.05,
-					"target_scope": "ROW"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "POISON",
-					"multiplier": 0.08,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ROW"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "DEF_DOWN",
-					"multiplier": 0.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ROW"
-				}
-			],
-			"id": "skill_enemy_acid_spit",
-			"mana_cost": 0,
-			"name": "[적] 부식 산성 분출",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "화염 변종 패시브: 공격력 +15%, 피해 증가 +10%.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_DMG_BONUS",
-					"multiplier": 0.1,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_palette_fire",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[변종] 작열의 기운",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "빙결 변종 패시브: 방어력 +20%, 가시 피해 반사 +15%.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_DEF",
-					"multiplier": 0.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "REFLECT",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_palette_ice",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[변종] 서리 외피",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "바람 변종 패시브: 속도 +25%, 치명타 확률 +10%.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_SPEED",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_CRIT_RATE",
-					"multiplier": 0.1,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_palette_wind",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[변종] 질풍 가속",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "물 변종 패시브: 보호막 +1.0x 및 피해 감소 +10%.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "SHIELD",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "DMG_REDUCE",
-					"multiplier": 0.1,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_palette_water",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[변종] 심해 유체",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "대지 변종 패시브: 방어력 +35%, 피해 감소 +10%.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_DEF",
-					"multiplier": 0.35,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "DMG_REDUCE",
-					"multiplier": 0.1,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_palette_earth",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[변종] 암반 갑각",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "번개 변종 패시브: 속도 +15%, 방어 관통 +20%.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_SPEED",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_ARMOR_PEN",
-					"multiplier": 0.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_palette_lightning",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[변종] 뇌전 과부하",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "빛 변종 패시브: 강력한 보호막 +1.4x 및 공격력 +10%.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "SHIELD",
-					"multiplier": 1.4,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.1,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_palette_light",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[변종] 성광 결계",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "어둠 변종 패시브: 최종 피해 +12%, 치명타 피해 +25%.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_FINAL_DMG",
-					"multiplier": 0.12,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_CRIT_DMG",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_palette_dark",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[변종] 공허 침식",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "척후병 없이도 던전 탐색 시야 반경을 +1칸 넓혀주는 공용 정찰 패시브입니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "VISION_UP",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_passive_falcon_sight",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[공용 패시브] 천리안 관측",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "척후병을 대체해 기탐사 구역의 매복 위험을 사전에 감지(DANGER_SENSE)합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DANGER_SENSE",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_passive_danger_intuition",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[공용 패시브] 위험 직감",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "암살자·의적용 공용 패시브: 매복 사전 감지(DANGER_SENSE) 및 치명타 피해 +20%.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DANGER_SENSE",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_CRIT_DMG",
-					"multiplier": 0.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_passive_shadow_cloak",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[공용 패시브] 그림자 은신술",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "포격수·마검사용 공용 패시브: 방어 관통 +18% 및 피해 증가 +10%.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_ARMOR_PEN",
-					"multiplier": 0.18,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_DMG_BONUS",
-					"multiplier": 0.1,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_passive_siege_artillery",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[공용 패시브] 중갑 파쇄 탄두",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "선봉·보조용 공용 패시브: 전투 시작 시 아군 전원 공격력 +10% 및 치명타 +6%.",
-			"effects": [
-				{
-					"duration": 3.0,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.1,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 3.0,
-					"effect_type": "BUFF_CRIT_RATE",
-					"multiplier": 0.06,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_passive_tactical_banner",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[공용 패시브] 선봉 군기 지휘",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "중장·의료용 공용 패시브: 아군 전체 방어력 +12% 및 초기 보호막 +0.7x.",
-			"effects": [
-				{
-					"duration": 3.0,
-					"effect_type": "BUFF_DEF",
-					"multiplier": 0.12,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 3.0,
-					"effect_type": "SHIELD",
-					"multiplier": 0.7,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_passive_aegis_prayer",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[공용 패시브] 성역 수호 기도",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AP",
-			"description": "주둔 아군의 방어력을 +15% 상승시킵니다.",
-			"effects": [
-				{
-					"duration": 2.5,
-					"effect_type": "BUFF_DEF",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_tower_sanctuary_blessing",
-			"is_passive": false,
-			"mana_cost": 0,
-			"name": "성역 가호 파동",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AP",
-			"description": "적에게 화상과 방어력 감소(DEF_DOWN)를 동시에 부여합니다.",
-			"effects": [
-				{
-					"duration": 3.0,
-					"effect_type": "BURN",
-					"multiplier": 0.35,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "AOE_LARGE"
-				},
-				{
-					"duration": 3.0,
-					"effect_type": "DEF_DOWN",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "AOE_LARGE"
-				}
-			],
-			"id": "skill_tower_acid_oil",
-			"is_passive": false,
-			"mana_cost": 0,
-			"name": "맹화 유황 부식탄",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "주둔 아군의 공격력 +18% 및 공격 속도 +12%를 2.5초간 부여합니다.",
-			"effects": [
-				{
-					"duration": 2.5,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.18,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 2.5,
-					"effect_type": "BUFF_SPEED",
-					"multiplier": 0.12,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_tower_war_horn",
-			"is_passive": false,
-			"mana_cost": 0,
-			"name": "진격 전술 공명",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AP",
-			"description": "전장 전체 적에게 2초간 감전(받는 피해 +10%)을 부여합니다.",
-			"effects": [
-				{
-					"duration": 2.0,
-					"effect_type": "SHOCK",
-					"multiplier": 0.1,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ENEMIES"
-				}
-			],
-			"id": "skill_tower_storm_shock",
-			"is_passive": false,
-			"mana_cost": 0,
-			"name": "[타워 효과] 천공 감전 파동",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0,
-			"damage_type": "AP",
-			"description": "장비 패시브: 매 턴 마나(MP) 재생량이 +4 증가합니다.",
-			"effects": [
-				{
-					"duration": 99,
-					"effect_type": "BUFF_MANA_REGEN",
-					"multiplier": 4.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_passive_mana_flow",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "마력 순환 (패시브)",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 3.0,
-			"damage_type": "AD",
-			"description": "후열을 기습해 1.35배 물리 피해를 주고 방어 관통과 치명타율 보너스를 얻습니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.35,
-					"skill_bonus_armor_pen": 0.2,
-					"skill_bonus_crit_rate": 0.2,
-					"target_scope": "SINGLE_BACK"
-				}
-			],
-			"id": "skill_enemy_ambush",
-			"is_passive": false,
-			"mana_cost": 0,
-			"name": "심연 기습 돌진",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 3.0,
-			"damage_type": "AP",
-			"description": "아군 가로열에 저주 마력 피해(1.1배)를 주고 2턴간 침묵을 부여합니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.1,
-					"skill_bonus_armor_pen": 0.1,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ROW"
-				},
-				{
-					"duration": 2.0,
-					"effect_type": "SILENCE",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ROW"
-				}
-			],
-			"id": "skill_enemy_silence",
-			"is_passive": false,
-			"mana_cost": 0,
-			"name": "침묵의 저주 파동",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 4.0,
-			"damage_type": "AP",
-			"description": "전장에 화염 지옥을 불러 아군 전체에 1.35배 마법 피해와 3턴 화상을 입힙니다.",
-			"effects": [
-				{
-					"duration": 0.0,
-					"effect_type": "DAMAGE",
-					"multiplier": 1.35,
-					"skill_bonus_armor_pen": 0.15,
-					"skill_bonus_crit_rate": 0.1,
-					"target_scope": "ALL_ENEMIES"
-				},
-				{
-					"duration": 3.0,
-					"effect_type": "BURN",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ENEMIES"
-				}
-			],
-			"id": "skill_enemy_inferno",
-			"is_passive": false,
-			"mana_cost": 0,
-			"name": "홍련 지옥불",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "[기데온 고유 패시브] 전투 시작 시 자신에게 공격력 1.6배 보호막과 방어력 +25%를 부여합니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "SHIELD",
-					"multiplier": 1.6,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_DEF",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_passive_gideon_bulwark",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[고유] 불굴의 성벽",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AP",
-			"description": "[세라피나 고유 패시브] 전투 시작 시 아군 전체에 보호막(0.8배)과 방어력 +14% 가호를 부여합니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "SHIELD",
-					"multiplier": 0.8,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_DEF",
-					"multiplier": 0.14,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_passive_seraphina_vow",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[고유] 여명의 가호",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "[벨라 고유 패시브] 던전 매복 위험을 사전 감지(DANGER_SENSE)하고 전투 시 치명타 피해 +25%, 방어 관통 +15%를 얻습니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "DANGER_SENSE",
-					"multiplier": 1.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_CRIT_DMG",
-					"multiplier": 0.25,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_ARMOR_PEN",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_passive_vela_shadowmark",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[고유] 암영의 표식",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AD",
-			"description": "벨라가 전용 쌍단검을 장비하면 전투 시작 시 치명타 확률 +18%, 속도 +20%가 적용됩니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_CRIT_RATE",
-					"multiplier": 0.18,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_SPEED",
-					"multiplier": 0.2,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "SELF"
-				}
-			],
-			"id": "skill_res_vela_eclipse",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[전용 공명] 월식의 그림자",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AP",
-			"description": "[실비아 고유 패시브] 전투 시작 시 아군 전체의 마나 재생을 +4, 최종 피해를 +12% 증폭시킵니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_MANA_REGEN",
-					"multiplier": 4.0,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_FINAL_DMG",
-					"multiplier": 0.12,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_passive_silvia_catalyst",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[고유] 현자의 촉매",
-			"required_aptitudes": {}
-		},
-		{
-			"cooldown": 0.0,
-			"damage_type": "AP",
-			"description": "실비아가 전용 증류병을 들면 전투 시작 시 아군 전체 공격력 +15%, 치명타율 +15%가 적용됩니다.",
-			"effects": [
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_ATK",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				},
-				{
-					"duration": 99.0,
-					"effect_type": "BUFF_CRIT_RATE",
-					"multiplier": 0.15,
-					"skill_bonus_armor_pen": 0.0,
-					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "ALL_ALLIES"
-				}
-			],
-			"id": "skill_res_silvia_alembic",
-			"is_passive": true,
-			"mana_cost": 0,
-			"name": "[전용 공명] 현자의 연성",
-			"required_aptitudes": {}
-		}
-	],
-	"version": 1.0
+    "version":  1.0,
+    "skills":  [
+                   {
+                       "id":  "skill_fire_slash",
+                       "name":  "화염 강타",
+                       "description":  "전열 적에게 1.8배 화염 피해를 입히고 2턴간 화상 피해를 부여합니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "HYBRID",
+                       "element":  "FIRE",
+                       "mana_cost":  22,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "arcane":  20,
+                                                  "martial":  45
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.8,
+                                           "skill_bonus_armor_pen":  0.2,
+                                           "skill_bonus_crit_rate":  0.25,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "BURN",
+                                           "multiplier":  0.5,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_shield_bash",
+                       "name":  "방패 강타",
+                       "description":  "전열 적을 가격해 1턴간 기절시키고, 자신에게 공격력 1.5배 보호막과 2턴 도발(TAUNT)을 부여합니다.",
+                       "cooldown":  3.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  18,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "guard":  45,
+                                                  "martial":  30
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.3,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       },
+                                       {
+                                           "duration":  1.0,
+                                           "effect_type":  "STUN",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "SHIELD",
+                                           "multiplier":  1.5,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "TAUNT",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_armor_pierce",
+                       "name":  "방진 관통",
+                       "description":  "대상 열 전체를 관통 공격하고 방어력을 35% 감소시킵니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  24,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "martial":  55
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.4,
+                                           "skill_bonus_armor_pen":  0.35,
+                                           "skill_bonus_crit_rate":  0.15,
+                                           "target_scope":  "ROW"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "DEF_DOWN",
+                                           "multiplier":  0.35,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ROW"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_snipe_back",
+                       "name":  "후방 저격",
+                       "description":  "전선을 넘어 적 후열을 직접 저격합니다. 높은 치명타 확률과 방어관통을 가집니다.",
+                       "cooldown":  3.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  20,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "martial":  48,
+                                                  "tactics":  35
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.9,
+                                           "skill_bonus_armor_pen":  0.4,
+                                           "skill_bonus_crit_rate":  0.5,
+                                           "target_scope":  "SINGLE_BACK"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_frost_nova",
+                       "name":  "서리 폭발",
+                       "description":  "모든 적에게 1.1배 냉기 피해를 입히고 속도를 30% 감속시킵니다.",
+                       "cooldown":  3.0,
+                       "damage_type":  "AP",
+                       "element":  "ICE",
+                       "mana_cost":  26,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "arcane":  55
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.1,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.1,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "SLOW",
+                                           "multiplier":  0.3,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_holy_blessing",
+                       "name":  "성스러운 축복",
+                       "description":  "모든 아군의 체력을 회복하고 공격력과 방어력을 2턴간 증가시킵니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AP",
+                       "element":  "LIGHT",
+                       "mana_cost":  22,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "faith":  48
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "HEAL",
+                                           "multiplier":  1.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "BUFF_DEF",
+                                           "multiplier":  0.3,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_poison_alchemy",
+                       "name":  "맹독과 광분",
+                       "description":  "적 전체에 최대 체력 비례 독을 부여하고 아군 전체의 치명타와 최종 피해를 강화합니다.",
+                       "cooldown":  3.0,
+                       "damage_type":  "AP",
+                       "element":  "NONE",
+                       "mana_cost":  24,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "arcane":  48,
+                                                  "tactics":  52
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "POISON",
+                                           "multiplier":  0.12,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "BUFF_CRIT_RATE",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "BUFF_FINAL_DMG",
+                                           "multiplier":  0.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_flame_aura",
+                       "name":  "불꽃의 투지",
+                       "description":  "자신의 공격력과 치명타 확률을 강화하고 전열 적을 강타합니다.",
+                       "cooldown":  3.0,
+                       "damage_type":  "HYBRID",
+                       "element":  "FIRE",
+                       "mana_cost":  24,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "martial":  40,
+                                                  "tactics":  40
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.3,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "BUFF_CRIT_RATE",
+                                           "multiplier":  0.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.35,
+                                           "skill_bonus_armor_pen":  0.1,
+                                           "skill_bonus_crit_rate":  0.15,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_sanctuary_ward",
+                       "name":  "성역의 방벽",
+                       "description":  "모든 아군에게 보호막과 2턴간 호위(GUARD)·행동 속도 +20%를 부여합니다.",
+                       "cooldown":  3.0,
+                       "damage_type":  "AP",
+                       "element":  "LIGHT",
+                       "mana_cost":  26,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "faith":  45,
+                                                  "guard":  35
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "SHIELD",
+                                           "multiplier":  1.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "GUARD",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "BUFF_SPEED",
+                                           "multiplier":  0.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_arcane_bolt",
+                       "name":  "비전 연쇄탄",
+                       "description":  "대상 열 전체에 1.45배 마법 피해를 입히고 방어력을 25% 감소시킵니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AP",
+                       "element":  "NONE",
+                       "mana_cost":  18,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "arcane":  42
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.45,
+                                           "skill_bonus_armor_pen":  0.25,
+                                           "skill_bonus_crit_rate":  0.15,
+                                           "target_scope":  "ROW"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "DEF_DOWN",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ROW"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_acid_flask",
+                       "name":  "부식 산성병",
+                       "description":  "전열 적에게 산성 피해를 입혀 방어력을 40%, 공격력을 30% 낮추고 속도를 감속시킵니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AP",
+                       "element":  "WATER",
+                       "mana_cost":  22,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "arcane":  38,
+                                                  "tactics":  48
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.35,
+                                           "skill_bonus_armor_pen":  0.2,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "DEF_DOWN",
+                                           "multiplier":  0.4,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "ATK_DOWN",
+                                           "multiplier":  0.3,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "SLOW",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_ult_absolute_zero",
+                       "name":  "절대영도",
+                       "description":  "[궁극기] 모든 적에게 2.1배 냉기 피해를 입히고 1턴간 빙결(기절) 및 감속시킵니다.",
+                       "cooldown":  5.0,
+                       "damage_type":  "AP",
+                       "element":  "ICE",
+                       "mana_cost":  55,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "arcane":  75
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  2.1,
+                                           "skill_bonus_armor_pen":  0.3,
+                                           "skill_bonus_crit_rate":  0.25,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       },
+                                       {
+                                           "duration":  1.0,
+                                           "effect_type":  "STUN",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       },
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "SLOW",
+                                           "multiplier":  0.4,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_ult_philosopher_elixir",
+                       "name":  "현자의 비약",
+                       "description":  "[궁극기] 적 전체에 고농도 맹독을 살포하고 아군 전체를 회복 및 대폭 강화합니다.",
+                       "cooldown":  5.0,
+                       "damage_type":  "AP",
+                       "element":  "NONE",
+                       "mana_cost":  50,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "faith":  65,
+                                                  "tactics":  50
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "POISON",
+                                           "multiplier":  0.18,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       },
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "HEAL",
+                                           "multiplier":  1.4,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.3,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "BUFF_FINAL_DMG",
+                                           "multiplier":  0.3,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_ult_radiant_nova",
+                       "name":  "창공의 뇌신 섬광",
+                       "description":  "[궁극기 · 발키리 고유] 천공에서 낙뢰 폭풍을 내려 적 전체에 2.15배 번개 피해를 입히고 감전(방감)·기절을 가하며 아군 속도를 상승시킵니다.",
+                       "cooldown":  5.0,
+                       "damage_type":  "AD",
+                       "element":  "LIGHTNING",
+                       "mana_cost":  50,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "martial":  50
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  2.15,
+                                           "skill_bonus_armor_pen":  0.25,
+                                           "skill_bonus_crit_rate":  0.3,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "DEF_DOWN",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "BUFF_SPEED_FLAT",
+                                           "multiplier":  5.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_ult_solaris_judgement",
+                       "name":  "홍련 태양의 심판",
+                       "description":  "[궁극기 · 레온 고유] 성검 솔라리스를 해방해 적 전열·십자에 2.35배 화염 일섬과 화상을 입히고 자신에게 두터운 보호막과 공격력 상승을 부여합니다.",
+                       "cooldown":  5.0,
+                       "damage_type":  "AP",
+                       "element":  "FIRE",
+                       "mana_cost":  50,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "arcane":  50
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  2.35,
+                                           "skill_bonus_armor_pen":  0.35,
+                                           "skill_bonus_crit_rate":  0.25,
+                                           "target_scope":  "CROSS"
+                                       },
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "BURN",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "CROSS"
+                                       },
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "SHIELD",
+                                           "multiplier":  1.5,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.35,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_ult_abyssal_eclipse",
+                       "name":  "심연의 일식 붕괴",
+                       "description":  "[궁극기 · 모로스 고유] 심연의 별빛을 붕괴시켜 적 전체에 2.2배 암흑 피해를 가하고 방어력 감소 및 1턴 침묵을 강제합니다.",
+                       "cooldown":  5.0,
+                       "damage_type":  "AP",
+                       "element":  "DARK",
+                       "mana_cost":  50,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "arcane":  50
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  2.2,
+                                           "skill_bonus_armor_pen":  0.4,
+                                           "skill_bonus_crit_rate":  0.2,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       },
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "DEF_DOWN",
+                                           "multiplier":  0.3,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       },
+                                       {
+                                           "duration":  1.0,
+                                           "effect_type":  "SILENCE",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_knight_oath",
+                       "name":  "[패시브] 불꽃 기사의 맹세",
+                       "description":  "전투 시작 시 자신의 공격력을 15%, 피해량을 15% 강화합니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "FIRE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_DMG_BONUS",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_guardian_shield",
+                       "name":  "[패시브] 강철 수호 결계",
+                       "description":  "전투 시작 시 자신에게 공격력 1.5배 보호막을 생성하고 방어력을 20% 높입니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "SHIELD",
+                                           "multiplier":  1.5,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_DEF",
+                                           "multiplier":  0.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_arcane_resonance",
+                       "name":  "[패시브] 비전 공명",
+                       "description":  "전투 시작 시 아군 전체의 속도를 15% 높이고 자신의 최종 피해를 15% 증폭시킵니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AP",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_SPEED",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_FINAL_DMG",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_sniper_focus",
+                       "name":  "[패시브] 매의 눈",
+                       "description":  "전투 시작 시 자신의 치명타 확률 15%, 방어관통 20%가 영구 증가합니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_CRIT_RATE",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_ARMOR_PEN",
+                                           "multiplier":  0.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_res_leon_crimson",
+                       "name":  "[전용 공명] 홍련 각성",
+                       "description":  "레온이 전용 성검을 쥐면 전투 시작 시 치명타 피해 +35%, 최종 피해 +20%가 적용됩니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "HYBRID",
+                       "element":  "FIRE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_CRIT_DMG",
+                                           "multiplier":  0.35,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_FINAL_DMG",
+                                           "multiplier":  0.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_res_elena_eternity",
+                       "name":  "[전용 공명] 영원한 설원",
+                       "description":  "엘레나가 전용 지팡이를 들면 전투 시작 시 아군 전체 피해 +15%, 본인 치명타율 +20%가 적용됩니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AP",
+                       "element":  "ICE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_DMG_BONUS",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_CRIT_RATE",
+                                           "multiplier":  0.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_res_seraphina_grace",
+                       "name":  "[전용 공명] 성녀의 성가",
+                       "description":  "세라피나가 전용 성배를 들면 전투 시작 시 아군 전체에 보호막(1.4배)과 공격력 +15%를 부여합니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AP",
+                       "element":  "LIGHT",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "SHIELD",
+                                           "multiplier":  1.4,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_res_gideon_bastion",
+                       "name":  "[전용 공명] 불멸의 방벽",
+                       "description":  "기데온이 전용 대방패를 들면 전투 시작 시 보호막(2.2배)과 방어력 +35%를 얻습니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "EARTH",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "SHIELD",
+                                           "multiplier":  2.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_DEF",
+                                           "multiplier":  0.35,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_thorns",
+                       "name":  "[적 패시브] 가시 갑옷",
+                       "description":  "피격 시 입은 피해의 25%를 공격자에게 반사합니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "REFLECT",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_volatile",
+                       "name":  "[적 패시브] 불안정 자폭 핵",
+                       "description":  "사망 시 폭발하여 대상 진영에 공격력의 120% 피해를 입힙니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "EXPLODE_ON_DEATH",
+                                           "multiplier":  1.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_warcry_aura",
+                       "name":  "[적 패시브] 군단의 포효",
+                       "description":  "전투 시작 시 모든 적 아군의 속도를 25%, 공격력을 15% 상승시킵니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_SPEED",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_pierce_fang",
+                       "name":  "[적 패시브] 공성 철갑 송곳니",
+                       "description":  "방어 관통 35% 및 추가 피해 15%를 얻습니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_ARMOR_PEN",
+                                           "multiplier":  0.35,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_DMG_BONUS",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_cleave",
+                       "name":  "전열 횡베기",
+                       "description":  "아군 전열 1열 전체에 1.35배 피해를 입힙니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.35,
+                                           "skill_bonus_armor_pen":  0.1,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ROW"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_abyss_cross",
+                       "name":  "심연 십자 파멸",
+                       "description":  "십자 범위(CROSS)로 1.4배 암흑 피해를 입히고 방어력을 25% 감소시킵니다.",
+                       "cooldown":  3.0,
+                       "damage_type":  "AD",
+                       "element":  "DARK",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.4,
+                                           "skill_bonus_armor_pen":  0.2,
+                                           "skill_bonus_crit_rate":  0.15,
+                                           "target_scope":  "CROSS"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "DEF_DOWN",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "CROSS"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_aoe_meteor_2x2",
+                       "name":  "유성 2x2 폭격",
+                       "description":  "2x2 사각형 범위 적들에게 1.5배 피해와 2턴 화상을 부여합니다.",
+                       "cooldown":  3.0,
+                       "damage_type":  "AP",
+                       "element":  "FIRE",
+                       "mana_cost":  32,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "arcane":  65
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.5,
+                                           "skill_bonus_armor_pen":  0.1,
+                                           "skill_bonus_crit_rate":  0.15,
+                                           "target_scope":  "SQUARE_2X2"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "BURN",
+                                           "multiplier":  0.4,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SQUARE_2X2"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_aoe_pierce_col",
+                       "name":  "직선 관통 섬광",
+                       "description":  "세로 1열(COLUMN) 전체를 관통해 1.45배 피해를 입힙니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  28,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "martial":  55,
+                                                  "tactics":  45
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.45,
+                                           "skill_bonus_armor_pen":  0.3,
+                                           "skill_bonus_crit_rate":  0.2,
+                                           "target_scope":  "COLUMN"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_tower_frost_slow",
+                       "name":  "[타워 효과] 서리 결빙탄",
+                       "description":  "소형 광역 내 적들의 이동 및 공격 속도를 35% 감속시킵니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AP",
+                       "element":  "ICE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "SLOW",
+                                           "multiplier":  0.35,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "AOE_SMALL"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_tower_flame_burn",
+                       "name":  "[타워 효과] 작렬 화염탄",
+                       "description":  "대형 광역 내 적들에게 3초간 강력한 지속 화상 피해를 입힙니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AP",
+                       "element":  "FIRE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "BURN",
+                                           "multiplier":  0.7,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "AOE_LARGE"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_tower_shatter_def",
+                       "name":  "[타워 효과] 파쇄 철갑탄",
+                       "description":  "명중한 적의 방어력을 35% 감소시킵니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "DEF_DOWN",
+                                           "multiplier":  0.35,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_storm_barrage",
+                       "name":  "폭풍 일제 관통",
+                       "description":  "세로 1열(COLUMN) 적 전체에 번개 화살을 퍼붓고 2턴간 감속을 부여합니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AD",
+                       "element":  "LIGHTNING",
+                       "mana_cost":  28,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "martial":  58,
+                                                  "tactics":  45
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.6,
+                                           "skill_bonus_armor_pen":  0.25,
+                                           "skill_bonus_crit_rate":  0.3,
+                                           "target_scope":  "COLUMN"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "SLOW",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "COLUMN"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_eclipse_burst",
+                       "name":  "일식 십자 붕괴",
+                       "description":  "십자 범위(CROSS) 적에게 1.75배 암흑 마법 피해를 입히고 방어력을 30% 감소시킵니다.",
+                       "cooldown":  3.0,
+                       "damage_type":  "AP",
+                       "element":  "DARK",
+                       "mana_cost":  30,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "arcane":  60,
+                                                  "tactics":  40
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.75,
+                                           "skill_bonus_armor_pen":  0.3,
+                                           "skill_bonus_crit_rate":  0.2,
+                                           "target_scope":  "CROSS"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "DEF_DOWN",
+                                           "multiplier":  0.3,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "CROSS"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_res_camilla_storm",
+                       "name":  "[전용 공명] 뇌신의 가호",
+                       "description":  "카밀라가 뇌신궁을 들면 전투 시작 시 아군 전체 속도 +20%, 치명타율 +25%가 적용됩니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "LIGHTNING",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_SPEED",
+                                           "multiplier":  0.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_CRIT_RATE",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_res_moros_eclipse",
+                       "name":  "[전용 공명] 심연의 계약",
+                       "description":  "모로스가 일식 마도서를 들면 아군 전체 공격력 +18%, 본인 최종 피해 +25%를 얻습니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AP",
+                       "element":  "DARK",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.18,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_FINAL_DMG",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_spear_drag",
+                       "name":  "투창 견인",
+                       "description":  "적 후열(SINGLE_BACK)을 꿰뚫어 1.55배 피해를 입히고 아군 쪽(전열 방향)으로 강제 견인(PULL_FRONT)합니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  20,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "martial":  42,
+                                                  "tactics":  45
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.55,
+                                           "skill_bonus_armor_pen":  0.2,
+                                           "skill_bonus_crit_rate":  0.15,
+                                           "target_scope":  "SINGLE_BACK"
+                                       },
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "PULL_FRONT",
+                                           "multiplier":  2.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_BACK"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_shield_charge_push",
+                       "name":  "철벽 밀치기",
+                       "description":  "대형 방패로 적 전열을 강타해 1.35배 피해를 입히며 뒤(PUSH_BACK)로 밀어내고, 자신에게 보호막과 도발(TAUNT)을 부여합니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  22,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "guard":  50,
+                                                  "tactics":  35
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.35,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.05,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       },
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "PUSH_BACK",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "SHIELD",
+                                           "multiplier":  0.8,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "TAUNT",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_shadow_step_swap",
+                       "name":  "그림자 교란습",
+                       "description":  "적에게 1.5배 치명 암습 피해를 입히고 대상을 2턴간 침묵(SILENCE)시킨 뒤 진형 위치를 맞교환(SWAP_POS)합니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AD",
+                       "element":  "DARK",
+                       "mana_cost":  22,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "martial":  35,
+                                                  "tactics":  52
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.5,
+                                           "skill_bonus_armor_pen":  0.25,
+                                           "skill_bonus_crit_rate":  0.25,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "SILENCE",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       },
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "SWAP_POS",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_gale_scatter",
+                       "name":  "폭풍 진형 파쇄",
+                       "description":  "거센 돌풍으로 적 전체(ALL_ENEMIES)에게 1.25배 바람 피해를 입히고 진형을 뒤섞으며(SHUFFLE_POS) 행동 순서를 지연시킵니다.",
+                       "cooldown":  3.0,
+                       "damage_type":  "AD",
+                       "element":  "WIND",
+                       "mana_cost":  24,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+                                                  "martial":  40,
+                                                  "tactics":  45
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.25,
+                                           "skill_bonus_armor_pen":  0.1,
+                                           "skill_bonus_crit_rate":  0.15,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       },
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "SHUFFLE_POS",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       },
+                                       {
+                                           "duration":  1.0,
+                                           "effect_type":  "ACTION_DELAY",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_hook_pull",
+                       "name":  "[적] 사슬 갈고리 견인",
+                       "description":  "아군 후열(SINGLE_BACK)의 딜러·힐러를 갈고리로 낚아채 피해를 주며 전열로 강제 견인(PULL_FRONT)합니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.3,
+                                           "skill_bonus_armor_pen":  0.15,
+                                           "skill_bonus_crit_rate":  0.1,
+                                           "target_scope":  "SINGLE_BACK"
+                                       },
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "PULL_FRONT",
+                                           "multiplier":  2.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_BACK"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_ram_push",
+                       "name":  "[적] 공성 충각 밀어내기",
+                       "description":  "전열 아군을 육중한 몸으로 들이받아 1.4배 피해를 주며 후방으로 밀어내(PUSH_BACK) 전선을 붕괴시킵니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.4,
+                                           "skill_bonus_armor_pen":  0.1,
+                                           "skill_bonus_crit_rate":  0.05,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       },
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "PUSH_BACK",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_FRONT"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_chaos_howl",
+                       "name":  "[적] 왜곡의 포효",
+                       "description":  "차원의 포효로 아군 전원에게 암흑 피해를 입히고 진형 배치를 무작위로 뒤섞습니다(SHUFFLE_POS).",
+                       "cooldown":  3.0,
+                       "damage_type":  "AD",
+                       "element":  "DARK",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.05,
+                                           "skill_bonus_armor_pen":  0.1,
+                                           "skill_bonus_crit_rate":  0.1,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       },
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "SHUFFLE_POS",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_eagle_eye",
+                       "name":  "매의 눈 (탐색 패시브)",
+                       "description":  "척후 정찰 훈련으로 던전 탐색 시야 반경을 +1칸 넓히고(VISION_UP) 기탐사 방의 매복 위험을 사전에 감지(DANGER_SENSE)합니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "VISION_UP",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DANGER_SENSE",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_preacher_hymn",
+                       "name":  "[적] 교단 광신 성가",
+                       "description":  "부상 입은 적 아군을 치유하고 아군 전체의 공격력을 2턴간 강화합니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AP",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "HEAL",
+                                           "multiplier":  1.35,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SINGLE_ALLY"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_acid_spit",
+                       "name":  "[적] 부식 산성 분출",
+                       "description":  "강력한 산성 포자를 분출해 맹독(POISON)과 방어력 약화(DEF_DOWN)를 동시에 입힙니다.",
+                       "cooldown":  2.0,
+                       "damage_type":  "AP",
+                       "element":  "WATER",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.05,
+                                           "skill_bonus_armor_pen":  0.15,
+                                           "skill_bonus_crit_rate":  0.05,
+                                           "target_scope":  "ROW"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "POISON",
+                                           "multiplier":  0.08,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ROW"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "DEF_DOWN",
+                                           "multiplier":  0.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ROW"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_palette_fire",
+                       "name":  "[변종] 작열의 기운",
+                       "description":  "화염 변종 패시브: 공격력 +15%, 피해 증가 +10%.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "FIRE",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_DMG_BONUS",
+                                           "multiplier":  0.1,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_palette_ice",
+                       "name":  "[변종] 서리 외피",
+                       "description":  "빙결 변종 패시브: 방어력 +20%, 가시 피해 반사 +15%.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "ICE",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_DEF",
+                                           "multiplier":  0.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "REFLECT",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_palette_wind",
+                       "name":  "[변종] 질풍 가속",
+                       "description":  "바람 변종 패시브: 속도 +25%, 치명타 확률 +10%.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "WIND",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_SPEED",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_CRIT_RATE",
+                                           "multiplier":  0.1,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_palette_water",
+                       "name":  "[변종] 심해 유체",
+                       "description":  "물 변종 패시브: 보호막 +1.0x 및 피해 감소 +10%.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "WATER",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "SHIELD",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "DMG_REDUCE",
+                                           "multiplier":  0.1,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_palette_earth",
+                       "name":  "[변종] 암반 갑각",
+                       "description":  "대지 변종 패시브: 방어력 +35%, 피해 감소 +10%.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "EARTH",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_DEF",
+                                           "multiplier":  0.35,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "DMG_REDUCE",
+                                           "multiplier":  0.1,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_palette_lightning",
+                       "name":  "[변종] 뇌전 과부하",
+                       "description":  "번개 변종 패시브: 속도 +15%, 방어 관통 +20%.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "LIGHTNING",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_SPEED",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_ARMOR_PEN",
+                                           "multiplier":  0.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_palette_light",
+                       "name":  "[변종] 성광 결계",
+                       "description":  "빛 변종 패시브: 강력한 보호막 +1.4x 및 공격력 +10%.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "LIGHT",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "SHIELD",
+                                           "multiplier":  1.4,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.1,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_palette_dark",
+                       "name":  "[변종] 공허 침식",
+                       "description":  "어둠 변종 패시브: 최종 피해 +12%, 치명타 피해 +25%.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "DARK",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_FINAL_DMG",
+                                           "multiplier":  0.12,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_CRIT_DMG",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_falcon_sight",
+                       "name":  "[공용 패시브] 천리안 관측",
+                       "description":  "척후병 없이도 던전 탐색 시야 반경을 +1칸 넓혀주는 공용 정찰 패시브입니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "VISION_UP",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_danger_intuition",
+                       "name":  "[공용 패시브] 위험 직감",
+                       "description":  "척후병을 대체해 기탐사 구역의 매복 위험을 사전에 감지(DANGER_SENSE)합니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DANGER_SENSE",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_shadow_cloak",
+                       "name":  "[공용 패시브] 그림자 은신술",
+                       "description":  "암살자·의적용 공용 패시브: 매복 사전 감지(DANGER_SENSE) 및 치명타 피해 +20%.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DANGER_SENSE",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_CRIT_DMG",
+                                           "multiplier":  0.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_siege_artillery",
+                       "name":  "[공용 패시브] 중갑 파쇄 탄두",
+                       "description":  "포격수·마검사용 공용 패시브: 방어 관통 +18% 및 피해 증가 +10%.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_ARMOR_PEN",
+                                           "multiplier":  0.18,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_DMG_BONUS",
+                                           "multiplier":  0.1,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_tactical_banner",
+                       "name":  "[공용 패시브] 선봉 군기 지휘",
+                       "description":  "선봉·보조용 공용 패시브: 전투 시작 시 아군 전원 공격력 +10% 및 치명타 +6%.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.1,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "BUFF_CRIT_RATE",
+                                           "multiplier":  0.06,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_aegis_prayer",
+                       "name":  "[공용 패시브] 성역 수호 기도",
+                       "description":  "중장·의료용 공용 패시브: 아군 전체 방어력 +12% 및 초기 보호막 +0.7x.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "LIGHT",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "BUFF_DEF",
+                                           "multiplier":  0.12,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "SHIELD",
+                                           "multiplier":  0.7,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_tower_sanctuary_blessing",
+                       "name":  "성역 가호 파동",
+                       "description":  "주둔 아군의 방어력을 +15% 상승시킵니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AP",
+                       "element":  "LIGHT",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  2.5,
+                                           "effect_type":  "BUFF_DEF",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_tower_acid_oil",
+                       "name":  "맹화 유황 부식탄",
+                       "description":  "적에게 화상과 방어력 감소(DEF_DOWN)를 동시에 부여합니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AP",
+                       "element":  "FIRE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "BURN",
+                                           "multiplier":  0.35,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "AOE_LARGE"
+                                       },
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "DEF_DOWN",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "AOE_LARGE"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_tower_war_horn",
+                       "name":  "진격 전술 공명",
+                       "description":  "주둔 아군의 공격력 +18% 및 공격 속도 +12%를 2.5초간 부여합니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  2.5,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.18,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  2.5,
+                                           "effect_type":  "BUFF_SPEED",
+                                           "multiplier":  0.12,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_tower_storm_shock",
+                       "name":  "[타워 효과] 천공 감전 파동",
+                       "description":  "전장 전체 적에게 2초간 감전(받는 피해 +10%)을 부여합니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AP",
+                       "element":  "LIGHTNING",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "SHOCK",
+                                           "multiplier":  0.1,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_mana_flow",
+                       "name":  "마력 순환 (패시브)",
+                       "description":  "장비 패시브: 매 턴 마나(MP) 재생량이 +4 증가합니다.",
+                       "cooldown":  0,
+                       "damage_type":  "AP",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99,
+                                           "effect_type":  "BUFF_MANA_REGEN",
+                                           "multiplier":  4.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_ambush",
+                       "name":  "심연 기습 돌진",
+                       "description":  "후열을 기습해 1.35배 물리 피해를 주고 방어 관통과 치명타율 보너스를 얻습니다.",
+                       "cooldown":  3.0,
+                       "damage_type":  "AD",
+                       "element":  "DARK",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.35,
+                                           "skill_bonus_armor_pen":  0.2,
+                                           "skill_bonus_crit_rate":  0.2,
+                                           "target_scope":  "SINGLE_BACK"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_silence",
+                       "name":  "침묵의 저주 파동",
+                       "description":  "아군 가로열에 저주 마력 피해(1.1배)를 주고 2턴간 침묵을 부여합니다.",
+                       "cooldown":  3.0,
+                       "damage_type":  "AP",
+                       "element":  "DARK",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.1,
+                                           "skill_bonus_armor_pen":  0.1,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ROW"
+                                       },
+                                       {
+                                           "duration":  2.0,
+                                           "effect_type":  "SILENCE",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ROW"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_enemy_inferno",
+                       "name":  "홍련 지옥불",
+                       "description":  "전장에 화염 지옥을 불러 아군 전체에 1.35배 마법 피해와 3턴 화상을 입힙니다.",
+                       "cooldown":  4.0,
+                       "damage_type":  "AP",
+                       "element":  "FIRE",
+                       "mana_cost":  0,
+                       "is_passive":  false,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  0.0,
+                                           "effect_type":  "DAMAGE",
+                                           "multiplier":  1.35,
+                                           "skill_bonus_armor_pen":  0.15,
+                                           "skill_bonus_crit_rate":  0.1,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       },
+                                       {
+                                           "duration":  3.0,
+                                           "effect_type":  "BURN",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ENEMIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_gideon_bulwark",
+                       "name":  "[고유] 불굴의 성벽",
+                       "description":  "[기데온 고유 패시브] 전투 시작 시 자신에게 공격력 1.6배 보호막과 방어력 +25%를 부여합니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "EARTH",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "SHIELD",
+                                           "multiplier":  1.6,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_DEF",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_seraphina_vow",
+                       "name":  "[고유] 여명의 가호",
+                       "description":  "[세라피나 고유 패시브] 전투 시작 시 아군 전체에 보호막(0.8배)과 방어력 +14% 가호를 부여합니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AP",
+                       "element":  "LIGHT",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "SHIELD",
+                                           "multiplier":  0.8,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_DEF",
+                                           "multiplier":  0.14,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_vela_shadowmark",
+                       "name":  "[고유] 암영의 표식",
+                       "description":  "[벨라 고유 패시브] 던전 매복 위험을 사전 감지(DANGER_SENSE)하고 전투 시 치명타 피해 +25%, 방어 관통 +15%를 얻습니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "DARK",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "DANGER_SENSE",
+                                           "multiplier":  1.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_CRIT_DMG",
+                                           "multiplier":  0.25,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_ARMOR_PEN",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_res_vela_eclipse",
+                       "name":  "[전용 공명] 월식의 그림자",
+                       "description":  "벨라가 전용 쌍단검을 장비하면 전투 시작 시 치명타 확률 +18%, 속도 +20%가 적용됩니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AD",
+                       "element":  "DARK",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_CRIT_RATE",
+                                           "multiplier":  0.18,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_SPEED",
+                                           "multiplier":  0.2,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "SELF"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_passive_silvia_catalyst",
+                       "name":  "[고유] 현자의 촉매",
+                       "description":  "[실비아 고유 패시브] 전투 시작 시 아군 전체의 마나 재생을 +4, 최종 피해를 +12% 증폭시킵니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AP",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_MANA_REGEN",
+                                           "multiplier":  4.0,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_FINAL_DMG",
+                                           "multiplier":  0.12,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "skill_res_silvia_alembic",
+                       "name":  "[전용 공명] 현자의 연성",
+                       "description":  "실비아가 전용 증류병을 들면 전투 시작 시 아군 전체 공격력 +15%, 치명타율 +15%가 적용됩니다.",
+                       "cooldown":  0.0,
+                       "damage_type":  "AP",
+                       "element":  "NONE",
+                       "mana_cost":  0,
+                       "is_passive":  true,
+                       "required_aptitudes":  {
+
+                                              },
+                       "effects":  [
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_ATK",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       },
+                                       {
+                                           "duration":  99.0,
+                                           "effect_type":  "BUFF_CRIT_RATE",
+                                           "multiplier":  0.15,
+                                           "skill_bonus_armor_pen":  0.0,
+                                           "skill_bonus_crit_rate":  0.0,
+                                           "target_scope":  "ALL_ALLIES"
+                                       }
+                                   ]
+                   }
+               ]
 }

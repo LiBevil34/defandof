@@ -21,6 +21,7 @@ const TOWERS_FILE: String = "towers.json"
 const RESEARCH_FILE: String = "research.json"
 const ITEMS_FILE: String = "items.json"
 const RACES_FILE: String = "races.json"
+const TEMPERAMENTS_FILE: String = "temperaments.json"
 
 const EVENT_CATEGORIES: Array[String] = ["NORMAL", "REBELLION"]
 const EVENT_CATEGORY_LABELS: Dictionary = {
@@ -113,7 +114,14 @@ const STORY_TRIGGER_TYPE_LABELS: Dictionary = {
 }
 
 const DUNGEON_TYPES: Array[String] = ["FIELD_GRID", "MINI_ROGUE"]
-const ENEMY_TYPES: Array[String] = ["NORMAL", "ELITE", "BOSS", "SIEGE"]
+const ENEMY_TYPES: Array[String] = ["NORMAL", "ELITE", "MINIBOSS", "BOSS", "SIEGE"]
+const ENEMY_TIERS: Array[String] = ["NORMAL", "ELITE", "MINIBOSS", "BOSS"]
+const ENEMY_TIER_LABELS: Dictionary = {
+	"NORMAL": "일반 (NORMAL)",
+	"ELITE": "정예 (ELITE)",
+	"MINIBOSS": "중간보스 (MINIBOSS)",
+	"BOSS": "보스 (BOSS)",
+}
 const ENEMY_CATEGORIES: Array[String] = ["MONSTER", "HUMANOID"]
 const ENEMY_CATEGORY_LABELS: Dictionary = {
 	"MONSTER": "괴물형 (MONSTER)",
@@ -437,10 +445,36 @@ var items: Array[Dictionary] = []
 var item_map: Dictionary = {}
 var races: Array[Dictionary] = []
 var race_map: Dictionary = {}
+var temperaments: Array[Dictionary] = []
+var temperament_map: Dictionary = {}
 var class_groups: Array[Dictionary] = []
 var class_group_map: Dictionary = {}
-const DEFAULT_PROMOTION_MIN_LEVELS: Dictionary = {"N": 3, "R": 5, "SR": 8}
-var promotion_min_levels: Dictionary = {"N": 3, "R": 5, "SR": 8}
+const DEFAULT_PROMOTION_MIN_LEVELS: Dictionary = {"N": 6, "R": 11}
+var promotion_min_levels: Dictionary = {"N": 6, "R": 11}
+const DEFAULT_PROMOTION_REQUIREMENTS: Dictionary = {
+	"N": {
+		"min_level": 6,
+		"min_battles": 4,
+		"or_defenses": 1,
+		"gold": 160,
+		"materials": 65,
+		"fine_food": 1,
+		"ap": 1,
+		"require_research": "",
+	},
+	"R": {
+		"min_level": 11,
+		"min_battles": 10,
+		"min_defenses": 2,
+		"or_boss_kills": 1,
+		"gold": 360,
+		"materials": 150,
+		"fine_food": 2,
+		"ap": 1,
+		"require_research": "res_tactical_command_1",
+	},
+}
+var promotion_requirements: Dictionary = {}
 var last_load_summary: Dictionary = {}
 
 
@@ -523,6 +557,10 @@ func get_races_file_path() -> String:
 	return get_data_root_path().path_join(RACES_FILE)
 
 
+func get_temperaments_file_path() -> String:
+	return get_data_root_path().path_join(TEMPERAMENTS_FILE)
+
+
 func ensure_data_directories() -> void:
 	DirAccess.make_dir_recursive_absolute(get_heroes_dir_path())
 	DirAccess.make_dir_recursive_absolute(get_events_dir_path())
@@ -537,6 +575,7 @@ func reload_all_data() -> void:
 		ensure_data_directories()
 	load_elements()
 	load_races()
+	load_temperaments()
 	load_skills()
 	load_equipments()
 	load_classes()
@@ -547,6 +586,7 @@ func reload_all_data() -> void:
 	load_researches()
 	load_items()
 	heroes = _load_json_folder_with_fallback(SUBDIR_HEROES, _normalize_hero)
+	_ensure_class_archetype_heroes()
 	events = _load_json_folder_with_fallback(SUBDIR_EVENTS, _normalize_event)
 	stories = _load_json_folder_with_fallback(SUBDIR_STORIES, _normalize_story)
 	story_map.clear()
@@ -652,6 +692,7 @@ func get_element_info(element_id: String) -> Dictionary:
 
 
 const ELEMENT_ICONS: Dictionary = {
+	"NONE": "◇",
 	"FIRE": "🔥",
 	"ICE": "❄️",
 	"WIND": "🌿",
@@ -663,13 +704,28 @@ const ELEMENT_ICONS: Dictionary = {
 }
 
 
+func normalize_element_id(raw_elem: Variant, allow_none: bool = true) -> String:
+	var key: String = str(raw_elem).strip_edges().to_upper()
+	if key.is_empty() or key == "NONE":
+		if allow_none:
+			return "NONE"
+		return str(elements[0]["id"]) if not elements.is_empty() else "FIRE"
+	if element_map.has(key) or ELEMENT_ICONS.has(key):
+		return key
+	return "NONE" if allow_none else (str(elements[0]["id"]) if not elements.is_empty() else "FIRE")
+
+
 func get_element_icon(element_id: String) -> String:
 	var key: String = element_id.strip_edges().to_upper()
+	if key.is_empty():
+		key = "NONE"
 	return str(ELEMENT_ICONS.get(key, "◆"))
 
 
 func get_element_badge_text(element_id: String) -> String:
 	var key: String = element_id.strip_edges().to_upper()
+	if key.is_empty():
+		key = "NONE"
 	return "%s %s" % [get_element_icon(key), get_element_name(key)]
 
 
@@ -677,7 +733,7 @@ func get_element_weaknesses_and_resistances(defender_element: String) -> Diction
 	var def_key: String = defender_element.strip_edges().to_upper()
 	var weak_to: Array[String] = []
 	var resists: Array[String] = []
-	if def_key.is_empty():
+	if def_key.is_empty() or def_key == "NONE":
 		return {"weak_to": weak_to, "resists": resists}
 	for atk_key in element_matrix:
 		var mult: float = get_element_multiplier(str(atk_key), def_key)
@@ -690,24 +746,28 @@ func get_element_weaknesses_and_resistances(defender_element: String) -> Diction
 
 func get_element_name(element_id: String) -> String:
 	var key: String = element_id.strip_edges().to_upper()
+	if key.is_empty() or key == "NONE":
+		return "무속성"
 	if element_map.has(key):
 		return str(element_map[key].get("name", key))
-	return key if not key.is_empty() else "무속성"
+	return key
 
 
 func get_element_color(element_id: String) -> Color:
 	var key: String = element_id.strip_edges().to_upper()
+	if key.is_empty() or key == "NONE":
+		return Color("#A8B3C5")
 	if element_map.has(key):
 		return Color.from_string(str(element_map[key].get("color", "#FFFFFF")), Color.WHITE)
 	return Color.WHITE
 
 
 ## 공격 속성 → 방어 속성 상성 배율을 반환합니다.
-## 모더가 추가한 속성 등 매트릭스에 누락된 조합이 있으면 안전하게 기본값 1.0을 반환합니다.
+## 무속성("NONE")이거나 매트릭스에 누락된 조합이 있으면 안전하게 기본값 1.0을 반환합니다.
 func get_element_multiplier(attacker_element: String, defender_element: String) -> float:
 	var atk_key: String = attacker_element.strip_edges().to_upper()
 	var def_key: String = defender_element.strip_edges().to_upper()
-	if atk_key.is_empty() or def_key.is_empty():
+	if atk_key.is_empty() or atk_key == "NONE" or def_key.is_empty() or def_key == "NONE":
 		return 1.0
 	if not element_matrix.has(atk_key):
 		return 1.0
@@ -985,12 +1045,17 @@ func is_archetype_rarity(rarity: String) -> bool:
 	return normalize_rarity(rarity) in ["N", "R"]
 
 
+## 비네임드 일반 영웅(N/R 및 일반 SR/SSR 포함)은 모두 data/classes.json 일반 직군(세부 직종) 원형 규칙을 따릅니다.
+func is_general_archetype_hero(tpl: Dictionary) -> bool:
+	if tpl.is_empty():
+		return false
+	return not bool(tpl.get("is_named", false))
+
+
 func is_named_collectible_hero(tpl: Dictionary) -> bool:
 	if tpl.is_empty():
 		return false
-	if bool(tpl.get("is_named", false)):
-		return true
-	return normalize_rarity(tpl.get("rarity", "N")) in ["SR", "SSR"]
+	return bool(tpl.get("is_named", false))
 
 
 func is_born_sr_hero(hero_or_tpl: Dictionary) -> bool:
@@ -1010,19 +1075,24 @@ func get_class_group_icon(class_group: String) -> String:
 	return str(CLASS_GROUP_ICONS.get(class_group.strip_edges(), "◆"))
 
 
-func get_gacha_voucher_info(rarity: String, class_group: String, role_category: String = "") -> Dictionary:
+func get_gacha_voucher_info(rarity: String, class_group: String, role_category: String = "", sub_class: String = "") -> Dictionary:
 	var norm_r: String = normalize_rarity(rarity)
+	var sub_c: String = sub_class.strip_edges()
 	var cg: String = class_group.strip_edges()
+	if cg.is_empty() and not sub_c.is_empty():
+		cg = get_class_group_for_sub_class(sub_c)
 	if cg.is_empty():
 		cg = "중장"
 	var r_cat: String = role_category.strip_edges()
 	if r_cat.is_empty():
 		r_cat = str(CLASS_GROUP_TO_CATEGORY.get(cg, "전위"))
-	var doc_noun: String = "징집서" if norm_r == "N" else "추천서"
-	var display_group: String = r_cat if norm_r == "N" else cg
+	var doc_noun: String = "징집서" if norm_r == "N" else ("추천서" if norm_r == "R" else ("정예 추천서" if norm_r == "SR" else "특급 임명서"))
+	# N·R 및 일반 직군 영웅 모두 전위/후위가 아니라 세부 직종(sub_class) 기준으로 표시 (미지정 시 직군 폴백)
+	var display_group: String = sub_c if not sub_c.is_empty() else cg
 	var title: String = "[%s] %s %s" % [norm_r, display_group, doc_noun]
 	return {
 		"rarity": norm_r,
+		"sub_class": sub_c,
 		"class_group": cg,
 		"role_category": r_cat,
 		"display_group": display_group,
@@ -1304,10 +1374,12 @@ func _normalize_hero(raw: Dictionary, file_path: String) -> Dictionary:
 	var sub_class: String = str(hier["sub_class"])
 	var job_class: String = sub_class
 
-	var default_elem: String = str(elements[0]["id"]) if not elements.is_empty() else "FIRE"
-	var elem_id: String = str(raw.get("element", default_elem)).strip_edges().to_upper()
-	if elem_id.is_empty():
-		elem_id = default_elem
+	var class_fixed_elem: String = get_sub_class_fixed_element(sub_class)
+	var elem_id: String = "NONE"
+	if raw.has("element"):
+		elem_id = normalize_element_id(raw.get("element", "NONE"), true)
+	elif not class_fixed_elem.is_empty() and class_fixed_elem != "NONE":
+		elem_id = class_fixed_elem
 
 	var rarity: String = normalize_rarity(raw.get("rarity", "R" if not str(raw.get("skill_id", "")).is_empty() else "N"))
 	var slots: Dictionary = get_skill_slot_rules(rarity)
@@ -1632,10 +1704,7 @@ func save_hero(hero_data: Dictionary, existing_file_path: String = "") -> String
 	if target_path.is_empty():
 		target_path = _generate_unique_json_path(get_heroes_dir_path(), "hero", str(hero_data.get("name", "")))
 
-	var default_elem: String = str(elements[0]["id"]) if not elements.is_empty() else "FIRE"
-	var elem_id: String = str(hero_data.get("element", default_elem)).strip_edges().to_upper()
-	if elem_id.is_empty():
-		elem_id = default_elem
+	var elem_id: String = normalize_element_id(hero_data.get("element", "NONE"), true)
 
 	var rarity: String = normalize_rarity(hero_data.get("rarity", "N"))
 	var slots: Dictionary = get_skill_slot_rules(rarity)
@@ -1886,12 +1955,14 @@ func _normalize_skill(raw: Dictionary) -> Dictionary:
 	var m_cost: int = infer_skill_mana_cost(raw)
 	var req_apt: Dictionary = normalize_required_aptitudes(raw.get("required_aptitudes", {}))
 	var is_pas: bool = bool(raw.get("is_passive", false))
+	var sk_elem: String = normalize_element_id(raw.get("element", "NONE"), true)
 	return {
 		"id": s_id,
 		"name": str(raw.get("name", "이름 없는 스킬")),
 		"description": str(raw.get("description", "")),
 		"cooldown": maxi(0, int(raw.get("cooldown", 1))),
 		"damage_type": dmg_type,
+		"element": sk_elem,
 		"mana_cost": m_cost,
 		"is_passive": is_pas,
 		"required_aptitudes": req_apt,
@@ -1923,6 +1994,7 @@ func save_skill(skill_data: Dictionary, existing_skill_id: String = "") -> Strin
 		"description": skill_data.get("description", ""),
 		"cooldown": skill_data.get("cooldown", 1),
 		"damage_type": skill_data.get("damage_type", "AD"),
+		"element": skill_data.get("element", prev_sk.get("element", "NONE")),
 		"mana_cost": skill_data.get("mana_cost", 20),
 		"is_passive": is_pas_save,
 		"required_aptitudes": skill_data.get("required_aptitudes", {}),
@@ -1968,6 +2040,7 @@ func _write_skills_file() -> bool:
 			"description": str(s.get("description", "")),
 			"cooldown": int(s.get("cooldown", 0)),
 			"damage_type": str(s.get("damage_type", "AD")),
+			"element": normalize_element_id(s.get("element", "NONE"), true),
 			"mana_cost": int(s.get("mana_cost", 0)),
 			"is_passive": bool(s.get("is_passive", false)),
 			"required_aptitudes": s.get("required_aptitudes", {}),
@@ -2063,6 +2136,7 @@ func _normalize_equipment(raw: Dictionary) -> Dictionary:
 	var is_named_eq: bool = bool(raw.get("is_named", not exclusive_id.is_empty()))
 	var default_craftable: bool = not is_named_eq
 	var craftable_flag: bool = bool(raw.get("craftable_in_blacksmith", default_craftable))
+	var eq_elem: String = normalize_element_id(raw.get("element", "NONE"), true)
 
 	return {
 		"id": e_id,
@@ -2070,6 +2144,7 @@ func _normalize_equipment(raw: Dictionary) -> Dictionary:
 		"description": str(raw.get("description", "")),
 		"rarity": normalize_rarity(raw.get("rarity", "N")),
 		"slot_type": slot_type,
+		"element": eq_elem,
 		"is_named": is_named_eq,
 		"craftable_in_blacksmith": craftable_flag,
 		"named_title": str(raw.get("named_title", "")).strip_edges(),
@@ -2080,6 +2155,190 @@ func _normalize_equipment(raw: Dictionary) -> Dictionary:
 		"resonance_skill_id": str(raw.get("resonance_skill_id", "")).strip_edges(),
 		"icon_path": str(raw.get("icon_path", "")).strip_edges(),
 	}
+
+
+const SUB_CLASS_ARCHETYPE_SLUGS: Dictionary = {
+	"방패수호자": "shield_guardian",
+	"성기사": "paladin",
+	"심연의 파수꾼": "abyss_warden",
+	"중갑돌격병": "heavy_charger",
+	"검투사": "gladiator",
+	"광전사": "berserker",
+	"마검사": "spellblade",
+	"피의 기사": "blood_knight",
+	"용기사": "dragon_knight",
+	"무투가": "brawler",
+	"공병대장": "sapper_captain",
+	"야수조련사": "beastmaster",
+	"척후병": "scout",
+	"그림자 암살자": "shadow_assassin",
+	"창술사": "lancer",
+	"의적": "phantom_rogue",
+	"쌍검무희": "twin_dancer",
+	"음유시인": "bard",
+	"연금술사": "alchemist",
+	"사냥꾼": "hunter",
+	"주술사": "hexer",
+	"풍수사": "geomancer",
+	"기계공학자": "machinist",
+	"장궁병": "longbowman",
+	"석궁병": "crossbowman",
+	"포격수": "artillerist",
+	"원소술사": "elementalist",
+	"빙결술사": "frost_mage",
+	"시간술사": "chronomancer",
+	"소환사": "summoner",
+	"강령술사": "necromancer",
+	"천문학자": "astronomer",
+	"대사제": "high_priest",
+	"전투사제": "battle_priest",
+	"약초학자": "herbalist",
+	"점성술사": "astrologer",
+}
+
+const ARCHETYPE_GROUP_BASE_STATS: Dictionary = {
+	"중장": {"hp": 78, "ad": 12, "ap": 5, "def": 23, "heal": 0, "spd": 8, "cr": 0.05, "cd": 1.5, "apen": 0.0, "elem": "EARTH", "rank": "전열", "zone": "성벽밖"},
+	"근위": {"hp": 62, "ad": 20, "ap": 7, "def": 12, "heal": 0, "spd": 10, "cr": 0.12, "cd": 1.6, "apen": 0.08, "elem": "FIRE", "rank": "전열", "zone": "성벽밖"},
+	"선봉": {"hp": 58, "ad": 18, "ap": 6, "def": 11, "heal": 0, "spd": 13, "cr": 0.14, "cd": 1.55, "apen": 0.05, "elem": "FIRE", "rank": "전열", "zone": "성벽밖"},
+	"특수": {"hp": 48, "ad": 19, "ap": 8, "def": 8, "heal": 0, "spd": 13, "cr": 0.18, "cd": 1.6, "apen": 0.10, "elem": "DARK", "rank": "중열", "zone": "성벽위"},
+	"보조": {"hp": 48, "ad": 9, "ap": 17, "def": 9, "heal": 8, "spd": 11, "cr": 0.08, "cd": 1.5, "apen": 0.0, "elem": "LIGHT", "rank": "중열", "zone": "성벽위"},
+	"저격": {"hp": 38, "ad": 23, "ap": 6, "def": 6, "heal": 0, "spd": 12, "cr": 0.18, "cd": 1.75, "apen": 0.08, "elem": "LIGHTNING", "rank": "후열", "zone": "성벽위"},
+	"술사": {"hp": 40, "ad": 6, "ap": 24, "def": 6, "heal": 0, "spd": 10, "cr": 0.12, "cd": 1.6, "apen": 0.10, "elem": "ICE", "rank": "후열", "zone": "성벽위"},
+	"의료": {"hp": 44, "ad": 8, "ap": 16, "def": 8, "heal": 22, "spd": 9, "cr": 0.05, "cd": 1.5, "apen": 0.0, "elem": "LIGHT", "rank": "후열", "zone": "성벽위"},
+}
+
+
+func _get_sub_class_archetype_slug(sub_name: String) -> String:
+	var clean: String = sub_name.strip_edges()
+	if SUB_CLASS_ARCHETYPE_SLUGS.has(clean):
+		return str(SUB_CLASS_ARCHETYPE_SLUGS[clean])
+	var ascii_slug: String = _sanitize_filename(clean)
+	if not ascii_slug.is_empty():
+		return ascii_slug
+	return "cls_%d" % absi(clean.hash())
+
+
+func _pick_default_archetype_skill_id(class_group: String, role_category: String) -> String:
+	var fallback_id: String = ""
+	for sk in skills:
+		var sid: String = str(sk.get("id", "")).strip_edges()
+		if sid.is_empty() or bool(sk.get("is_passive", false)) or bool(sk.get("is_ultimate", false)):
+			continue
+		if sid.begins_with("skill_enemy_") or sid.begins_with("skill_boss_") or sid.begins_with("skill_tower_") or sid.begins_with("skill_eq_"):
+			continue
+		var allowed_g: Array = sk.get("allowed_class_groups", [])
+		if not allowed_g.is_empty() and allowed_g.has(class_group):
+			return sid
+		var allowed_c: Array = sk.get("allowed_categories", [])
+		if fallback_id.is_empty() and not allowed_c.is_empty() and allowed_c.has(role_category):
+			fallback_id = sid
+	return fallback_id
+
+
+## data/classes.json의 모든 일반 세부 직종(36종)이 N·R 가챠 및 로그라이크 원정 덱 편성에 누락 없이 등장하도록
+## 기존 JSON에 없는 (등급, 세부 직종) 원형 템플릿을 자동 보완 등록합니다.
+func _ensure_class_archetype_heroes() -> void:
+	if classes.is_empty():
+		return
+	var existing_pairs: Dictionary = {}
+	var existing_ids: Dictionary = {}
+	for h in heroes:
+		var hid: String = str(h.get("id", "")).strip_edges()
+		if not hid.is_empty():
+			existing_ids[hid] = true
+		if not is_general_archetype_hero(h):
+			continue
+		var hr: String = normalize_rarity(h.get("rarity", "N"))
+		var hsub: String = str(h.get("sub_class", h.get("job_class", ""))).strip_edges()
+		if not hsub.is_empty():
+			existing_pairs["%s:%s" % [hr, hsub]] = hid
+
+	for cls_idx in range(classes.size()):
+		var cls_info: Dictionary = classes[cls_idx]
+		var sub_name: String = str(cls_info.get("name", cls_info.get("id", ""))).strip_edges()
+		if sub_name.is_empty():
+			continue
+		var cg: String = str(cls_info.get("class_group", "중장")).strip_edges()
+		var r_cat: String = str(cls_info.get("role_category", CLASS_GROUP_TO_CATEGORY.get(cg, "전위"))).strip_edges()
+		var base_prof: Dictionary = ARCHETYPE_GROUP_BASE_STATS.get(cg, ARCHETYPE_GROUP_BASE_STATS["근위"])
+		var slug: String = _get_sub_class_archetype_slug(sub_name)
+		var def_skill_id: String = _pick_default_archetype_skill_id(cg, r_cat)
+		var target_rarity: String = str(cls_info.get("base_rarity", "R")).strip_edges().to_upper()
+		if not (target_rarity in ["N", "R"]):
+			target_rarity = "R"
+
+		for rarity in [target_rarity]:
+			var pair_key: String = "%s:%s" % [rarity, sub_name]
+			if existing_pairs.has(pair_key):
+				continue
+			var arch_id: String = "arch_%s_%s" % [rarity.to_lower(), slug]
+			if existing_ids.has(arch_id):
+				continue
+
+			var r_scale: float = 0.78 if rarity == "N" else 1.00
+			var hp_v: int = maxi(28, roundi(float(base_prof["hp"]) * r_scale))
+			var ad_v: int = maxi(5, roundi(float(base_prof["ad"]) * r_scale))
+			var ap_v: int = maxi(5, roundi(float(base_prof["ap"]) * r_scale))
+			var def_v: int = maxi(4, roundi(float(base_prof["def"]) * r_scale))
+			var heal_v: int = roundi(float(base_prof["heal"]) * r_scale)
+			var spd_v: int = maxi(6, int(base_prof["spd"]) - (1 if rarity == "N" else 0))
+
+			# 세부 직종 개성에 따른 미세 보정
+			if sub_name in ["성기사", "전투사제"]:
+				heal_v = maxi(heal_v, roundi(14.0 * r_scale))
+				ap_v = maxi(ap_v, roundi(12.0 * r_scale))
+			elif sub_name in ["마검사"]:
+				ap_v = maxi(ap_v, roundi(16.0 * r_scale))
+			elif sub_name in ["광전사", "피의 기사", "용기사"]:
+				ad_v = roundi(float(ad_v) * 1.08)
+			elif sub_name in ["그림자 암살자", "쌍검무희"]:
+				spd_v += 1
+			elif sub_name in ["포격수"]:
+				ap_v = maxi(ap_v, roundi(12.0 * r_scale))
+
+			var elem_v: String = normalize_element_id(cls_info.get("fixed_element", "NONE"), true)
+
+			var raw_arch: Dictionary = {
+				"id": arch_id,
+				"name": sub_name,
+				"race": "human",
+				"obtain_type": ["GACHA", "TAVERN_COMMON"],
+				"deploy_cost": get_default_deploy_cost(rarity),
+				"is_named": false,
+				"named_source": "NONE",
+				"rarity": rarity,
+				"role_category": r_cat,
+				"class_group": cg,
+				"sub_class": sub_name,
+				"job_class": sub_name,
+				"element": elem_v,
+				"max_hp": hp_v,
+				"max_mana": roundi(float(cls_info.get("base_max_mana", 80)) * (0.90 if rarity == "N" else 1.0)),
+				"mana_regen": maxi(6, roundi(float(cls_info.get("base_mana_regen", 11)) * (0.90 if rarity == "N" else 1.0))),
+				"ad": ad_v,
+				"ap": ap_v,
+				"atk": maxi(ad_v, ap_v),
+				"basic_attack_type": get_default_basic_attack_type(cg, sub_name),
+				"aptitudes": cls_info.get("aptitudes", {}),
+				"def": def_v,
+				"heal_power": heal_v,
+				"speed": spd_v,
+				"dmg_bonus": 0.0,
+				"crit_rate": float(base_prof["cr"]) * (0.80 if rarity == "N" else 1.0),
+				"crit_dmg": float(base_prof["cd"]),
+				"armor_pen": float(base_prof["apen"]) * (0.60 if rarity == "N" else 1.0),
+				"final_dmg_mult": 1.0,
+				"offense_rank": str(base_prof["rank"]),
+				"defense_zone": str(base_prof["zone"]),
+				"skill_id": def_skill_id,
+				"skill_description": str(cls_info.get("description", "%s 세부 직종 일반 병종 원형입니다." % sub_name)),
+			}
+			var norm_arch: Dictionary = _normalize_hero(raw_arch, "")
+			norm_arch["id"] = arch_id
+			norm_arch["is_generated_archetype"] = true
+			heroes.append(norm_arch)
+			existing_pairs[pair_key] = arch_id
+			existing_ids[arch_id] = true
 
 
 func get_hero_template(hero_id: String) -> Dictionary:
@@ -2097,7 +2356,7 @@ func generate_random_mercenary(archetype_id: String, exclude_names: Array[String
 		return {}
 
 	var rarity: String = normalize_rarity(base_tpl.get("rarity", "N"))
-	if bool(base_tpl.get("is_named", false)) or not is_archetype_rarity(rarity):
+	if not is_general_archetype_hero(base_tpl):
 		return base_tpl.duplicate(true)
 
 	var out: Dictionary = base_tpl.duplicate(true)
@@ -2134,20 +2393,34 @@ func generate_random_mercenary(archetype_id: String, exclude_names: Array[String
 	out["given_name"] = full_name
 	out["name"] = full_name
 
-	# 2) 종족 (races.json class_group_weights 기반 가중치 추첨)
+	# 2) 종족 (races.json class_group_weights 기반 가중치 추첨) & 속성 확정
 	out["race"] = roll_random_race_for_class_group(class_group, str(base_tpl.get("race", "human")))
+	var cls_fixed_elem: String = get_sub_class_fixed_element(sub_class)
+	if not cls_fixed_elem.is_empty() and cls_fixed_elem != "NONE":
+		out["element"] = cls_fixed_elem
+	else:
+		out["element"] = normalize_element_id(base_tpl.get("element", "NONE"), true)
 
-	# 3) 기질 추첨 (N: 0~1개 / R: 1~2개)
+	# 3) 선천(INNATE) 기질 추첨 (N: 0~1개 / R: 1~2개, 병과 필터 미적용·상호배타 적용·선천 결함 포함)
 	var rolled_temps: Array[String] = []
 	var temp_count: int = (1 if randf() < 0.60 else 0) if rarity == "N" else (2 if randf() < 0.45 else 1)
-	var pos_chance: float = 0.05 if rarity == "N" else 0.12
+	var pos_chance: float = 0.06 if rarity == "N" else 0.12
+	var neg_innate_chance: float = 0.09 if rarity == "N" else 0.11
 	if GlobalData != null:
 		for _i in range(temp_count):
-			var cat_pick: String = "POSITIVE" if randf() < pos_chance else "MIXED"
-			var tid: String = GlobalData.roll_random_temperament_id(cat_pick, rolled_temps)
+			var roll_c: float = randf()
+			var cat_pick: String = "MIXED"
+			if roll_c < pos_chance:
+				cat_pick = "POSITIVE"
+			elif roll_c < pos_chance + neg_innate_chance:
+				cat_pick = "NEGATIVE"
+			var tid: String = GlobalData.roll_random_temperament_id(cat_pick, rolled_temps, "INNATE")
+			if tid.is_empty() and cat_pick != "MIXED":
+				tid = GlobalData.roll_random_temperament_id("MIXED", rolled_temps, "INNATE")
 			if not tid.is_empty() and not rolled_temps.has(tid):
 				rolled_temps.append(tid)
 	out["temperaments"] = rolled_temps
+	out["acquired_temperaments"] = []
 	out["lock_general_temperaments"] = false
 	out["fixed_temperaments"] = []
 
@@ -2165,16 +2438,28 @@ func generate_random_mercenary(archetype_id: String, exclude_names: Array[String
 	else:
 		out["skill_id"] = ""
 
-	# 5) 개체 스탯 편차 (-8% ~ +12%)
+	# 5) 개체 스탯 편차 (-8% ~ +12%, 병과에 무의미한 비주력 공격/치유 스탯 제외)
 	var stat_mults: Array[float] = []
 	var roll_stat := func(base_v: int, min_v: int) -> int:
 		var m: float = randf_range(0.92, 1.12)
 		stat_mults.append(m)
 		return maxi(min_v, roundi(float(base_v) * m))
 
+	var atk_type_u: String = str(out.get("basic_attack_type", get_default_basic_attack_type(class_group, sub_class))).strip_edges().to_upper()
+	var is_hybrid_cls: bool = HYBRID_SUB_CLASSES.has(sub_class)
+	var base_ad: int = int(base_tpl.get("ad", 12))
+	var base_ap: int = int(base_tpl.get("ap", 8))
+
 	out["max_hp"] = roll_stat.call(int(base_tpl.get("max_hp", 50)), 10)
-	out["ad"] = roll_stat.call(int(base_tpl.get("ad", 12)), 1)
-	out["ap"] = roll_stat.call(int(base_tpl.get("ap", 8)), 1)
+	if is_hybrid_cls:
+		out["ad"] = roll_stat.call(base_ad, 1)
+		out["ap"] = roll_stat.call(base_ap, 1)
+	elif atk_type_u == "AP":
+		out["ad"] = maxi(1, base_ad)
+		out["ap"] = roll_stat.call(base_ap, 1)
+	else:
+		out["ad"] = roll_stat.call(base_ad, 1)
+		out["ap"] = maxi(1, base_ap)
 	out["atk"] = maxi(int(out["ad"]), int(out["ap"]))
 	out["def"] = roll_stat.call(int(base_tpl.get("def", 8)), 1)
 	out["max_mana"] = roll_stat.call(int(base_tpl.get("max_mana", 80)), 20)
@@ -2222,6 +2507,7 @@ func save_equipment(equip_data: Dictionary, existing_equip_id: String = "") -> S
 		"description": equip_data.get("description", ""),
 		"rarity": equip_data.get("rarity", "N"),
 		"slot_type": equip_data.get("slot_type", "WEAPON"),
+		"element": equip_data.get("element", prev_eq.get("element", "NONE")),
 		"is_named": bool(equip_data.get("is_named", false)),
 		"craftable_in_blacksmith": bool(equip_data.get("craftable_in_blacksmith", not bool(equip_data.get("is_named", false)))),
 		"named_title": equip_data.get("named_title", ""),
@@ -2272,6 +2558,7 @@ func _write_equipments_file() -> bool:
 			"description": str(eq.get("description", "")),
 			"rarity": str(eq.get("rarity", "N")),
 			"slot_type": str(eq.get("slot_type", "WEAPON")),
+			"element": normalize_element_id(eq.get("element", "NONE"), true),
 			"is_named": bool(eq.get("is_named", false)),
 			"craftable_in_blacksmith": bool(eq.get("craftable_in_blacksmith", not bool(eq.get("is_named", false)))),
 			"named_title": str(eq.get("named_title", "")),
@@ -2301,6 +2588,7 @@ func load_classes() -> void:
 	class_groups.clear()
 	class_group_map.clear()
 	promotion_min_levels = DEFAULT_PROMOTION_MIN_LEVELS.duplicate()
+	promotion_requirements = DEFAULT_PROMOTION_REQUIREMENTS.duplicate(true)
 
 	# 기본 8대 병과 로드
 	for cg_id in CLASS_GROUPS:
@@ -2314,9 +2602,20 @@ func load_classes() -> void:
 
 	var raw_prom: Variant = data.get("promotion_min_levels", {})
 	if typeof(raw_prom) == TYPE_DICTIONARY:
-		for rk in ["N", "R", "SR"]:
+		for rk in ["N", "R"]:
 			if (raw_prom as Dictionary).has(rk):
 				promotion_min_levels[rk] = clampi(int((raw_prom as Dictionary)[rk]), 1, 99)
+
+	var raw_preq: Variant = data.get("promotion_requirements", {})
+	if typeof(raw_preq) == TYPE_DICTIONARY:
+		for rk in ["N", "R"]:
+			if (raw_preq as Dictionary).has(rk) and typeof((raw_preq as Dictionary)[rk]) == TYPE_DICTIONARY:
+				var merged: Dictionary = (DEFAULT_PROMOTION_REQUIREMENTS[rk] as Dictionary).duplicate(true)
+				var src_d: Dictionary = (raw_preq as Dictionary)[rk]
+				for fk in src_d:
+					merged[fk] = src_d[fk]
+				merged["min_level"] = clampi(int(promotion_min_levels.get(rk, merged.get("min_level", 6))), 1, 99)
+				promotion_requirements[rk] = merged
 
 	var raw_groups: Variant = data.get("class_groups", [])
 	if typeof(raw_groups) == TYPE_ARRAY and not (raw_groups as Array).is_empty():
@@ -2364,11 +2663,23 @@ func _normalize_class_data(raw: Dictionary) -> Dictionary:
 	var lock_gen: bool = bool(raw.get("lock_general_temperaments", not fixed_t.is_empty()))
 	var mp_def_cls: Dictionary = get_default_mana_profile(cg, cid, "N")
 	var cls_apts: Dictionary = normalize_aptitudes_dict(raw.get("aptitudes", {}), cg, cid, "N")
+	var base_rar: String = str(raw.get("base_rarity", "R")).strip_edges().to_upper()
+	if not (base_rar in ["N", "R"]):
+		base_rar = "R"
+	var prom_to: Array[String] = []
+	for pt in raw.get("promote_to", []):
+		var pts: String = str(pt).strip_edges()
+		if not pts.is_empty() and not prom_to.has(pts):
+			prom_to.append(pts)
+	var fixed_elem: String = normalize_element_id(raw.get("fixed_element", "NONE"), true)
 	return {
 		"id": cid,
 		"name": str(raw.get("name", cid)),
 		"class_group": cg,
 		"role_category": rcat,
+		"base_rarity": base_rar,
+		"fixed_element": fixed_elem,
+		"promote_to": prom_to,
 		"sub_trait": str(raw.get("sub_trait", "")).strip_edges(),
 		"sub_trait_label": str(raw.get("sub_trait_label", "")).strip_edges(),
 		"sub_trait_desc": str(raw.get("sub_trait_desc", "")).strip_edges(),
@@ -2386,16 +2697,63 @@ func _normalize_class_data(raw: Dictionary) -> Dictionary:
 	}
 
 
+func get_class_base_rarity(sub_or_job: String) -> String:
+	var info: Dictionary = get_sub_class_info(sub_or_job)
+	var br: String = str(info.get("base_rarity", "R")).strip_edges().to_upper()
+	return br if (br in ["N", "R"]) else "R"
+
+
+func get_sub_class_fixed_element(sub_or_job: String) -> String:
+	var info: Dictionary = get_sub_class_info(sub_or_job)
+	if info.is_empty():
+		return "NONE"
+	return normalize_element_id(info.get("fixed_element", "NONE"), true)
+
+
+## N 기초 직종이 R로 전직 승급할 때 선택 가능한 상위 R 전문 직종 목록을 반환합니다.
+func get_class_promotion_targets(sub_or_job: String) -> Array[String]:
+	var out: Array[String] = []
+	var info: Dictionary = get_sub_class_info(sub_or_job)
+	if info.is_empty():
+		return out
+	var explicit: Array = info.get("promote_to", [])
+	for pt in explicit:
+		var pts: String = str(pt).strip_edges()
+		if not pts.is_empty() and class_map.has(pts) and not out.has(pts):
+			out.append(pts)
+	if not out.is_empty():
+		return out
+	var cg: String = str(info.get("class_group", "")).strip_edges()
+	for c in classes:
+		var cname: String = str(c.get("name", c.get("id", ""))).strip_edges()
+		if str(c.get("class_group", "")) == cg and str(c.get("base_rarity", "R")) == "R" and cname != str(info.get("name", "")):
+			if not out.has(cname):
+				out.append(cname)
+	return out
+
+
 func get_promotion_min_level(cur_rarity: String) -> int:
 	var r: String = normalize_rarity(cur_rarity)
-	return clampi(int(promotion_min_levels.get(r, DEFAULT_PROMOTION_MIN_LEVELS.get(r, 1))), 1, 99)
+	return clampi(int(promotion_min_levels.get(r, DEFAULT_PROMOTION_MIN_LEVELS.get(r, 6))), 1, 99)
+
+
+func get_promotion_requirements(cur_rarity: String) -> Dictionary:
+	var r: String = normalize_rarity(cur_rarity)
+	if not (r in ["N", "R"]):
+		return {}
+	var req: Dictionary = (promotion_requirements.get(r, DEFAULT_PROMOTION_REQUIREMENTS.get(r, {})) as Dictionary).duplicate(true)
+	req["min_level"] = get_promotion_min_level(r)
+	return req
 
 
 func save_promotion_min_levels(levels: Dictionary) -> bool:
 	ensure_data_directories()
-	for rk in ["N", "R", "SR"]:
+	for rk in ["N", "R"]:
 		if levels.has(rk):
-			promotion_min_levels[rk] = clampi(int(levels[rk]), 1, 99)
+			var lv_val: int = clampi(int(levels[rk]), 1, 99)
+			promotion_min_levels[rk] = lv_val
+			if promotion_requirements.has(rk) and typeof(promotion_requirements[rk]) == TYPE_DICTIONARY:
+				(promotion_requirements[rk] as Dictionary)["min_level"] = lv_val
 	if _write_classes_file():
 		reload_all_data()
 		return true
@@ -2436,6 +2794,9 @@ func save_class_data(class_data: Dictionary, existing_id: String = "") -> String
 		"name": class_data.get("name", existing.get("name", target_id)),
 		"class_group": class_data.get("class_group", existing.get("class_group", get_class_group_for_sub_class(target_id))),
 		"role_category": class_data.get("role_category", existing.get("role_category", "전위")),
+		"base_rarity": class_data.get("base_rarity", existing.get("base_rarity", "R")),
+		"fixed_element": class_data.get("fixed_element", existing.get("fixed_element", "NONE")),
+		"promote_to": class_data.get("promote_to", existing.get("promote_to", [])),
 		"sub_trait": class_data.get("sub_trait", existing.get("sub_trait", "")),
 		"sub_trait_label": class_data.get("sub_trait_label", existing.get("sub_trait_label", "")),
 		"sub_trait_desc": class_data.get("sub_trait_desc", existing.get("sub_trait_desc", "")),
@@ -2475,6 +2836,9 @@ func _write_classes_file() -> bool:
 			"name": c["name"],
 			"class_group": c.get("class_group", "근위"),
 			"role_category": c.get("role_category", "전위"),
+			"base_rarity": str(c.get("base_rarity", "R")),
+			"fixed_element": normalize_element_id(c.get("fixed_element", "NONE"), true),
+			"promote_to": c.get("promote_to", []),
 			"sub_trait": c.get("sub_trait", ""),
 			"sub_trait_label": c.get("sub_trait_label", ""),
 			"sub_trait_desc": c.get("sub_trait_desc", ""),
@@ -2495,6 +2859,7 @@ func _write_classes_file() -> bool:
 		{
 			"version": 2,
 			"promotion_min_levels": promotion_min_levels,
+			"promotion_requirements": promotion_requirements,
 			"class_groups": class_groups,
 			"classes": serialized,
 		}
@@ -2851,6 +3216,52 @@ func get_archetypes_for_enemy_category(cat: String) -> Array:
 	return ENEMY_ARCHETYPES_BY_CATEGORY[c]
 
 
+func normalize_enemy_tier(raw_tier: Variant, fallback_type: String = "NORMAL") -> String:
+	var t_up: String = str(raw_tier).strip_edges().to_upper()
+	if ENEMY_TIERS.has(t_up):
+		return t_up
+	var ft: String = fallback_type.strip_edges().to_upper()
+	match ft:
+		"BOSS":
+			return "BOSS"
+		"MINIBOSS":
+			return "MINIBOSS"
+		"ELITE", "SIEGE":
+			return "ELITE"
+		_:
+			return "NORMAL"
+
+
+func get_enemy_tier(enemy_or_unit: Dictionary) -> String:
+	if enemy_or_unit.is_empty():
+		return "NORMAL"
+	if enemy_or_unit.has("enemy_tier") and not str(enemy_or_unit.get("enemy_tier", "")).strip_edges().is_empty():
+		return normalize_enemy_tier(enemy_or_unit.get("enemy_tier", ""), str(enemy_or_unit.get("enemy_type", "NORMAL")))
+	if bool(enemy_or_unit.get("is_miniboss", false)):
+		return "MINIBOSS"
+	if bool(enemy_or_unit.get("is_boss", false)):
+		return "BOSS"
+	return normalize_enemy_tier("", str(enemy_or_unit.get("enemy_type", "NORMAL")))
+
+
+func is_miniboss(enemy_or_unit: Dictionary) -> bool:
+	return get_enemy_tier(enemy_or_unit) == "MINIBOSS"
+
+
+func is_true_boss(enemy_or_unit: Dictionary) -> bool:
+	return get_enemy_tier(enemy_or_unit) == "BOSS"
+
+
+func is_boss_or_miniboss(enemy_or_unit: Dictionary) -> bool:
+	var tier: String = get_enemy_tier(enemy_or_unit)
+	return tier == "BOSS" or tier == "MINIBOSS"
+
+
+func get_enemy_tier_label(tier: String) -> String:
+	var t: String = normalize_enemy_tier(tier)
+	return str(ENEMY_TIER_LABELS.get(t, t))
+
+
 func _normalize_enemy(raw: Dictionary) -> Dictionary:
 	var e_id: String = str(raw.get("id", "")).strip_edges()
 	if e_id.is_empty():
@@ -2858,6 +3269,7 @@ func _normalize_enemy(raw: Dictionary) -> Dictionary:
 	var e_type: String = str(raw.get("enemy_type", "NORMAL")).strip_edges().to_upper()
 	if not ENEMY_TYPES.has(e_type):
 		e_type = "NORMAL"
+	var e_tier: String = normalize_enemy_tier(raw.get("enemy_tier", ""), e_type)
 
 	var arch: String = str(raw.get("archetype", "")).strip_edges().to_upper()
 	var cat: String = str(raw.get("category", "")).strip_edges().to_upper()
@@ -2913,6 +3325,7 @@ func _normalize_enemy(raw: Dictionary) -> Dictionary:
 		"faction_group": str(raw.get("faction_group", "BANDIT" if cat == "HUMANOID" else "MONSTER")).strip_edges().to_upper(),
 		"element": str(raw.get("element", "FIRE")).strip_edges().to_upper(),
 		"enemy_type": e_type,
+		"enemy_tier": e_tier,
 		"max_hp": maxi(1, int(raw.get("max_hp", 50))),
 		"ad": en_ad,
 		"ap": en_ap,
@@ -2962,8 +3375,16 @@ func get_enemies_for_season(
 	for e in enemies:
 		if not is_enemy_allowed_in_season(e, season_key):
 			continue
-		if not enemy_type.is_empty() and str(e.get("enemy_type", "")) != enemy_type:
-			continue
+		if not enemy_type.is_empty():
+			var req_u: String = enemy_type.strip_edges().to_upper()
+			if req_u == "SIEGE":
+				if str(e.get("enemy_type", "")) != "SIEGE":
+					continue
+			elif ENEMY_TIERS.has(req_u):
+				if str(e.get("enemy_type", "")) == "SIEGE" or get_enemy_tier(e) != req_u:
+					continue
+			elif str(e.get("enemy_type", "")) != req_u:
+				continue
 		if not elements_filter.is_empty() and not elements_filter.has(str(e.get("element", ""))):
 			continue
 		all_matching.append(e)
@@ -3140,7 +3561,8 @@ func save_enemy(enemy_data: Dictionary, existing_id: String = "") -> String:
 		"archetype": enemy_data.get("archetype", ""),
 		"faction_group": enemy_data.get("faction_group", ""),
 		"element": enemy_data.get("element", "FIRE"),
-		"enemy_type": enemy_data.get("enemy_type", "NORMAL"),
+		"enemy_type": enemy_data.get("enemy_type", prev_en.get("enemy_type", "NORMAL")),
+		"enemy_tier": enemy_data.get("enemy_tier", prev_en.get("enemy_tier", "")),
 		"max_hp": enemy_data.get("max_hp", 50),
 		"ad": enemy_data.get("ad", enemy_data.get("atk", 12)),
 		"ap": enemy_data.get("ap", enemy_data.get("atk", 12)),
@@ -3202,6 +3624,7 @@ func _write_enemies_file() -> bool:
 			"faction_group": str(e.get("faction_group", "MONSTER")),
 			"element": str(e.get("element", "FIRE")),
 			"enemy_type": str(e.get("enemy_type", "NORMAL")),
+			"enemy_tier": get_enemy_tier(e),
 			"max_hp": int(e.get("max_hp", 50)),
 			"ad": int(e.get("ad", e.get("atk", 12))),
 			"ap": int(e.get("ap", e.get("atk", 12))),
@@ -3946,3 +4369,136 @@ func _write_races_file() -> bool:
 			"class_group_weights": r["class_group_weights"],
 		})
 	return _write_json_file(get_races_file_path(), {"races": serialized})
+
+
+# ==========================================
+# 기질 (Temperaments) 데이터 드리븐 로더 (data/temperaments.json)
+# ==========================================
+func _normalize_temperament(raw: Dictionary) -> Dictionary:
+	var tid: String = str(raw.get("id", "")).strip_edges()
+	var cat: String = str(raw.get("category", "MIXED")).strip_edges().to_upper()
+	if not (cat in ["MIXED", "POSITIVE", "NEGATIVE", "VETERAN"]):
+		cat = "MIXED"
+	var default_origin: String = "ACQUIRED" if (cat == "VETERAN" or cat == "NEGATIVE") else "INNATE"
+	var origin_type: String = str(raw.get("origin_type", default_origin)).strip_edges().to_upper()
+	if not (origin_type in ["INNATE", "ACQUIRED"]):
+		origin_type = default_origin
+	var curable: bool = bool(raw.get("curable", origin_type == "ACQUIRED"))
+	var raw_stats: Variant = raw.get("stats", {})
+	var clean_stats: Dictionary = {}
+	if typeof(raw_stats) == TYPE_DICTIONARY:
+		for sk in (raw_stats as Dictionary):
+			clean_stats[str(sk)] = float((raw_stats as Dictionary)[sk])
+	var out: Dictionary = {
+		"id": tid,
+		"name": str(raw.get("name", tid)).strip_edges(),
+		"category": cat,
+		"origin_type": origin_type,
+		"curable": curable,
+		"incompatible_group": str(raw.get("incompatible_group", "")).strip_edges(),
+		"summary": str(raw.get("summary", "")).strip_edges(),
+		"stats": clean_stats,
+	}
+	var hint: String = str(raw.get("unlock_hint", "")).strip_edges()
+	if not hint.is_empty():
+		out["unlock_hint"] = hint
+	return out
+
+
+func load_temperaments() -> void:
+	temperaments.clear()
+	temperament_map.clear()
+	var data: Dictionary = _load_json_dict_with_fallback(TEMPERAMENTS_FILE, "temperaments")
+	if data.is_empty():
+		return
+	var raw_list: Variant = data.get("temperaments", [])
+	if typeof(raw_list) != TYPE_ARRAY:
+		return
+	for raw_t in (raw_list as Array):
+		if typeof(raw_t) != TYPE_DICTIONARY:
+			continue
+		var norm: Dictionary = _normalize_temperament(raw_t as Dictionary)
+		var tid: String = str(norm.get("id", ""))
+		if tid.is_empty():
+			continue
+		temperaments.append(norm)
+		temperament_map[tid] = norm
+
+
+func get_temperament(temp_id: String) -> Dictionary:
+	return temperament_map.get(temp_id.strip_edges(), {})
+
+
+func get_all_temperament_map() -> Dictionary:
+	return temperament_map
+
+
+func save_temperament(temp_data: Dictionary, existing_id: String = "") -> String:
+	ensure_data_directories()
+	var target_id: String = existing_id.strip_edges()
+	if target_id.is_empty():
+		var raw_id: String = str(temp_data.get("id", "")).strip_edges()
+		target_id = _sanitize_filename(raw_id) if not raw_id.is_empty() else ("temp_" + _sanitize_filename(str(temp_data.get("name", ""))))
+		if target_id.is_empty() or target_id == "temp_":
+			target_id = "temp_%d" % Time.get_unix_time_from_system()
+		var base_id: String = target_id
+		var suffix: int = 2
+		while temperament_map.has(target_id):
+			target_id = "%s_%d" % [base_id, suffix]
+			suffix += 1
+
+	var merged: Dictionary = temp_data.duplicate(true)
+	merged["id"] = target_id
+	var clean: Dictionary = _normalize_temperament(merged)
+
+	var replaced: bool = false
+	for i in range(temperaments.size()):
+		if str(temperaments[i].get("id", "")) == target_id:
+			temperaments[i] = clean
+			replaced = true
+			break
+	if not replaced:
+		temperaments.append(clean)
+
+	if _write_temperaments_file():
+		reload_all_data()
+		return target_id
+	return ""
+
+
+func delete_temperament(temp_id: String) -> bool:
+	var tid: String = temp_id.strip_edges()
+	if tid.is_empty():
+		return false
+	var idx: int = -1
+	for i in range(temperaments.size()):
+		if str(temperaments[i].get("id", "")) == tid:
+			idx = i
+			break
+	if idx == -1:
+		return false
+	temperaments.remove_at(idx)
+	if _write_temperaments_file():
+		reload_all_data()
+		return true
+	return false
+
+
+func _write_temperaments_file() -> bool:
+	var serialized: Array = []
+	for t in temperaments:
+		var row: Dictionary = {
+			"id": str(t.get("id", "")),
+			"name": str(t.get("name", "")),
+			"category": str(t.get("category", "MIXED")),
+			"origin_type": str(t.get("origin_type", "INNATE")),
+			"curable": bool(t.get("curable", false)),
+			"incompatible_group": str(t.get("incompatible_group", "")),
+			"summary": str(t.get("summary", "")),
+			"stats": t.get("stats", {}),
+		}
+		var hint: String = str(t.get("unlock_hint", "")).strip_edges()
+		if not hint.is_empty():
+			row["unlock_hint"] = hint
+		serialized.append(row)
+	return _write_json_file(get_temperaments_file_path(), {"version": 1, "temperaments": serialized})

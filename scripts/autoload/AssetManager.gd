@@ -683,6 +683,8 @@ func get_enemy_emblem_texture(enemy_type: String) -> Texture2D:
 	match enemy_type.strip_edges().to_upper():
 		"BOSS":
 			return _svg_to_texture("enemy_boss", '<path d="M10 46 L14 20 L25 32 L32 14 L39 32 L50 20 L54 46 Z" fill="white" fill-opacity="0.95"/><rect x="12" y="48" width="40" height="7" rx="2" fill="white"/><circle cx="32" cy="11" r="4" fill="white"/>')
+		"MINIBOSS":
+			return _svg_to_texture("enemy_miniboss", '<path d="M12 46 L16 22 L27 32 L32 16 L37 32 L48 22 L52 46 Z" fill="white" fill-opacity="0.92"/><polygon points="32,26 37,35 32,44 27,35" fill="#182030"/><rect x="16" y="48" width="32" height="5" rx="2" fill="white"/>')
 		"SIEGE":
 			return _svg_to_texture("enemy_siege", '<rect x="10" y="18" width="44" height="24" rx="4" fill="white" fill-opacity="0.92"/><circle cx="20" cy="48" r="7" fill="white"/><circle cx="44" cy="48" r="7" fill="white"/><path d="M54 24 L61 30 L54 36 Z" fill="white"/>')
 		"ELITE":

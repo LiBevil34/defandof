@@ -271,15 +271,14 @@ func _init_new_account_defaults() -> void:
 
 func _ensure_starter_heroes_unlocked() -> bool:
 	var changed: bool = false
-	# 1) N/R 병종 원형 및 obtain_type에 "STARTER"가 포함된 모든 영웅 기본 해금 (로비 원정 덱 병종 편성 지원)
+	# 1) obtain_type에 "STARTER"가 포함된 기본 지급 병종 원형/영웅만 초기 해금
+	#    (나머지 36개 세부 직종 N/R 원형 및 네임드 SR/SSR은 로비 소환(가챠)을 통해 해금되어 원정 덱 편성 가능)
 	if DataManager != null:
 		for tpl in DataManager.heroes:
 			var hid: String = str(tpl.get("id", "")).strip_edges()
 			if hid.is_empty() or hid == "hero_test123":
 				continue
-			var r: String = DataManager.normalize_rarity(tpl.get("rarity", "N"))
-			var is_arch: bool = DataManager.is_archetype_rarity(r) and not bool(tpl.get("is_named", false))
-			if (is_arch or DataManager.hero_has_obtain_type(tpl, "STARTER")) and not is_hero_unlocked(hid):
+			if DataManager.hero_has_obtain_type(tpl, "STARTER") and not is_hero_unlocked(hid):
 				owned_heroes[hid] = _make_owned_hero_entry(true, 0, "", 1)
 				changed = true
 
@@ -389,7 +388,7 @@ func _normalize_owned_hero_entry(hero_id: String, raw: Variant) -> Dictionary:
 	var copies: int = maxi(1 if is_unlocked else 0, int(d.get("total_copies", 1 if is_unlocked else 0)))
 	var trait_id: String = str(d.get("bonus_trait_id", "")).strip_edges()
 
-	if not trait_id.is_empty() and GlobalData != null and not GlobalData.TEMPERAMENT_DATA.has(trait_id):
+	if not trait_id.is_empty() and GlobalData != null and GlobalData.get_temperament_info(trait_id).is_empty():
 		trait_id = ""
 	if is_unlocked and pot >= POTENTIAL_BONUS_TRAIT_UNLOCK_LEVEL and trait_id.is_empty():
 		trait_id = resolve_potential_bonus_trait_id(hero_id)
@@ -752,21 +751,25 @@ func roll_gacha(count: int) -> Array[Dictionary]:
 		var r_pool: Array = pools[chosen_rarity]
 		var picked_tpl: Dictionary = r_pool[randi() % r_pool.size()]
 		var hero_id: String = str(picked_tpl.get("id", "")).strip_edges()
+		var is_general_arch: bool = DataManager.is_general_archetype_hero(picked_tpl)
 		var picked_cg: String = _get_hero_class_group(picked_tpl)
 		var picked_role: String = str(picked_tpl.get("role_category", DataManager.CLASS_GROUP_TO_CATEGORY.get(picked_cg, "전위")))
-		var is_nr_voucher: bool = DataManager.is_archetype_rarity(chosen_rarity) and not bool(picked_tpl.get("is_named", false))
+		var picked_sub: String = str(picked_tpl.get("sub_class", picked_tpl.get("job_class", ""))).strip_edges()
 
 		var is_new: bool = false
 		var shards_gained: int = 0
 		var total_copies_val: int = 0
 		var voucher_info: Dictionary = {}
-		if is_nr_voucher:
-			# N·R 병종 원형은 개별 캐릭터 해금 대신 직업군 징집서/추천서로 표시 후 즉시 육성 조각으로 자동 변환
-			voucher_info = DataManager.get_gacha_voucher_info(chosen_rarity, picked_cg, picked_role)
+		if is_general_arch:
+			# N·R(및 일반 SR/SSR) 병종 원형은 세부 직종 징집서/추천서로 표시하며,
+			# 미해금 세부 직종은 원정 덱 보관함에 즉시 해금 + 육성 조각 지급 (중복 시 조각 변환)
+			voucher_info = DataManager.get_gacha_voucher_info(chosen_rarity, picked_cg, picked_role, picked_sub)
 			shards_gained = get_duplicate_shard_amount(chosen_rarity)
 			upgrade_shards += shards_gained
 			if not is_hero_unlocked(hero_id):
 				owned_heroes[hero_id] = _make_owned_hero_entry(true, 0, "", 1)
+				is_new = true
+				newly_unlocked_ids.append(hero_id)
 			else:
 				var v_entry: Dictionary = owned_heroes[hero_id]
 				v_entry["total_copies"] = int(v_entry.get("total_copies", 1)) + 1
@@ -785,14 +788,14 @@ func roll_gacha(count: int) -> Array[Dictionary]:
 
 		results.append({
 			"hero_id": hero_id,
-			"name": str(voucher_info.get("title", picked_tpl.get("name", hero_id))) if is_nr_voucher else str(picked_tpl.get("name", hero_id)),
+			"name": str(voucher_info.get("title", picked_tpl.get("name", hero_id))) if is_general_arch else str(picked_tpl.get("name", hero_id)),
 			"rarity": chosen_rarity,
 			"race": DataManager.normalize_race_id(picked_tpl.get("race", "human")),
 			"class_group": picked_cg,
 			"role_category": picked_role,
-			"sub_class": str(picked_tpl.get("sub_class", picked_tpl.get("job_class", ""))),
+			"sub_class": picked_sub,
 			"element": str(picked_tpl.get("element", "FIRE")),
-			"is_voucher": is_nr_voucher,
+			"is_voucher": is_general_arch,
 			"voucher_title": str(voucher_info.get("title", "")),
 			"voucher_short_title": str(voucher_info.get("short_title", "")),
 			"voucher_icon": str(voucher_info.get("badge_icon", "")),
@@ -907,12 +910,13 @@ func resolve_potential_bonus_trait_id(hero_id: String) -> String:
 		var tid: String = str(raw_tid)
 		if fixed_set.has(tid):
 			continue
-		if GlobalData == null or GlobalData.TEMPERAMENT_DATA.has(tid):
+		if GlobalData == null or not GlobalData.get_temperament_info(tid).is_empty():
 			return tid
 
 	if GlobalData != null:
-		for tid in GlobalData.TEMPERAMENT_DATA:
-			var t_info: Dictionary = GlobalData.TEMPERAMENT_DATA[tid]
+		var all_t: Dictionary = GlobalData.get_all_temperaments_dict()
+		for tid in all_t:
+			var t_info: Dictionary = all_t[tid]
 			if str(t_info.get("category", "")) == "POSITIVE" and not fixed_set.has(tid):
 				return str(tid)
 	return "temp_pos_genius"

@@ -607,6 +607,11 @@ func _apply_encounter_opening_buffs() -> void:
 				for mate in ally_units:
 					StatusEffectManager.apply_effect(mate, "SHIELD", 0.6, 3.0, unit)
 					_gain_unit_mana(mate, 8, false)
+			"BEAST_PURSUIT":
+				StatusEffectManager.apply_effect(unit, "BUFF_DMG_BONUS", 0.12, 2.0, unit)
+			"STAR_OMEN":
+				for foe in enemy_units:
+					StatusEffectManager.apply_effect(foe, "DEF_DOWN", 0.10, 2.0, unit)
 
 
 func _spawn_hero_unit_to_slot(hero: Dictionary, target_rank: Rank, row: int) -> void:
@@ -639,11 +644,12 @@ func _spawn_hero_unit_to_slot(hero: Dictionary, target_rank: Rank, row: int) -> 
 		str(hier["role_category"]),
 		str(hier["sub_class"]),
 		maxi(0, roundi(GlobalData.get_hero_base_with_temperament(hero, "heal_power"))),
-		str(hero.get("element", "FIRE")),
+		DataManager.normalize_element_id(hero.get("element", "NONE"), true),
 		maxi(0, roundi(GlobalData.get_hero_base_with_temperament(hero, "def"))),
 		{
 			"hero_uid": int(hero.get("uid", -1)),
 			"hero_id": str(hero.get("id", "")),
+			"equip_elements": GlobalData.get_hero_equipped_elements(hero),
 			"race": GlobalData.get_hero_race_id(hero),
 			"class_group": str(hier["class_group"]),
 			"sub_class": str(hier["sub_class"]),
@@ -757,14 +763,18 @@ func _spawn_enemies_from_data() -> void:
 	var total_days: int = TimeManager.get_total_days()
 	var spawn_plan: Array[Dictionary] = []
 	if _is_boss_battle:
-		var bosses := DataManager.get_enemies_for_context(season_key, "BOSS", [], prefer_rebel, cal_mult)
+		var is_miniboss_enc: bool = (_encounter_type.strip_edges().to_upper() == "MINIBOSS")
+		var boss_tier_req: String = "MINIBOSS" if is_miniboss_enc else "BOSS"
+		var bosses := DataManager.get_enemies_for_context(season_key, boss_tier_req, [], prefer_rebel, cal_mult)
+		if bosses.is_empty() and is_miniboss_enc:
+			bosses = DataManager.get_enemies_for_context(season_key, "BOSS", [], prefer_rebel, cal_mult)
 		var elites := DataManager.get_enemies_for_context(season_key, "ELITE", [], prefer_rebel, cal_mult)
 		var normals := DataManager.get_enemies_for_context(season_key, "NORMAL", GlobalData.upcoming_defense_elements, prefer_rebel, cal_mult)
 		if not normals.is_empty():
 			spawn_plan.append({"tpl": DataManager.pick_weighted_enemy(normals, cal_mult), "rank": Rank.FRONT, "row": 0})
 			spawn_plan.append({"tpl": DataManager.pick_weighted_enemy(normals, cal_mult), "rank": Rank.FRONT, "row": 2})
-		# 1년차 초반(cal_mult <= 1.15) 보스전은 일반 2 + 보스 1 (3기)로 완화, 이후 기존 4기 유지
-		if not is_early_year1 and not elites.is_empty():
+		# 1년차 초반(cal_mult <= 1.15) 또는 중간보스전은 일반 2 + 수호자 1 (3기) 중심, 일반 보스전 중반 이후 4기 유지
+		if not is_early_year1 and not is_miniboss_enc and not elites.is_empty():
 			spawn_plan.append({"tpl": DataManager.pick_weighted_enemy(elites, cal_mult), "rank": Rank.MIDDLE, "row": 1})
 		if not bosses.is_empty():
 			spawn_plan.append({"tpl": DataManager.pick_weighted_enemy(bosses, cal_mult), "rank": Rank.BACK, "row": 1})
@@ -805,6 +815,7 @@ func _spawn_enemies_from_data() -> void:
 	for item in spawn_plan:
 		var tpl: Dictionary = item["tpl"]
 		var e_type: String = str(tpl.get("enemy_type", "NORMAL"))
+		var e_tier: String = DataManager.get_enemy_tier(tpl)
 		var rank_int: int = int(item["rank"])
 		var e_role_cat: String = "후위" if rank_int == Rank.BACK else ("중위" if rank_int == Rank.MIDDLE else "전위")
 		var active_ids: Array = tpl.get("active_skill_ids", [])
@@ -838,6 +849,10 @@ func _spawn_enemies_from_data() -> void:
 			{
 				"enemy_id": str(tpl.get("id", "")),
 				"enemy_type": e_type,
+				"enemy_tier": e_tier,
+				"is_boss": e_tier == "BOSS",
+				"is_miniboss": e_tier == "MINIBOSS",
+				"is_elite": e_tier == "ELITE",
 				"category": str(tpl.get("category", "MONSTER")),
 				"archetype": str(tpl.get("archetype", "SWARMER")),
 				"ad": int(scaled.get("ad", s_atk)),
@@ -846,7 +861,7 @@ func _spawn_enemies_from_data() -> void:
 				"tint_color": str(tpl.get("tint_color", "")),
 				"palette_swapped": bool(tpl.get("palette_swapped", false)),
 				"sprite_path": str(tpl.get("sprite_path", "")),
-				"rarity": "SSR" if e_type == "BOSS" else ("SR" if e_type == "ELITE" else "R"),
+				"rarity": "SSR" if e_tier == "BOSS" else ("SR" if e_tier in ["MINIBOSS", "ELITE"] else "R"),
 				"skill_id": str(active_ids[0]) if active_ids.size() >= 1 else "",
 				"skill2_id": str(active_ids[1]) if active_ids.size() >= 2 else "",
 				"passive_skill_ids": passive_ids,
@@ -920,6 +935,7 @@ func _add_unit(
 		"sub_trait": str(extra.get("sub_trait", "")),
 		"job_class": job_class,
 		"element": element,
+		"equip_elements": (extra.get("equip_elements", []) as Array).duplicate(),
 		"max_hp": max_hp,
 		"hp": clampi(int(extra.get("current_hp", max_hp)), 0, int(extra.get("effective_max_hp", max_hp))),
 		"hero_uid": int(extra.get("hero_uid", -1)),
@@ -927,6 +943,10 @@ func _add_unit(
 		"race": str(extra.get("race", "")),
 		"enemy_id": str(extra.get("enemy_id", "")),
 		"enemy_type": str(extra.get("enemy_type", "NORMAL")),
+		"enemy_tier": DataManager.normalize_enemy_tier(extra.get("enemy_tier", ""), str(extra.get("enemy_type", "NORMAL"))),
+		"is_boss": bool(extra.get("is_boss", DataManager.is_true_boss(extra))),
+		"is_miniboss": bool(extra.get("is_miniboss", DataManager.is_miniboss(extra))),
+		"is_elite": bool(extra.get("is_elite", DataManager.get_enemy_tier(extra) == "ELITE")),
 		"category": str(extra.get("category", "")),
 		"archetype": str(extra.get("archetype", "")),
 		"tint_color": str(extra.get("tint_color", "")),
@@ -943,7 +963,7 @@ func _add_unit(
 		"_battle_healed": 0,
 		"is_guard_stance": false,
 		"is_charging": false,
-		"charge_cd": 1 if str(extra.get("enemy_type", "NORMAL")) == "BOSS" else 0,
+		"charge_cd": 1 if DataManager.is_boss_or_miniboss(extra) else 0,
 		"portrait_path": str(extra.get("portrait_path", "")),
 		"sprite_path": str(extra.get("sprite_path", "")),
 		"is_named": bool(extra.get("is_named", false)),
@@ -1339,7 +1359,7 @@ func _get_heal_amount(unit: Dictionary) -> int:
 	return int(CombatCalculator.calculate_heal_detailed(unit, {}, 1.0, false).get("heal", 1))
 
 
-func _spawn_unit_floating_text(unit: Dictionary, text: String, kind: String = "NORMAL", y_offset: float = 0.0) -> void:
+func _spawn_unit_floating_text(unit: Dictionary, text: String, kind: String = "NORMAL", y_offset: float = 0.0, custom_color: Color = Color.TRANSPARENT) -> void:
 	if _floating_layer == null or unit.is_empty() or not unit.has("team") or not unit.has("rank") or not unit.has("row"):
 		return
 	var team: Team = unit["team"]
@@ -1349,12 +1369,13 @@ func _spawn_unit_floating_text(unit: Dictionary, text: String, kind: String = "N
 	if slot_root == null or not is_instance_valid(slot_root):
 		return
 	var pos: Vector2 = slot_root.global_position + slot_root.size * Vector2(0.5, 0.35) - _floating_layer.global_position + Vector2(0.0, y_offset)
-	CombatFeedbackUI.spawn_floating_text(_floating_layer, pos, text, kind, GlobalData.battle_speed_mult)
+	CombatFeedbackUI.spawn_floating_text(_floating_layer, pos, text, kind, GlobalData.battle_speed_mult, custom_color)
 
 
-func _spawn_unit_damage_float(target: Dictionary, dmg: int, is_crit: bool, elem_mult: float, shield_absorbed: int = 0, is_dot: bool = false) -> void:
-	var info: Dictionary = CombatFeedbackUI.classify_damage_display(dmg, is_crit, elem_mult, is_dot)
-	_spawn_unit_floating_text(target, str(info["text"]), str(info["kind"]))
+func _spawn_unit_damage_float(target: Dictionary, dmg: int, is_crit: bool, elem_mult: float, shield_absorbed: int = 0, is_dot: bool = false, resonance_bonus: float = 0.0, effective_element: String = "NONE") -> void:
+	var info: Dictionary = CombatFeedbackUI.classify_damage_display(dmg, is_crit, elem_mult, is_dot, resonance_bonus, effective_element)
+	var custom_col: Color = info.get("color", Color.TRANSPARENT)
+	_spawn_unit_floating_text(target, str(info["text"]), str(info["kind"]), 0.0, custom_col)
 	if shield_absorbed > 0:
 		_spawn_unit_floating_text(target, "보호막 -%d" % shield_absorbed, "SHIELD", -22.0)
 
@@ -1761,6 +1782,9 @@ func _execute_skill(caster: Dictionary, skill: Dictionary, clicked_target: Dicti
 				var prev_front: int = get_active_front_rank(hit_target["team"])
 				var eff_calc: Dictionary = eff.duplicate()
 				eff_calc["damage_type"] = sk_dmg_type
+				eff_calc["is_skill"] = true
+				if str(eff_calc.get("element", "")).strip_edges().is_empty():
+					eff_calc["element"] = str(skill.get("element", ""))
 				var calc: Dictionary = CombatCalculator.calculate_skill_damage(caster, hit_target, eff_calc)
 				var dmg: int = int(calc["damage"])
 				var sense_tag: String = ""
@@ -1768,14 +1792,21 @@ func _execute_skill(caster: Dictionary, skill: Dictionary, clicked_target: Dicti
 					dmg = maxi(1, roundi(float(dmg) * 0.70))
 					sense_tag = " [👁위험감지 -30%]"
 				var hit_res: Dictionary = StatusEffectManager.apply_damage_with_shield(hit_target, dmg)
+				if str(caster.get("sub_trait", "")) == "LIFESTEAL" and dmg > 0 and int(caster.get("hp", 0)) > 0:
+					var ls_heal: int = heal_unit(caster, maxi(1, roundi(float(dmg) * 0.18)))
+					if ls_heal > 0:
+						_spawn_unit_floating_text(caster, "흡혈 +%d" % ls_heal, "HEAL", -14.0)
 				var crit_tag: String = " [치명타!]" if bool(calc["is_crit"]) else ""
 				var shield_tag: String = " (보호막 -%d)" % int(hit_res["shield_absorbed"]) if int(hit_res["shield_absorbed"]) > 0 else ""
 				var elem_mult: float = float(calc["element_multiplier"])
-				_spawn_unit_damage_float(hit_target, dmg, bool(calc["is_crit"]), elem_mult, int(hit_res["shield_absorbed"]))
+				var res_b: float = float(calc.get("element_resonance_bonus", 0.0))
+				var eff_el_sk: String = str(calc.get("effective_element", "NONE"))
+				var res_tag: String = " [속성공명 +%d%%]" % roundi(res_b * 100.0) if res_b > 0.001 else ""
+				_spawn_unit_damage_float(hit_target, dmg, bool(calc["is_crit"]), elem_mult, int(hit_res["shield_absorbed"]), false, res_b, eff_el_sk)
 				var elem_tag: String = " [상성%sx]" % str(snappedf(elem_mult, 0.01)) if elem_mult > 1.05 else (" [반감%sx]" % str(snappedf(elem_mult, 0.01)) if elem_mult < 0.95 else "")
 				var t_max: int = roundi(StatusEffectManager.get_effective_stat(hit_target, "max_hp"))
-				logs.append("→ %s에게 %d [%s]피해%s%s%s%s (HP %d/%d)" % [
-					hit_target["name"], dmg, sk_dmg_type, crit_tag, elem_tag, sense_tag, shield_tag, hit_target["hp"], t_max
+				logs.append("→ %s에게 %d [%s]피해%s%s%s%s%s (HP %d/%d)" % [
+					hit_target["name"], dmg, sk_dmg_type, crit_tag, elem_tag, res_tag, sense_tag, shield_tag, hit_target["hp"], t_max
 				])
 				if not mage_mana_bonus_done and caster["team"] == Team.ALLY and elem_mult >= 1.45 and str(caster.get("class_group", "")) == "술사":
 					mage_mana_bonus_done = true
@@ -2050,13 +2081,14 @@ func _run_enemy_turn() -> void:
 		_execute_skill(_active_unit, boss_aoe_skill, {}, "active1")
 		used_skill = true
 
-	# 2) 보스 힘 모으기(차지) 개시 (침묵 상태가 아닐 때)
-	elif str(_active_unit.get("enemy_type", "")) == "BOSS" and int(_active_unit.get("charge_cd", 1)) <= 0 and not is_silenced:
+	# 2) 보스/중간보스 힘 모으기(차지) 개시 (침묵 상태가 아닐 때)
+	elif DataManager.is_boss_or_miniboss(_active_unit) and int(_active_unit.get("charge_cd", 1)) <= 0 and not is_silenced:
 		_active_unit["is_charging"] = true
 		_spawn_unit_floating_text(_active_unit, "🔥 힘 모으기!", "CRIT")
-		_set_log("🔥 [보스 차지 개시!] %s이(가) 막대한 마력을 끌어모아 다음 턴 아군 전체를 강타합니다!\n(※ 기절(STUN)이나 강제 이동(밀치기/견인)으로 차지를 차단할 수 있습니다!)" % _active_unit["name"])
+		var boss_tag_c: String = "중간보스" if DataManager.is_miniboss(_active_unit) else "보스"
+		_set_log("🔥 [%s 차지 개시!] %s이(가) 막대한 마력을 끌어모아 다음 턴 아군 전체를 강타합니다!\n(※ 기절(STUN)이나 강제 이동(밀치기/견인)으로 차지를 차단할 수 있습니다!)" % [boss_tag_c, _active_unit["name"]])
 		used_skill = true
-	elif str(_active_unit.get("enemy_type", "")) == "BOSS":
+	elif DataManager.is_boss_or_miniboss(_active_unit):
 		_active_unit["charge_cd"] = maxi(0, int(_active_unit.get("charge_cd", 0)) - 1)
 
 	# 3) 적이 장착한 액티브 스킬이 쿨타임 준비됐으면 우선 발동 (침묵 시 불가)
@@ -2195,7 +2227,7 @@ func _predict_enemy_action(enemy: Dictionary) -> Dictionary:
 	var is_silenced: bool = StatusEffectManager.is_silenced(enemy)
 	var cd_thresh: int = 0 if is_active_now else 1
 
-	if str(enemy.get("enemy_type", "")) == "BOSS" and not is_silenced and int(enemy.get("charge_cd", 1)) <= cd_thresh:
+	if DataManager.is_boss_or_miniboss(enemy) and not is_silenced and int(enemy.get("charge_cd", 1)) <= cd_thresh:
 		return {"kind": "CHARGE", "summary": "🔥 [힘 모으기 예정] 다음 턴 전장 광역 강타 준비"}
 
 	if not is_silenced:
@@ -2492,13 +2524,16 @@ func _execute_attack(attacker: Dictionary, defender: Dictionary, extra_tag: Stri
 	var def_team: Team = actual_defender["team"]
 	var prev_front_rank: int = get_active_front_rank(def_team)
 
-	var atk_elem: String = str(attacker.get("element", ""))
-	var def_elem: String = str(actual_defender.get("element", ""))
+	var atk_elem: String = str(attacker.get("element", "NONE"))
+	var def_elem: String = str(actual_defender.get("element", "NONE"))
 	var basic_dmg_type: String = str(attacker.get("basic_attack_type", "AD"))
-	var skill_eff: Dictionary = {"multiplier": 1.0, "damage_type": basic_dmg_type}
+	var skill_eff: Dictionary = {"multiplier": 1.0, "damage_type": basic_dmg_type, "is_skill": false}
 	if str(attacker.get("sub_trait", "")) == "BACKLINE_SNIPE" and int(actual_defender.get("rank", 0)) == get_active_back_rank(def_team):
 		skill_eff["multiplier"] = 1.20
 	var calc: Dictionary = CombatCalculator.calculate_skill_damage(attacker, actual_defender, skill_eff)
+	var eff_atk_elem_log: String = str(calc.get("effective_element", atk_elem))
+	var res_b_atk: float = float(calc.get("element_resonance_bonus", 0.0))
+	var res_note_atk: String = " [속성공명 +%d%%]" % roundi(res_b_atk * 100.0) if res_b_atk > 0.001 else ""
 	if attacker["team"] == Team.ALLY:
 		_gain_unit_mana(attacker, 8, false)
 	var dmg: int = int(calc["damage"])
@@ -2509,7 +2544,11 @@ func _execute_attack(attacker: Dictionary, defender: Dictionary, extra_tag: Stri
 		sense_note = " [👁위험감지 -30%]"
 	var elem_mult: float = float(calc["element_multiplier"])
 	var hit_res: Dictionary = StatusEffectManager.apply_damage_with_shield(actual_defender, dmg)
-	_spawn_unit_damage_float(actual_defender, dmg, bool(calc.get("is_crit", false)), elem_mult, int(hit_res["shield_absorbed"]))
+	if str(attacker.get("sub_trait", "")) == "LIFESTEAL" and dmg > 0 and int(attacker.get("hp", 0)) > 0:
+		var ls_heal_b: int = heal_unit(attacker, maxi(1, roundi(float(dmg) * 0.18)))
+		if ls_heal_b > 0:
+			_spawn_unit_floating_text(attacker, "흡혈 +%d" % ls_heal_b, "HEAL", -14.0)
+	_spawn_unit_damage_float(actual_defender, dmg, bool(calc.get("is_crit", false)), elem_mult, int(hit_res["shield_absorbed"]), false, res_b_atk, eff_atk_elem_log)
 
 	var elem_note: String = ""
 	if elem_mult > 1.05:
@@ -2523,16 +2562,17 @@ func _execute_attack(attacker: Dictionary, defender: Dictionary, extra_tag: Stri
 	_try_unit_miracle_survival(actual_defender, miracle_logs)
 
 	var team_tag: String = "아군" if attacker["team"] == Team.ALLY else "적"
-	var msg: String = "[%s]%s %s(%s) → %s(%s)에게 %d 피해!%s%s%s%s (남은 HP: %d/%d)" % [
+	var msg: String = "[%s]%s %s(%s) → %s(%s)에게 %d 피해!%s%s%s%s%s (남은 HP: %d/%d)" % [
 		team_tag,
 		extra_tag,
 		attacker["name"],
-		DataManager.get_element_name(atk_elem),
+		DataManager.get_element_name(eff_atk_elem_log),
 		actual_defender["name"],
 		DataManager.get_element_name(def_elem),
 		dmg,
 		crit_note,
 		elem_note,
+		res_note_atk,
 		sense_note,
 		shield_note,
 		actual_defender["hp"],
@@ -3420,7 +3460,12 @@ func _refresh_team_grid(team: Team, active_front_rank: int) -> void:
 					for cell in _resolve_scope_cells(team, skill_scope, anchor_cell.x, anchor_cell.y):
 						preview_cells[cell] = true
 
-	var ally_elem: String = str(_active_unit.get("element", "")) if not _active_unit.is_empty() else ""
+	var ally_elem: String = "NONE"
+	if not _active_unit.is_empty():
+		var preview_sk_ctx: Dictionary = {}
+		if not skill.is_empty():
+			preview_sk_ctx = {"is_skill": true, "element": str(skill.get("element", ""))}
+		ally_elem = str(CombatCalculator.resolve_attack_element_and_resonance(_active_unit, preview_sk_ctx).get("effective_element", "NONE"))
 
 	for rank in [Rank.FRONT, Rank.MIDDLE, Rank.BACK]:
 		for row in range(GRID_ROWS):
@@ -3918,7 +3963,8 @@ func _show_defeat_retreat_popup(wipe_info: Dictionary) -> void:
 
 
 func _show_victory_popup(reward: Dictionary) -> void:
-	victory_title_label.text = "★ 보스전 승리!" if _is_boss_battle else ("★ 정예 전투 승리!" if _is_elite_battle else "★ 전투 승리!")
+	var is_miniboss_win: bool = _is_boss_battle and _encounter_type.strip_edges().to_upper() == "MINIBOSS"
+	victory_title_label.text = "★ 중간보스(수호자) 격파!" if is_miniboss_win else ("★ 보스전 승리!" if _is_boss_battle else ("★ 정예 전투 승리!" if _is_elite_battle else "★ 전투 승리!"))
 	var party_lines: PackedStringArray = []
 	for h in GlobalData.get_active_party_heroes():
 		var m_hp: int = maxi(1, roundi(GlobalData.get_effective_stat(h, "max_hp")))

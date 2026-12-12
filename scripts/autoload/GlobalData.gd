@@ -79,6 +79,8 @@ var last_policy_event_resolved_day: int = -1
 var last_settled_day: int = -1
 
 const MAX_GENERAL_TEMPERAMENTS: int = 3
+const MAX_VETERAN_TEMPERAMENTS: int = 3
+const MAX_NEGATIVE_TEMPERAMENTS: int = 3
 const TRAUMA_CURE_COST: Dictionary = {"gold": 60, "food": 25}
 const EXHAUSTION_TRAUMA_CHANCE: float = 0.25
 
@@ -130,7 +132,8 @@ const TEMPERAMENT_DATA: Dictionary = {
 		"stats": {"def_pct": 0.14, "atk_pct": -0.08},
 	},
 	"temp_mixed_greedy": {
-		"id": "temp_mixed_greedy", "name": "과욕의", "category": "MIXED",
+		"id": "temp_mixed_greedy", "name": "집요한", "category": "MIXED",
+		"origin_type": "INNATE", "curable": false, "incompatible_group": "",
 		"summary": "피해증가 +12%, 피로 누적 +20%",
 		"stats": {"dmg_bonus": 0.12, "fatigue_mult": 0.20},
 	},
@@ -240,6 +243,7 @@ const TEMPERAMENT_DATA: Dictionary = {
 	},
 	"temp_neg_extravagant": {
 		"id": "temp_neg_extravagant", "name": "사치스러운", "category": "NEGATIVE",
+		"origin_type": "INNATE", "curable": false, "incompatible_group": "money_attitude",
 		"summary": "일일 급여 +50%",
 		"stats": {"upkeep_mult": 0.50},
 	},
@@ -422,9 +426,8 @@ const DAILY_TRAIN_LIMIT: int = 2
 const MAX_EQUIP_UPGRADE_LEVEL: int = 5
 const EQUIP_UPGRADE_MULT_PER_LEVEL: float = 0.15
 const PROMOTION_COST_BY_RARITY: Dictionary = {
-	"N": {"gold": 110, "materials": 48},
-	"R": {"gold": 240, "materials": 100},
-	"SR": {"gold": 460, "materials": 200},
+	"N": {"gold": 160, "materials": 65, "fine_food": 1},
+	"R": {"gold": 360, "materials": 150, "fine_food": 2},
 }
 const TEMPERAMENT_RERANDOM_COST: Dictionary = {"gold": 55, "food": 20}
 const SKILL_TEACH_COST: Dictionary = {"gold": 100, "food": 22}
@@ -817,6 +820,9 @@ func format_equipment_compact_stats(tpl: Dictionary, upgrade_level: int = 0, max
 		"crit_rate", "dmg_bonus", "armor_pen", "crit_dmg", "final_dmg_mult", "max_mana", "mana_regen"
 	]
 	var parts: PackedStringArray = []
+	var eq_elem: String = DataManager.normalize_element_id(tpl.get("element", "NONE"), true) if DataManager != null else "NONE"
+	if eq_elem != "NONE":
+		parts.append(DataManager.get_element_badge_text(eq_elem))
 	for k in order:
 		var v: float = float(bonuses.get(k, 0.0))
 		if absf(v) < 0.0001:
@@ -843,7 +849,7 @@ func show_hero_detail_popup(hero_or_tpl: Dictionary, is_candidate: bool = false,
 	var h_name: String = str(hero_or_tpl.get("name", "영웅"))
 	var named_title: String = str(hero_or_tpl.get("named_title", ""))
 	var title_str: String = "%s «%s»" % [h_name, named_title] if is_named and not named_title.is_empty() else h_name
-	var elem_id: String = str(hero_or_tpl.get("element", "FIRE"))
+	var elem_id: String = DataManager.normalize_element_id(hero_or_tpl.get("element", "NONE"), true)
 	var elem_name: String = DataManager.get_element_name(elem_id)
 	var race_data: Dictionary = get_hero_race_data(hero_or_tpl)
 	var race_name: String = str(race_data.get("name", "인간"))
@@ -983,11 +989,17 @@ func show_hero_detail_popup(hero_or_tpl: Dictionary, is_candidate: bool = false,
 	var gen_ids: Array[String] = grouped_t["general"]
 	var vet_ids: Array[String] = grouped_t["veteran"]
 	var neg_ids: Array[String] = grouped_t["negative"]
-	lines.append("• 고유/일반 기질: %s" % _format_temperament_list_bbcode(gen_ids, "없음"))
-	lines.append("• 경험·습관 기질: %s" % _format_temperament_list_bbcode(vet_ids, "아직 없음 (실전 습득)"))
-	lines.append("• 후유증/부정 기질: %s" % _format_temperament_list_bbcode(neg_ids, "없음"))
+	lines.append("• 고유/일반 기질: %s" % _format_temperament_list_bbcode(gen_ids, "없음", hero_or_tpl))
+	lines.append("• 경험·습관 기질 (%d/%d): %s" % [vet_ids.size(), MAX_VETERAN_TEMPERAMENTS, _format_temperament_list_bbcode(vet_ids, "아직 없음 (실전 습득)", hero_or_tpl)])
+	lines.append("• 후유증/부정 기질: %s" % _format_temperament_list_bbcode(neg_ids, "없음", hero_or_tpl))
 	lines.append("• 기질 종합 보정: %s" % format_temperament_summary_text(hero_or_tpl))
 	if not is_candidate:
+		var eq_elems: Array[String] = get_hero_equipped_elements(hero_or_tpl)
+		if not eq_elems.is_empty():
+			var eq_e_parts: PackedStringArray = []
+			for ee in eq_elems:
+				eq_e_parts.append(DataManager.get_element_badge_text(ee))
+			lines.append("• [color=#9ee7ff]장착 장비 속성:[/color] %s (스킬/영웅 속성 일치 시 속성 공명 피해 보너스 발동)" % ", ".join(eq_e_parts))
 		var vet_prog: Array[Dictionary] = get_veteran_temperament_progress(hero_or_tpl)
 		var pend: PackedStringArray = []
 		for vp in vet_prog:
@@ -1018,7 +1030,7 @@ func show_hero_detail_popup(hero_or_tpl: Dictionary, is_candidate: bool = false,
 	show_detail_popup(title_str, subtitle, "\n".join(lines), r_col, badge_txt)
 
 
-func _format_temperament_list_bbcode(temp_ids: Array[String], empty_text: String) -> String:
+func _format_temperament_list_bbcode(temp_ids: Array[String], empty_text: String, hero_ctx: Dictionary = {}) -> String:
 	if temp_ids.is_empty():
 		return empty_text
 	var parts: PackedStringArray = []
@@ -1028,7 +1040,10 @@ func _format_temperament_list_bbcode(temp_ids: Array[String], empty_text: String
 			continue
 		var cat: String = str(info.get("category", ""))
 		var star: String = "★" if cat == "POSITIVE" else ""
-		parts.append("%s%s(%s)" % [star, str(info.get("name", tid)), str(info.get("summary", ""))])
+		var origin_tag: String = ""
+		if not hero_ctx.is_empty():
+			origin_tag = "[후천]" if is_hero_temperament_curable(hero_ctx, tid) else "[선천]"
+		parts.append("%s%s%s(%s)" % [origin_tag, star, str(info.get("name", tid)), str(info.get("summary", ""))])
 	return " / ".join(parts) if not parts.is_empty() else empty_text
 
 
@@ -1052,6 +1067,9 @@ func show_equipment_detail_popup(
 	var badge_txt: String = "★%s · %s" % [rarity, slot_lbl] if is_named_eq else "%s · %s" % [rarity, slot_lbl]
 
 	var sub_parts: PackedStringArray = ["강화 +%d / +%d" % [eff_lv, MAX_EQUIP_UPGRADE_LEVEL]]
+	var eq_elem_id: String = DataManager.normalize_element_id(tpl.get("element", "NONE"), true)
+	if eq_elem_id != "NONE":
+		sub_parts.append("속성: %s" % DataManager.get_element_badge_text(eq_elem_id))
 	if inst_id != -1:
 		var owner_uid: int = get_equipment_owner_uid(inst_id)
 		if owner_uid != -1:
@@ -1110,6 +1128,12 @@ func show_equipment_detail_popup(
 	lines.append("")
 	lines.append("[b][color=#8ed6ff]■ 부가 옵션 · 특수 패시브[/color][/b]")
 	var has_special: bool = false
+	if eq_elem_id != "NONE":
+		has_special = true
+		var eq_e_hex: String = DataManager.get_element_color(eq_elem_id).to_html(false)
+		lines.append("• [color=#%s][장비 속성] %s[/color]: 무속성 영웅에게 속성을 부여하며, 동일 속성 스킬/영웅과 조합 시 속성 공명 피해 보너스(스킬 +10%%~+22%%, 평타 +8%%) 발동" % [
+			eq_e_hex, DataManager.get_element_badge_text(eq_elem_id)
+		])
 	var passive_id: String = str(tpl.get("passive_skill_id", "")).strip_edges()
 	if not passive_id.is_empty():
 		var p_sk: Dictionary = DataManager.get_skill(passive_id)
@@ -1350,10 +1374,13 @@ func show_skill_detail_popup(
 	var primary_type: String = str(primary_eff.get("effect_type", sk.get("skill_type", "DAMAGE")))
 	var primary_scope: String = str(primary_eff.get("target_scope", sk.get("target_scope", "SINGLE_FRONT")))
 	var is_passive_sk: bool = bool(sk.get("is_passive", false)) or sid.begins_with("skill_passive_")
-	var elem_id: String = str(sk.get("element", "")).strip_edges()
-	var elem_col: Color = DataManager.get_element_color(elem_id) if not elem_id.is_empty() else Color(0.86, 0.74, 0.38, 1.0)
-	var elem_name: String = DataManager.get_element_name(elem_id) if not elem_id.is_empty() else "영웅 속성 추종"
+	var elem_id: String = DataManager.normalize_element_id(sk.get("element", "NONE"), true)
+	var has_elem: bool = (elem_id != "NONE")
+	var elem_col: Color = DataManager.get_element_color(elem_id) if has_elem else Color(0.86, 0.74, 0.38, 1.0)
+	var elem_badge: String = DataManager.get_element_badge_text(elem_id) if has_elem else "◇ 무속성 (장비·영웅 속성 추종)"
 	var sub_parts: PackedStringArray = ["패시브 스킬" if is_passive_sk else ("%s 스킬" % d_type)]
+	if has_elem:
+		sub_parts.append("속성: %s" % elem_badge)
 	if not is_passive_sk:
 		sub_parts.append("MP %d" % m_cost)
 		sub_parts.append("쿨다운 %.0f턴" % cd)
@@ -1361,7 +1388,7 @@ func show_skill_detail_popup(
 		sub_parts.append(extra_subtitle)
 	var lines: PackedStringArray = [
 		"[b][color=#f6d87a]■ 스킬 제원[/color][/b]",
-		"• 주 효과: %s  |  속성: %s" % [StatusEffectManager.get_effect_label(primary_type) if primary_type != "DAMAGE" else "피해", elem_name],
+		"• 주 효과: %s  |  속성: %s" % [StatusEffectManager.get_effect_label(primary_type) if primary_type != "DAMAGE" else "피해", elem_badge],
 		"• 주 배율: ×%.2f  |  대상 범위: %s  |  소모 MP: %d  |  재사용: %.0f턴" % [
 			mult,
 			DataManager.format_target_scope_korean(primary_scope),
@@ -1369,6 +1396,9 @@ func show_skill_detail_popup(
 			cd,
 		],
 	]
+	if has_elem and not is_passive_sk:
+		var e_hex: String = elem_col.to_html(false)
+		lines.append("• [color=#%s]속성 공명 안내:[/color] 동일 속성 영웅 또는 장비와 사용 시 피해 +10%%, 영웅+장비+스킬 3중 일치 시 +22%% 적용" % e_hex)
 	if effects.size() > 1:
 		var eff_parts: PackedStringArray = []
 		for raw_e in effects:
@@ -2440,8 +2470,7 @@ func init_starter_roster() -> void:
 			for h in DataManager.heroes:
 				if str(h.get("id", "")) == target_id and not added_ids.has(target_id):
 					var spawn_tpl: Dictionary = h
-					var h_rar: String = DataManager.normalize_rarity(h.get("rarity", "N"))
-					if not bool(h.get("is_named", false)) and DataManager.is_archetype_rarity(h_rar):
+					if DataManager.is_general_archetype_hero(h):
 						var rolled_merc: Dictionary = DataManager.generate_random_mercenary(target_id)
 						if not rolled_merc.is_empty():
 							spawn_tpl = rolled_merc
@@ -2458,8 +2487,7 @@ func init_starter_roster() -> void:
 				if not can_recruit_hero(h):
 					continue
 				var spawn_tpl: Dictionary = h
-				var h_rar: String = DataManager.normalize_rarity(h.get("rarity", "N"))
-				if not bool(h.get("is_named", false)) and DataManager.is_archetype_rarity(h_rar):
+				if DataManager.is_general_archetype_hero(h):
 					var rolled_merc: Dictionary = DataManager.generate_random_mercenary(hid)
 					if not rolled_merc.is_empty():
 						spawn_tpl = rolled_merc
@@ -2526,12 +2554,12 @@ func create_hero_instance(template: Dictionary) -> Dictionary:
 	var fixed_list: Array[String] = []
 	for ft in template.get("fixed_temperaments", []):
 		var fts: String = str(ft).strip_edges()
-		if TEMPERAMENT_DATA.has(fts) and not fixed_list.has(fts):
+		if not get_temperament_info(fts).is_empty() and not fixed_list.has(fts):
 			fixed_list.append(fts)
 	if fixed_list.is_empty():
 		for cft in class_info.get("fixed_temperaments", []):
 			var cfts: String = str(cft).strip_edges()
-			if TEMPERAMENT_DATA.has(cfts) and not fixed_list.has(cfts):
+			if not get_temperament_info(cfts).is_empty() and not fixed_list.has(cfts):
 				fixed_list.append(cfts)
 
 	var lock_general: bool = (
@@ -2546,7 +2574,7 @@ func create_hero_instance(template: Dictionary) -> Dictionary:
 	if has_saved_temps:
 		for tid in template.get("temperaments", []):
 			var tids: String = str(tid).strip_edges()
-			if TEMPERAMENT_DATA.has(tids) and not final_temps.has(tids):
+			if not get_temperament_info(tids).is_empty() and not final_temps.has(tids):
 				final_temps.append(tids)
 	elif lock_general:
 		if not fixed_list.is_empty():
@@ -2556,13 +2584,26 @@ func create_hero_instance(template: Dictionary) -> Dictionary:
 			# 고정 기질이 지정되지 않은 네임드/잠금 영웅은 직군 성향에 맞는 긍정/고유 기질 1개 자동 부여
 			final_temps.append(_fallback_fixed_temperament_for_class(class_group, sub_class))
 	else:
-		# 일반 영웅 생성 시 1~2개 일반 기질 무작위 추첨 (MIXED ~92%, POSITIVE ~8%)
+		# 일반 영웅 생성 시 1~2개 선천(INNATE) 기질 무작위 추첨 (병과 필터 없음 · 상호배타 적용)
 		var roll_count: int = randi_range(1, 2)
 		for _i in range(roll_count):
-			var cat_pick: String = "POSITIVE" if randf() < 0.08 else "MIXED"
-			var picked: String = roll_random_temperament_id(cat_pick, final_temps)
+			var rc: float = randf()
+			var cat_pick: String = "POSITIVE" if rc < 0.08 else ("NEGATIVE" if rc < 0.18 else "MIXED")
+			var picked: String = roll_random_temperament_id(cat_pick, final_temps, "INNATE")
+			if picked.is_empty() and cat_pick != "MIXED":
+				picked = roll_random_temperament_id("MIXED", final_temps, "INNATE")
 			if not picked.is_empty():
 				final_temps.append(picked)
+
+	var acquired_temps: Array[String] = []
+	for atid in template.get("acquired_temperaments", []):
+		var ats: String = str(atid).strip_edges()
+		if not ats.is_empty() and final_temps.has(ats) and not acquired_temps.has(ats):
+			acquired_temps.append(ats)
+	for tid_chk in final_temps:
+		var t_inf: Dictionary = get_temperament_info(tid_chk)
+		if (str(t_inf.get("origin_type", "INNATE")) == "ACQUIRED" or bool(t_inf.get("curable", false))) and not acquired_temps.has(tid_chk):
+			acquired_temps.append(tid_chk)
 
 	var svc: Dictionary = _normalize_service_record(template.get("service_record", {}))
 
@@ -2620,7 +2661,7 @@ func create_hero_instance(template: Dictionary) -> Dictionary:
 			ap_val = maxi(1, roundi(float(ap_val) * pot_mult))
 			def_val = roundi(float(def_val) * pot_mult)
 			heal_val = roundi(float(heal_val) * pot_mult)
-		if not acc_bonus_trait_id.is_empty() and TEMPERAMENT_DATA.has(acc_bonus_trait_id) and not final_temps.has(acc_bonus_trait_id):
+		if not acc_bonus_trait_id.is_empty() and not get_temperament_info(acc_bonus_trait_id).is_empty() and not final_temps.has(acc_bonus_trait_id):
 			final_temps.append(acc_bonus_trait_id)
 
 	var inst: Dictionary = {
@@ -2646,6 +2687,7 @@ func create_hero_instance(template: Dictionary) -> Dictionary:
 		"fixed_temperaments": fixed_list,
 		"lock_general_temperaments": lock_general,
 		"temperaments": final_temps,
+		"acquired_temperaments": acquired_temps,
 		"service_record": svc,
 		"rarity": rarity,
 		"level": maxi(1, int(template.get("level", 1))),
@@ -2656,7 +2698,7 @@ func create_hero_instance(template: Dictionary) -> Dictionary:
 		"class_group": class_group,
 		"sub_class": sub_class,
 		"job_class": sub_class,
-		"element": str(template.get("element", "FIRE")),
+		"element": DataManager.normalize_element_id(template.get("element", "NONE"), true),
 		"max_hp": max_hp,
 		"hp": max_hp,
 		"max_mana": base_max_mana,
@@ -2950,12 +2992,10 @@ func recruit_hero(template: Dictionary) -> Dictionary:
 	if not can_recruit_hero(template):
 		return {}
 	var spawn_tpl: Dictionary = template
-	var rarity: String = DataManager.normalize_rarity(template.get("rarity", "N"))
 	if (
-		not bool(template.get("is_named", false))
+		DataManager.is_general_archetype_hero(template)
 		and not bool(template.get("is_procedural_mercenary", false))
 		and not template.has("uid")
-		and DataManager.is_archetype_rarity(rarity)
 	):
 		var rolled: Dictionary = DataManager.generate_random_mercenary(str(template.get("id", "")))
 		if not rolled.is_empty():
@@ -3772,8 +3812,102 @@ func get_hero_equipment_passives(hero: Dictionary) -> Array[Dictionary]:
 # ==========================================
 # 영웅 3계층 다중 기질(Temperament) & 실전 이력 시스템
 # ==========================================
+func get_all_temperaments_dict() -> Dictionary:
+	if DataManager != null and not DataManager.temperament_map.is_empty():
+		return DataManager.temperament_map
+	return TEMPERAMENT_DATA
+
+
 func get_temperament_info(temp_id: String) -> Dictionary:
-	return TEMPERAMENT_DATA.get(temp_id, {})
+	var tid: String = temp_id.strip_edges()
+	if tid.is_empty():
+		return {}
+	if DataManager != null and DataManager.temperament_map.has(tid):
+		return DataManager.temperament_map[tid]
+	return TEMPERAMENT_DATA.get(tid, {})
+
+
+func has_incompatible_temperament(existing_ids: Array, candidate_id: String) -> bool:
+	var c_info: Dictionary = get_temperament_info(candidate_id)
+	if c_info.is_empty():
+		return false
+	var c_group: String = str(c_info.get("incompatible_group", "")).strip_edges()
+	if c_group.is_empty():
+		return false
+	for raw_id in existing_ids:
+		var e_id: String = str(raw_id).strip_edges()
+		if e_id.is_empty() or e_id == candidate_id:
+			continue
+		var e_info: Dictionary = get_temperament_info(e_id)
+		if str(e_info.get("incompatible_group", "")).strip_edges() == c_group:
+			return true
+	return false
+
+
+func is_hero_temperament_curable(hero: Dictionary, temp_id: String) -> bool:
+	var tid: String = temp_id.strip_edges()
+	if tid.is_empty() or hero.is_empty():
+		return false
+	var fixed_arr: Array = hero.get("fixed_temperaments", [])
+	if fixed_arr.has(tid):
+		return false
+	if str(hero.get("account_bonus_trait_id", "")).strip_edges() == tid:
+		return false
+	var info: Dictionary = get_temperament_info(tid)
+	if info.is_empty():
+		return false
+	if bool(info.get("curable", false)) or str(info.get("origin_type", "INNATE")) == "ACQUIRED":
+		return true
+	var acq: Array = hero.get("acquired_temperaments", [])
+	return acq.has(tid)
+
+
+func get_hero_curable_temperaments(hero: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if hero.is_empty():
+		return out
+	for raw_tid in hero.get("temperaments", []):
+		var tid: String = str(raw_tid).strip_edges()
+		if not is_hero_temperament_curable(hero, tid):
+			continue
+		var info: Dictionary = get_temperament_info(tid)
+		if info.is_empty():
+			continue
+		var entry: Dictionary = info.duplicate(true)
+		var cat: String = str(info.get("category", "MIXED"))
+		match cat:
+			"NEGATIVE":
+				entry["origin_label"] = "후천 트라우마"
+			"VETERAN":
+				entry["origin_label"] = "후천 경험"
+			"POSITIVE":
+				entry["origin_label"] = "후천 긍정"
+			_:
+				entry["origin_label"] = "후천 기질"
+		out.append(entry)
+	return out
+
+
+## 영웅이 장착 중인 장비(무기 → 장신구 → 방어구 순)의 유효 속성 목록(무속성 제외)을 반환합니다.
+func get_hero_equipped_elements(hero: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if hero.is_empty() or DataManager == null:
+		return out
+	var eq_map: Dictionary = hero.get("equipped_items", {})
+	for slot in ["WEAPON", "ACCESSORY", "ARMOR"]:
+		var inst_val: Variant = eq_map.get(slot, null)
+		if inst_val == null:
+			continue
+		var inst: Dictionary = get_equipment_instance(int(inst_val))
+		if inst.is_empty():
+			continue
+		var tpl: Dictionary = DataManager.get_equipment(str(inst.get("equip_id", "")))
+		if tpl.is_empty():
+			continue
+		var elem_id: String = DataManager.normalize_element_id(tpl.get("element", "NONE"), true)
+		if elem_id != "NONE" and not out.has(elem_id):
+			out.append(elem_id)
+	return out
 
 
 func _fallback_fixed_temperament_for_class(class_group: String, _sub_class: String) -> String:
@@ -3805,19 +3939,31 @@ func _normalize_service_record(raw: Variant) -> Dictionary:
 
 func get_temperaments_by_category(category: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for tid in TEMPERAMENT_DATA:
-		var t: Dictionary = TEMPERAMENT_DATA[tid]
+	var src: Dictionary = get_all_temperaments_dict()
+	for tid in src:
+		var t: Dictionary = src[tid]
 		if str(t.get("category", "")) == category:
 			out.append(t)
 	return out
 
 
-func roll_random_temperament_id(category: String, exclude_ids: Array = []) -> String:
+func roll_random_temperament_id(category: String, exclude_ids: Array = [], origin_filter: String = "") -> String:
 	var pool: Array[String] = []
-	for tid in TEMPERAMENT_DATA:
-		var t: Dictionary = TEMPERAMENT_DATA[tid]
-		if str(t.get("category", "")) == category and not exclude_ids.has(tid):
-			pool.append(tid)
+	var src: Dictionary = get_all_temperaments_dict()
+	var orig_req: String = origin_filter.strip_edges().to_upper()
+	for tid in src:
+		var t: Dictionary = src[tid]
+		if str(t.get("category", "")) != category:
+			continue
+		if exclude_ids.has(tid):
+			continue
+		if not orig_req.is_empty():
+			var t_orig: String = str(t.get("origin_type", "ACQUIRED" if category in ["VETERAN", "NEGATIVE"] else "INNATE")).strip_edges().to_upper()
+			if t_orig != orig_req:
+				continue
+		if has_incompatible_temperament(exclude_ids, str(tid)):
+			continue
+		pool.append(str(tid))
 	if pool.is_empty():
 		return ""
 	return pool[randi() % pool.size()]
@@ -3902,7 +4048,7 @@ func get_hero_fatigue_multiplier(hero: Dictionary) -> float:
 	return maxf(0.35, (1.0 + float(tb.get("fatigue_mult", 0.0)) + race_fat_bonus) * (1.0 - fat_red) * unity_fat_mult * fine_food_fat_mult)
 
 
-func add_hero_temperament(uid_or_hero: Variant, temp_id: String, emit_change: bool = true) -> Dictionary:
+func add_hero_temperament(uid_or_hero: Variant, temp_id: String, emit_change: bool = true, mark_acquired: bool = false) -> Dictionary:
 	var hero: Dictionary = uid_or_hero if typeof(uid_or_hero) == TYPE_DICTIONARY else get_hero_by_uid(int(uid_or_hero))
 	if hero.is_empty():
 		return {"added": false, "reason": "NO_HERO"}
@@ -3915,19 +4061,37 @@ func add_hero_temperament(uid_or_hero: Variant, temp_id: String, emit_change: bo
 	var t_list: Array = hero["temperaments"]
 	if t_list.has(temp_id):
 		return {"added": false, "reason": "DUPLICATE"}
+	if has_incompatible_temperament(t_list, temp_id):
+		return {"added": false, "reason": "INCOMPATIBLE"}
 
 	var cat: String = str(info.get("category", ""))
+	var grouped: Dictionary = get_hero_temperaments_by_category(hero)
 	if cat == "MIXED" or cat == "POSITIVE":
-		if bool(hero.get("lock_general_temperaments", false)):
+		if bool(hero.get("lock_general_temperaments", false)) and not mark_acquired:
 			return {"added": false, "reason": "LOCKED"}
-		var grouped: Dictionary = get_hero_temperaments_by_category(hero)
 		if (grouped["general"] as Array).size() >= MAX_GENERAL_TEMPERAMENTS:
 			return {"added": false, "reason": "FULL"}
+	elif cat == "VETERAN":
+		if (grouped["veteran"] as Array).size() >= MAX_VETERAN_TEMPERAMENTS:
+			return {"added": false, "reason": "VETERAN_FULL"}
+	elif cat == "NEGATIVE":
+		if (grouped["negative"] as Array).size() >= MAX_NEGATIVE_TEMPERAMENTS:
+			return {"added": false, "reason": "NEGATIVE_FULL"}
 
 	t_list.append(temp_id)
-	# 최대 체력 기질 변동 시 현재 HP 상한 보정
+	var is_acq: bool = mark_acquired or str(info.get("origin_type", "INNATE")) == "ACQUIRED" or bool(info.get("curable", false))
+	if is_acq:
+		if not hero.has("acquired_temperaments") or typeof(hero.get("acquired_temperaments")) != TYPE_ARRAY:
+			hero["acquired_temperaments"] = []
+		var acq_list: Array = hero["acquired_temperaments"]
+		if not acq_list.has(temp_id):
+			acq_list.append(temp_id)
+
+	# 최대 체력·마나 기질 변동 시 현재 HP/MP 상한 보정
 	var eff_max: int = maxi(1, roundi(get_effective_stat(hero, "max_hp")))
 	hero["hp"] = clampi(int(hero.get("hp", eff_max)), 0, eff_max)
+	var eff_mp: int = maxi(0, roundi(get_effective_stat(hero, "max_mana")))
+	hero["mana"] = clampi(int(hero.get("mana", eff_mp)), 0, eff_mp)
 	if emit_change:
 		roster_changed.emit()
 	return {"added": true, "reason": "OK", "temperament": info}
@@ -3947,7 +4111,7 @@ func grant_random_general_temperament(uid: int, positive_chance: float = 0.08) -
 		picked = roll_random_temperament_id("MIXED" if cat == "POSITIVE" else "POSITIVE", cur_list)
 	if picked.is_empty():
 		return ""
-	var res: Dictionary = add_hero_temperament(hero, picked, true)
+	var res: Dictionary = add_hero_temperament(hero, picked, true, true)
 	return picked if bool(res.get("added", false)) else ""
 
 
@@ -3955,30 +4119,39 @@ func grant_random_negative_temperament(uid: int) -> String:
 	var hero: Dictionary = get_hero_by_uid(uid)
 	if hero.is_empty():
 		return ""
+	var grouped: Dictionary = get_hero_temperaments_by_category(hero)
+	if (grouped["negative"] as Array).size() >= MAX_NEGATIVE_TEMPERAMENTS:
+		return ""
 	var cur_list: Array = hero.get("temperaments", [])
-	var picked: String = roll_random_temperament_id("NEGATIVE", cur_list)
+	# 전투/피로 후유증은 반드시 후천(ACQUIRED) 트라우마에서만 추첨 (선천 결함 '사치스러운' 제외)
+	var picked: String = roll_random_temperament_id("NEGATIVE", cur_list, "ACQUIRED")
 	if picked.is_empty():
 		return ""
-	var res: Dictionary = add_hero_temperament(hero, picked, true)
+	var res: Dictionary = add_hero_temperament(hero, picked, true, true)
 	return picked if bool(res.get("added", false)) else ""
 
 
-func cure_hero_negative_temperament(uid: int, cost: Dictionary = TRAUMA_CURE_COST) -> Dictionary:
+## 후천적으로 획득한 기질(트라우마·경험·후천 긍정 등) 1개를 지정하여 치료(제거)합니다.
+func cure_hero_temperament_by_id(uid: int, temp_id: String, cost: Dictionary = TRAUMA_CURE_COST) -> Dictionary:
 	var hero: Dictionary = get_hero_by_uid(uid)
 	if hero.is_empty():
 		return {"cured": false, "reason": "NO_HERO"}
-	var grouped: Dictionary = get_hero_temperaments_by_category(hero)
-	var negs: Array = grouped["negative"]
-	if negs.is_empty():
-		return {"cured": false, "reason": "NO_TRAUMA"}
+	var target_tid: String = temp_id.strip_edges()
+	var t_list: Array = hero.get("temperaments", [])
+	if target_tid.is_empty() or not t_list.has(target_tid):
+		return {"cured": false, "reason": "NOT_FOUND"}
+	if not is_hero_temperament_curable(hero, target_tid):
+		return {"cured": false, "reason": "INNATE_LOCKED"}
 	if not cost.is_empty() and not spend_resources(cost):
 		return {"cured": false, "reason": "NO_RESOURCES"}
 
-	var target_tid: String = str(negs[0])
-	var t_list: Array = hero.get("temperaments", [])
 	t_list.erase(target_tid)
+	if hero.has("acquired_temperaments") and typeof(hero.get("acquired_temperaments")) == TYPE_ARRAY:
+		(hero["acquired_temperaments"] as Array).erase(target_tid)
 	var eff_max: int = maxi(1, roundi(get_effective_stat(hero, "max_hp")))
 	hero["hp"] = clampi(int(hero.get("hp", eff_max)), 0, eff_max)
+	var eff_mp: int = maxi(0, roundi(get_effective_stat(hero, "max_mana")))
+	hero["mana"] = clampi(int(hero.get("mana", eff_mp)), 0, eff_mp)
 	roster_changed.emit()
 	return {
 		"cured": true,
@@ -3986,6 +4159,23 @@ func cure_hero_negative_temperament(uid: int, cost: Dictionary = TRAUMA_CURE_COS
 		"removed_id": target_tid,
 		"removed_name": str(get_temperament_info(target_tid).get("name", target_tid)),
 	}
+
+
+func cure_hero_negative_temperament(uid: int, cost: Dictionary = TRAUMA_CURE_COST) -> Dictionary:
+	var hero: Dictionary = get_hero_by_uid(uid)
+	if hero.is_empty():
+		return {"cured": false, "reason": "NO_HERO"}
+	var curables: Array[Dictionary] = get_hero_curable_temperaments(hero)
+	if curables.is_empty():
+		return {"cured": false, "reason": "NO_TRAUMA"}
+	var target_tid: String = ""
+	for c in curables:
+		if str(c.get("category", "")) == "NEGATIVE":
+			target_tid = str(c.get("id", ""))
+			break
+	if target_tid.is_empty():
+		target_tid = str(curables[0].get("id", ""))
+	return cure_hero_temperament_by_id(uid, target_tid, cost)
 
 
 func reroll_hero_general_temperament(uid: int, cost: Dictionary = TEMPERAMENT_RERANDOM_COST) -> Dictionary:
@@ -4033,14 +4223,14 @@ func get_veteran_temperament_progress(hero: Dictionary) -> Array[Dictionary]:
 	var svc: Dictionary = hero.get("service_record", {})
 	var t_list: Array = hero.get("temperaments", [])
 	var defs: Array[Array] = [
-		["temp_vet_wall_familiar", "방어참전", int(svc.get("defenses_survived", 0)), 2],
-		["temp_vet_night_march", "던전이동", int(svc.get("dungeon_steps", 0)), 15],
-		["temp_vet_vital_spot", "처치", int(svc.get("total_kills", 0)), 12],
-		["temp_vet_first_aid", "누적치유", int(svc.get("total_healed", 0)), 80],
-		["temp_vet_giant_slayer", "보스처치", int(svc.get("boss_kills", 0)), 1],
+		["temp_vet_wall_familiar", "방어참전", int(svc.get("defenses_survived", 0)), 4],
+		["temp_vet_night_march", "던전이동", int(svc.get("dungeon_steps", 0)), 30],
+		["temp_vet_vital_spot", "처치", int(svc.get("total_kills", 0)), 25],
+		["temp_vet_first_aid", "누적치유", int(svc.get("total_healed", 0)), 180],
+		["temp_vet_giant_slayer", "보스처치", int(svc.get("boss_kills", 0)), 2],
 		["temp_vet_tenacious_life", "기적생환", int(svc.get("near_deaths", 0)), 1],
-		["temp_vet_worn_weapon", "실전참전", int(svc.get("battles_fought", 0)), 4],
-		["temp_vet_mana_control", "실전참전", int(svc.get("battles_fought", 0)), 6],
+		["temp_vet_worn_weapon", "실전참전", int(svc.get("battles_fought", 0)), 8],
+		["temp_vet_mana_control", "실전참전", int(svc.get("battles_fought", 0)), 12],
 	]
 	var out: Array[Dictionary] = []
 	for d in defs:
@@ -4111,22 +4301,27 @@ func record_party_service(deltas: Dictionary) -> Array[Dictionary]:
 
 func _evaluate_veteran_temperaments(hero: Dictionary, emit_change: bool = false) -> Array[String]:
 	var unlocked: Array[String] = []
+	var grouped: Dictionary = get_hero_temperaments_by_category(hero)
+	if (grouped["veteran"] as Array).size() >= MAX_VETERAN_TEMPERAMENTS:
+		return unlocked
 	var svc: Dictionary = hero.get("service_record", {})
 	var checks: Array[Array] = [
-		["temp_vet_wall_familiar", int(svc.get("defenses_survived", 0)) >= 2],
-		["temp_vet_night_march", int(svc.get("dungeon_steps", 0)) >= 15],
-		["temp_vet_vital_spot", int(svc.get("total_kills", 0)) >= 12],
-		["temp_vet_first_aid", int(svc.get("total_healed", 0)) >= 80 or int(svc.get("battles_fought", 0)) >= 5],
-		["temp_vet_giant_slayer", int(svc.get("boss_kills", 0)) >= 1],
+		["temp_vet_wall_familiar", int(svc.get("defenses_survived", 0)) >= 4],
+		["temp_vet_night_march", int(svc.get("dungeon_steps", 0)) >= 30],
+		["temp_vet_vital_spot", int(svc.get("total_kills", 0)) >= 25],
+		["temp_vet_first_aid", int(svc.get("total_healed", 0)) >= 180 or int(svc.get("battles_fought", 0)) >= 10],
+		["temp_vet_giant_slayer", int(svc.get("boss_kills", 0)) >= 2],
 		["temp_vet_tenacious_life", int(svc.get("near_deaths", 0)) >= 1],
-		["temp_vet_worn_weapon", int(svc.get("battles_fought", 0)) >= 4],
-		["temp_vet_mana_control", int(svc.get("battles_fought", 0)) >= 6],
+		["temp_vet_worn_weapon", int(svc.get("battles_fought", 0)) >= 8],
+		["temp_vet_mana_control", int(svc.get("battles_fought", 0)) >= 12],
 	]
 	for pair in checks:
+		if (get_hero_temperaments_by_category(hero)["veteran"] as Array).size() >= MAX_VETERAN_TEMPERAMENTS:
+			break
 		var vid: String = str(pair[0])
 		var cond: bool = bool(pair[1])
 		if cond and not (hero.get("temperaments", []) as Array).has(vid):
-			var res: Dictionary = add_hero_temperament(hero, vid, false)
+			var res: Dictionary = add_hero_temperament(hero, vid, false, true)
 			if bool(res.get("added", false)):
 				unlocked.append(vid)
 	if emit_change and not unlocked.is_empty():
@@ -4853,19 +5048,30 @@ func calculate_reserve_party_benefits() -> Dictionary:
 			reserve_party_nums.append(pidx + 1)
 
 	var r_cnt: int = mini(reserve_uids.size(), RESERVE_MAX_COUNTED_HEROES)
+	var has_leyline: bool = false
+	for ruid in reserve_uids:
+		var rh: Dictionary = get_hero_by_uid(int(ruid))
+		var rsub: String = str(rh.get("sub_class", rh.get("job_class", "")))
+		var rinfo: Dictionary = DataManager.get_sub_class_info(rsub)
+		if str(rinfo.get("sub_trait", "")) == "LEYLINE_HARVEST":
+			has_leyline = true
+			break
+	var patrol_mult: float = 1.50 if has_leyline else 1.0
 	var tower_pct: float = float(r_cnt) * RESERVE_TOWER_BONUS_PER_HERO
 	var wall_dr: float = float(r_cnt) * RESERVE_WALL_DR_PER_HERO
-	var p_food: int = r_cnt * RESERVE_PATROL_FOOD_PER_HERO
-	var p_wood: int = r_cnt * RESERVE_PATROL_WOOD_PER_HERO
-	var p_gold: int = r_cnt * RESERVE_PATROL_GOLD_PER_HERO
+	var p_food: int = roundi(float(r_cnt * RESERVE_PATROL_FOOD_PER_HERO) * patrol_mult)
+	var p_wood: int = roundi(float(r_cnt * RESERVE_PATROL_WOOD_PER_HERO) * patrol_mult)
+	var p_gold: int = roundi(float(r_cnt * RESERVE_PATROL_GOLD_PER_HERO) * patrol_mult)
 	var summary_txt: String = ""
 	if r_cnt > 0:
 		var p_labels: PackedStringArray = []
 		for pn in reserve_party_nums:
 			p_labels.append("%d군" % pn)
-		summary_txt = "예비 주둔(%s · %d명): 성벽 포탑 +%d%% · 성벽 피해경감 -%.1f%% · 야간 근교 조달(식량+%d/목재+%d/골드+%dG)" % [
+		var ley_tag: String = " · ★지맥+50%" if has_leyline else ""
+		summary_txt = "예비 주둔(%s · %d명%s): 성벽 포탑 +%d%% · 성벽 피해경감 -%.1f%% · 야간 근교 조달(식량+%d/목재+%d/골드+%dG)" % [
 			"+".join(p_labels),
 			r_cnt,
+			ley_tag,
 			roundi(tower_pct * 100.0),
 			wall_dr * 100.0,
 			p_food,
@@ -5015,13 +5221,17 @@ func get_party_exploration_bonuses() -> Dictionary:
 		var cg: String = str(hero.get("class_group", DataManager.get_class_group_for_sub_class(sub_or_job)))
 		var cls_info: Dictionary = DataManager.get_sub_class_info(sub_or_job)
 		var sub_trait: String = str(cls_info.get("sub_trait", ""))
-		var cls_vision: int = maxi(0, int(cls_info.get("vision_bonus", 1 if (sub_or_job == "척후병" or sub_trait == "VISION_UP") else 0)))
-		var cls_sense: bool = bool(cls_info.get("danger_sense", sub_or_job == "척후병" or sub_trait == "DANGER_SENSE"))
+		var cls_vision: int = maxi(0, int(cls_info.get("vision_bonus", 1 if (sub_or_job == "척후병" or sub_trait == "VISION_UP" or sub_trait == "STAR_OMEN") else 0)))
+		var cls_sense: bool = bool(cls_info.get("danger_sense", sub_or_job == "척후병" or sub_trait == "DANGER_SENSE" or sub_trait == "BOSS_HUNTER"))
 
 		if sub_trait == "CAMP_BONUS":
 			camp_bonus_mult = maxf(camp_bonus_mult, 1.50)
+		elif sub_trait == "BEAST_PURSUIT":
+			camp_bonus_mult = maxf(camp_bonus_mult, 1.25)
 		elif sub_trait == "GOLD_BONUS":
 			gold_bonus_mult = maxf(gold_bonus_mult, 1.30)
+		elif sub_trait == "LEYLINE_HARVEST":
+			supply_bonus_mult = maxf(supply_bonus_mult, 1.25)
 		elif sub_trait == "TRAP_DISARM":
 			supply_bonus_mult = maxf(supply_bonus_mult, 1.25)
 			has_trap_disarm = true
@@ -5409,7 +5619,7 @@ func level_up_hero(uid: int, emit_sig: bool = true) -> Dictionary:
 	ap_gain = maxi(1 if ap_gain > 0 else 0, roundi(float(ap_gain) * stat_scale))
 	def_gain = maxi(1 if def_gain > 0 else 0, roundi(float(def_gain) * stat_scale))
 	heal_gain = maxi(1 if heal_gain > 0 else 0, roundi(float(heal_gain) * stat_scale))
-	mp_gain = maxi(1, roundi(float(mp_gain) * late_attenuation))
+	mp_gain = maxi(1, roundi(float(mp_gain) * stat_scale))
 
 	var prev_ad: int = int(hero.get("ad", hero.get("atk", 15)))
 	var prev_ap: int = int(hero.get("ap", hero.get("atk", 15)))
@@ -5461,14 +5671,13 @@ func level_up_hero(uid: int, emit_sig: bool = true) -> Dictionary:
 	}
 
 
+## 인게임 승급 상한은 SR까지 고정 (N → R → SR, SSR은 고유 네임드 전용 등급)
 func get_next_rarity(cur_rarity: String) -> String:
 	match DataManager.normalize_rarity(cur_rarity):
 		"N":
 			return "R"
 		"R":
 			return "SR"
-		"SR":
-			return "SSR"
 		_:
 			return ""
 
@@ -5479,44 +5688,93 @@ func can_promote_hero(hero: Dictionary) -> Dictionary:
 	var cur_r: String = DataManager.normalize_rarity(hero.get("rarity", "N"))
 	var next_r: String = get_next_rarity(cur_r)
 	if next_r.is_empty():
-		return {"ok": false, "reason": "이미 최고 등급(SSR)에 도달했습니다."}
-	var cost: Dictionary = (PROMOTION_COST_BY_RARITY.get(cur_r, {"gold": 180, "materials": 75}) as Dictionary).duplicate()
-	var req_lv: int = DataManager.get_promotion_min_level(cur_r)
+		var cap_msg: String = "이미 최고 등급(SSR)입니다." if cur_r == "SSR" else "최고 승급 등급(SR)에 도달했습니다. (SSR은 고유 네임드 전용)"
+		return {"ok": false, "reason": cap_msg, "prev_rarity": cur_r, "next_rarity": ""}
+
+	var preq: Dictionary = DataManager.get_promotion_requirements(cur_r)
+	var cost: Dictionary = {
+		"gold": int(preq.get("gold", (PROMOTION_COST_BY_RARITY.get(cur_r, {}) as Dictionary).get("gold", 160))),
+		"materials": int(preq.get("materials", (PROMOTION_COST_BY_RARITY.get(cur_r, {}) as Dictionary).get("materials", 65))),
+		"fine_food": int(preq.get("fine_food", (PROMOTION_COST_BY_RARITY.get(cur_r, {}) as Dictionary).get("fine_food", 1))),
+	}
+	var req_lv: int = int(preq.get("min_level", DataManager.get_promotion_min_level(cur_r)))
+	var req_ap: int = maxi(0, int(preq.get("ap", 1)))
 	var cur_lv: int = int(hero.get("level", 1))
-	if cur_lv < req_lv:
-		return {
-			"ok": false,
-			"reason": "승급 최소 레벨 미달 (필요 Lv.%d / 현재 Lv.%d)" % [req_lv, cur_lv],
-			"prev_rarity": cur_r,
-			"next_rarity": next_r,
-			"req_level": req_lv,
-			"cost": cost,
-		}
-	var hier_p: Dictionary = DataManager.normalize_class_hierarchy(
-		str(hero.get("class_group", "")),
-		str(hero.get("sub_class", hero.get("job_class", ""))),
-		str(hero.get("role_category", ""))
-	)
-	var cg_p: String = str(hier_p.get("class_group", ""))
-	if next_r == "SSR" and has_ssr_of_class_group(cg_p, int(hero.get("uid", -1))):
-		return {
-			"ok": false,
-			"reason": "[%s] 직업군의 SSR 영웅은 한 회차에 최대 1명까지만 존재할 수 있습니다." % cg_p,
-			"prev_rarity": cur_r,
-			"next_rarity": next_r,
-			"req_level": req_lv,
-			"cost": cost,
-		}
-	if not can_afford(cost):
-		return {
-			"ok": false,
-			"reason": "자원이 부족합니다.",
-			"prev_rarity": cur_r,
-			"next_rarity": next_r,
-			"req_level": req_lv,
-			"cost": cost,
-		}
-	return {"ok": true, "prev_rarity": cur_r, "next_rarity": next_r, "req_level": req_lv, "cost": cost}
+	var svc: Dictionary = hero.get("service_record", {})
+	var battles_cnt: int = int(svc.get("battles_fought", 0))
+	var def_cnt: int = int(svc.get("defenses_survived", 0))
+	var boss_cnt: int = int(svc.get("boss_kills", 0))
+
+	var cur_sub: String = str(hero.get("sub_class", hero.get("job_class", ""))).strip_edges()
+	var prom_targets: Array[String] = DataManager.get_class_promotion_targets(cur_sub) if cur_r == "N" else []
+
+	var lv_ok: bool = cur_lv >= req_lv
+	var svc_ok: bool = true
+	var svc_text: String = ""
+	if cur_r == "N":
+		var need_b: int = int(preq.get("min_battles", 4))
+		var or_d: int = int(preq.get("or_defenses", 1))
+		svc_ok = (battles_cnt >= need_b) or (def_cnt >= or_d)
+		svc_text = "전투 %d/%d회 또는 디펜스 %d/%d회" % [battles_cnt, need_b, def_cnt, or_d]
+	else:
+		var need_b2: int = int(preq.get("min_battles", 10))
+		var need_d2: int = int(preq.get("min_defenses", 2))
+		var or_boss: int = int(preq.get("or_boss_kills", 1))
+		svc_ok = (battles_cnt >= need_b2) and ((def_cnt >= need_d2) or (boss_cnt >= or_boss))
+		svc_text = "전투 %d/%d회 & (디펜스 %d/%d회 또는 보스 %d/%d처치)" % [battles_cnt, need_b2, def_cnt, need_d2, boss_cnt, or_boss]
+
+	var req_res_id: String = str(preq.get("require_research", "")).strip_edges()
+	var res_ok: bool = req_res_id.is_empty() or (get_research_level(req_res_id) >= 1)
+	var req_res_name: String = ""
+	if not req_res_id.is_empty():
+		var rtpl: Dictionary = DataManager.get_research(req_res_id)
+		req_res_name = str(rtpl.get("name", req_res_id))
+
+	var cond_ok: bool = (not is_hero_critically_injured(hero)) and (not is_hero_exhausted(hero))
+	var ap_ok: bool = (req_ap <= 0) or can_spend_town_ap(req_ap)
+	var res_cost_ok: bool = can_afford(cost)
+
+	var check_lines: PackedStringArray = [
+		"%s 최소 레벨 Lv.%d (현재 Lv.%d)" % ["✔" if lv_ok else "✖", req_lv, cur_lv],
+		"%s 실전 경력: %s" % ["✔" if svc_ok else "✖", svc_text],
+		"%s 컨디션 정상 (중상/탈진 불가)" % ["✔" if cond_ok else "✖"],
+	]
+	if not req_res_id.is_empty():
+		check_lines.append("%s 선행 연구 [%s]" % ["✔" if res_ok else "✖", req_res_name])
+	if req_ap > 0:
+		check_lines.append("%s 영지 행동력 AP %d (보유 %d)" % ["✔" if ap_ok else "✖", req_ap, town_ap])
+	check_lines.append("%s 비용: 골드 %d · 자재 %d · 고급식량 %d" % ["✔" if res_cost_ok else "✖", int(cost["gold"]), int(cost["materials"]), int(cost["fine_food"])])
+	var checks_summary: String = "\n".join(check_lines)
+
+	var fail_reason: String = ""
+	if not cond_ok:
+		fail_reason = "중상 또는 탈진 상태인 영웅은 승급할 수 없습니다."
+	elif not lv_ok:
+		fail_reason = "승급 최소 레벨 미달 (필요 Lv.%d / 현재 Lv.%d)" % [req_lv, cur_lv]
+	elif not svc_ok:
+		fail_reason = "실전 경력 미달 (%s)" % svc_text
+	elif not res_ok:
+		fail_reason = "연구소 [%s] 완료가 필요합니다." % req_res_name
+	elif not ap_ok:
+		fail_reason = "영지 행동력(AP %d)이 부족합니다." % req_ap
+	elif not res_cost_ok:
+		fail_reason = "승급 자원 부족 (골드 %d · 자재 %d · 고급식량 %d)" % [int(cost["gold"]), int(cost["materials"]), int(cost["fine_food"])]
+
+	return {
+		"ok": fail_reason.is_empty(),
+		"reason": fail_reason if not fail_reason.is_empty() else checks_summary,
+		"checks_text": checks_summary,
+		"prev_rarity": cur_r,
+		"next_rarity": next_r,
+		"req_level": req_lv,
+		"req_ap": req_ap,
+		"cost": cost,
+		"service_ok": svc_ok,
+		"service_text": svc_text,
+		"research_ok": res_ok,
+		"research_name": req_res_name,
+		"promotion_targets": prom_targets,
+	}
 
 
 func _pick_promotion_skill(hero: Dictionary, slot_name: String) -> String:
@@ -5571,31 +5829,61 @@ func _pick_promotion_skill(hero: Dictionary, slot_name: String) -> String:
 	return ""
 
 
-func promote_hero(uid: int) -> Dictionary:
+func promote_hero(uid: int, target_sub_class: String = "") -> Dictionary:
 	var hero: Dictionary = get_hero_by_uid(uid)
 	var chk: Dictionary = can_promote_hero(hero)
 	if not bool(chk.get("ok", false)):
 		return chk
+	var req_ap: int = int(chk.get("req_ap", 1))
+	if req_ap > 0 and not can_spend_town_ap(req_ap):
+		return {"ok": false, "reason": "영지 행동력(AP %d)이 부족합니다." % req_ap}
 	var cost: Dictionary = chk["cost"]
 	if not spend_resources(cost):
 		return {"ok": false, "reason": "자원이 부족합니다."}
+	if req_ap > 0:
+		spend_town_ap(req_ap)
 
 	var prev_r: String = str(chk["prev_rarity"])
 	var next_r: String = str(chk["next_rarity"])
+	var prev_sub: String = str(hero.get("sub_class", hero.get("job_class", ""))).strip_edges()
+	var promoted_sub: String = prev_sub
+	var did_class_advance: bool = false
+
+	# N → R 전직: 지정된 상위 R 세부 직종으로 전직 반영
+	var clean_target_sub: String = target_sub_class.strip_edges()
+	if prev_r == "N" and next_r == "R" and not clean_target_sub.is_empty():
+		var allowed_targets: Array = chk.get("promotion_targets", [])
+		if allowed_targets.has(clean_target_sub):
+			var new_cls_info: Dictionary = DataManager.get_sub_class_info(clean_target_sub)
+			if not new_cls_info.is_empty():
+				hero["sub_class"] = clean_target_sub
+				hero["job_class"] = clean_target_sub
+				hero["class_group"] = str(new_cls_info.get("class_group", hero.get("class_group", "")))
+				hero["role_category"] = str(new_cls_info.get("role_category", hero.get("role_category", "")))
+				var new_fixed_elem: String = DataManager.get_sub_class_fixed_element(clean_target_sub)
+				if not new_fixed_elem.is_empty() and new_fixed_elem != "NONE":
+					hero["element"] = new_fixed_elem
+				promoted_sub = clean_target_sub
+				did_class_advance = (promoted_sub != prev_sub)
+
 	hero["rarity"] = next_r
 	hero["deploy_cost"] = maxi(int(hero.get("deploy_cost", 1)), DataManager.get_default_deploy_cost(next_r))
 
-	var hp_bonus: int = maxi(4, roundi(float(hero.get("max_hp", 50)) * 0.10))
+	var stat_pct: float = 0.12 if next_r == "R" else 0.15
+	var apt_gain: int = 6 if next_r == "R" else 8
+	var hp_bonus: int = maxi(5, roundi(float(hero.get("max_hp", 50)) * stat_pct))
 	var cur_ad: int = int(hero.get("ad", hero.get("atk", 15)))
 	var cur_ap: int = int(hero.get("ap", hero.get("atk", 15)))
-	var ad_bonus: int = maxi(1, roundi(float(cur_ad) * 0.10))
-	var ap_bonus: int = maxi(1, roundi(float(cur_ap) * 0.10))
-	var mp_bonus: int = maxi(6, roundi(float(hero.get("max_mana", 80)) * 0.10))
-	var mp_reg_bonus: int = 1
-	var def_bonus: int = maxi(1, roundi(float(hero.get("def", 10)) * 0.10))
+	var ad_bonus: int = maxi(1, roundi(float(cur_ad) * stat_pct))
+	var ap_bonus: int = maxi(1, roundi(float(cur_ap) * stat_pct))
+	var mp_bonus: int = maxi(6, roundi(float(hero.get("max_mana", 80)) * stat_pct))
+	var mp_reg_bonus: int = 1 if next_r == "R" else 2
+	var def_bonus: int = maxi(1, roundi(float(hero.get("def", 10)) * stat_pct))
 	var spd_bonus: int = maxi(1, roundi(float(hero.get("speed", 10)) * 0.10))
 	var heal_cur: int = int(hero.get("heal_power", 0))
-	var heal_bonus: int = maxi(2, roundi(float(heal_cur) * 0.10)) if heal_cur > 0 else 0
+	var heal_bonus: int = maxi(2, roundi(float(heal_cur) * stat_pct)) if heal_cur > 0 else 0
+	if did_class_advance and promoted_sub in ["성기사", "전투사제", "대사제", "점성술사"] and heal_cur <= 0:
+		heal_bonus = 14
 
 	hero["max_hp"] = int(hero.get("max_hp", 50)) + hp_bonus
 	hero["max_mana"] = int(hero.get("max_mana", 80)) + mp_bonus
@@ -5608,10 +5896,14 @@ func promote_hero(uid: int) -> Dictionary:
 	if heal_bonus > 0:
 		hero["heal_power"] = heal_cur + heal_bonus
 
-	# 승급 시 전 적성치 +6 상승
+	# 승급 시 전 적성치 상승 (전직 시 신규 R 직종 기본 적성치도 반영)
 	var p_apts: Dictionary = get_hero_aptitudes(hero)
+	var new_cls_apts: Dictionary = DataManager.get_sub_class_info(promoted_sub).get("aptitudes", {}) if did_class_advance else {}
 	for ak in DataManager.APTITUDE_KEYS:
-		p_apts[ak] = clampi(int(p_apts.get(ak, 25)) + 6, 0, 100)
+		var base_a: int = int(p_apts.get(ak, 25))
+		if not new_cls_apts.is_empty():
+			base_a = maxi(base_a, int(new_cls_apts.get(ak, base_a)))
+		p_apts[ak] = clampi(base_a + apt_gain, 0, 100)
 	hero["aptitudes"] = p_apts
 
 	var rules: Dictionary = DataManager.get_skill_slot_rules(next_r)
@@ -5627,22 +5919,44 @@ func promote_hero(uid: int) -> Dictionary:
 		if not s2.is_empty():
 			hero["skill2_id"] = s2
 			unlocked_skills.append("액티브2:" + str(DataManager.get_skill(s2).get("name", s2)))
-	if bool(rules["ultimate"]) and str(hero.get("ultimate_id", "")).is_empty():
-		var su: String = _pick_promotion_skill(hero, "ultimate")
-		if not su.is_empty():
-			hero["ultimate_id"] = su
-			unlocked_skills.append("궁극기:" + str(DataManager.get_skill(su).get("name", su)))
+
+	# R → SR 기사 서임 보너스: 후천 긍정 기질 1개 각성 시도
+	var awakened_temp_name: String = ""
+	if next_r == "SR":
+		var existing_t: Array = hero.get("temperaments", [])
+		var pos_pick: String = roll_random_temperament_id("POSITIVE", existing_t)
+		if not pos_pick.is_empty():
+			var t_res: Dictionary = add_hero_temperament(hero, pos_pick, false, true)
+			if bool(t_res.get("added", false)):
+				awakened_temp_name = str(get_temperament_info(pos_pick).get("name", pos_pick))
+
+	# 코스트 상승으로 초과된 파티 프리셋 감지
+	var over_cost_presets: Array[int] = []
+	var max_dc: int = get_max_deploy_cost()
+	for pidx in range(MAX_PARTY_PRESETS):
+		var has_u: bool = false
+		for ent in get_preset_slots_list(pidx):
+			if int((ent["hero"] as Dictionary).get("uid", -1)) == uid:
+				has_u = true
+				break
+		if has_u and get_party_deploy_cost(pidx) > max_dc:
+			over_cost_presets.append(pidx + 1)
 
 	var eff_max: int = maxi(1, roundi(get_effective_stat(hero, "max_hp")))
 	hero["hp"] = mini(eff_max, int(hero.get("hp", 0)) + hp_bonus)
 	var eff_mp_max: int = maxi(0, roundi(get_effective_stat(hero, "max_mana")))
 	hero["mana"] = mini(eff_mp_max, int(hero.get("mana", eff_mp_max)) + mp_bonus)
 	roster_changed.emit()
+	party_presets_changed.emit()
 	return {
 		"ok": true,
 		"name": str(hero.get("name", "영웅")),
 		"prev_rarity": prev_r,
 		"next_rarity": next_r,
+		"prev_sub_class": prev_sub,
+		"new_sub_class": promoted_sub,
+		"did_class_advance": did_class_advance,
+		"stat_pct": roundi(stat_pct * 100.0),
 		"hp_bonus": hp_bonus,
 		"mp_bonus": mp_bonus,
 		"ad_bonus": ad_bonus,
@@ -5652,6 +5966,8 @@ func promote_hero(uid: int) -> Dictionary:
 		"spd_bonus": spd_bonus,
 		"heal_bonus": heal_bonus,
 		"unlocked_skills": unlocked_skills,
+		"awakened_temp_name": awakened_temp_name,
+		"over_cost_presets": over_cost_presets,
 	}
 
 

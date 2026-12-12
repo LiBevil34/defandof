@@ -303,9 +303,14 @@ var equip_heal_spin: SpinBox = null
 var equip_ap_spin: SpinBox = null
 var equip_max_mana_spin: SpinBox = null
 var equip_mana_regen_spin: SpinBox = null
+var equip_element_option: OptionButton = null
+var skill_element_option: OptionButton = null
 
 var class_vision_spin: SpinBox = null
 var class_danger_sense_check: CheckBox = null
+var class_base_rarity_option: OptionButton = null
+var class_fixed_element_option: OptionButton = null
+var class_promote_to_edit: LineEdit = null
 var class_sub_trait_edit: LineEdit = null
 var class_sub_trait_label_edit: LineEdit = null
 var class_portrait_path_edit: LineEdit = null
@@ -343,6 +348,8 @@ var _dungeon_season_checks: Dictionary = {} # season_key -> CheckBox
 
 var enemy_category_option: OptionButton = null
 var enemy_archetype_option: OptionButton = null
+var enemy_tier_option: OptionButton = null
+var enemy_tier_filter_option: OptionButton = null
 var enemy_faction_option: OptionButton = null
 var enemy_attack_interval_spin: SpinBox = null
 var enemy_min_diff_spin: SpinBox = null
@@ -414,6 +421,23 @@ var _race_resist_poison_spin: SpinBox = null
 var _race_weight_spins: Dictionary = {} # class_group -> SpinBox
 var _race_status_label: Label = null
 var _race_delete_button: Button = null
+
+# --- 14. 기질 편집기 UI (data/temperaments.json) ---
+var _selected_temperament_id: String = ""
+var _temp_list: ItemList = null
+var _temp_cat_filter_option: OptionButton = null
+var _temp_id_label: Label = null
+var _temp_id_edit: LineEdit = null
+var _temp_name_edit: LineEdit = null
+var _temp_category_option: OptionButton = null
+var _temp_origin_option: OptionButton = null
+var _temp_curable_check: CheckBox = null
+var _temp_incompat_edit: LineEdit = null
+var _temp_summary_edit: LineEdit = null
+var _temp_hint_edit: LineEdit = null
+var _temp_stat_spins: Dictionary = {} # stat_key -> SpinBox
+var _temp_status_label: Label = null
+var _temp_delete_button: Button = null
 
 
 func _ready() -> void:
@@ -733,15 +757,17 @@ func _populate_element_options(select_element_id: String = "") -> void:
 		target_id = str(hero_element_option.get_item_metadata(hero_element_option.selected))
 
 	hero_element_option.clear()
+	hero_element_option.add_item("무속성 (NONE)")
+	hero_element_option.set_item_metadata(0, "NONE")
 	var selected_idx: int = 0
 	for i in range(DataManager.elements.size()):
 		var elem: Dictionary = DataManager.elements[i]
 		var e_id: String = str(elem["id"])
 		var e_name: String = str(elem["name"])
 		hero_element_option.add_item("%s (%s)" % [e_name, e_id])
-		hero_element_option.set_item_metadata(i, e_id)
+		hero_element_option.set_item_metadata(i + 1, e_id)
 		if not target_id.is_empty() and e_id == target_id:
-			selected_idx = i
+			selected_idx = i + 1
 
 	if hero_element_option.item_count > 0:
 		hero_element_option.select(selected_idx)
@@ -867,7 +893,7 @@ func _on_equip_named_pressed() -> void:
 
 func _get_selected_element_id() -> String:
 	if hero_element_option.item_count == 0 or hero_element_option.selected < 0:
-		return "FIRE"
+		return "NONE"
 	return str(hero_element_option.get_item_metadata(hero_element_option.selected))
 
 
@@ -877,19 +903,28 @@ func _get_selected_dropdown_skill_id(option_btn: OptionButton) -> String:
 	return str(option_btn.get_item_metadata(option_btn.selected))
 
 
-func _populate_element_dropdown(opt: OptionButton, select_element_id: String = "") -> void:
-	var target_id: String = select_element_id
+func _populate_element_dropdown(opt: OptionButton, select_element_id: String = "", allow_none: bool = false) -> void:
+	if opt == null:
+		return
+	var target_id: String = select_element_id.strip_edges().to_upper()
 	if target_id.is_empty() and opt.item_count > 0 and opt.selected >= 0:
-		target_id = str(opt.get_item_metadata(opt.selected))
+		target_id = str(opt.get_item_metadata(opt.selected)).strip_edges().to_upper()
 	opt.clear()
 	var sel: int = 0
+	var offset: int = 0
+	if allow_none:
+		opt.add_item("무속성 (NONE)")
+		opt.set_item_metadata(0, "NONE")
+		offset = 1
 	for i in range(DataManager.elements.size()):
 		var elem: Dictionary = DataManager.elements[i]
 		var eid: String = str(elem["id"])
 		opt.add_item("%s (%s)" % [str(elem["name"]), eid])
-		opt.set_item_metadata(i, eid)
+		opt.set_item_metadata(i + offset, eid)
 		if not target_id.is_empty() and eid == target_id:
-			sel = i
+			sel = i + offset
+	if allow_none and (target_id.is_empty() or target_id == "NONE"):
+		sel = 0
 	if opt.item_count > 0:
 		opt.select(sel)
 
@@ -898,6 +933,12 @@ func _on_data_reloaded() -> void:
 	_populate_element_options(_get_selected_element_id())
 	_populate_element_dropdown(enemy_element_option, _get_selected_dropdown_skill_id(enemy_element_option))
 	_populate_element_dropdown(tower_element_option, _get_selected_dropdown_skill_id(tower_element_option))
+	if skill_element_option != null:
+		_populate_element_dropdown(skill_element_option, _get_selected_dropdown_skill_id(skill_element_option), true)
+	if equip_element_option != null:
+		_populate_element_dropdown(equip_element_option, _get_selected_dropdown_skill_id(equip_element_option), true)
+	if class_fixed_element_option != null:
+		_populate_element_dropdown(class_fixed_element_option, _get_selected_dropdown_skill_id(class_fixed_element_option), true)
 	_populate_skill_dropdown(tower_on_hit_option, _get_selected_dropdown_skill_id(tower_on_hit_option))
 	_populate_hero_skill_options(
 		_get_selected_dropdown_skill_id(hero_skill_option),
@@ -963,6 +1004,7 @@ func _build_dynamic_hierarchy_and_enemy_controls() -> void:
 		_build_research_tab(tab_ctrl as TabContainer)
 		_build_story_tab(tab_ctrl as TabContainer)
 		_build_race_tab(tab_ctrl as TabContainer)
+		_build_temperament_tab(tab_ctrl as TabContainer)
 
 	_attach_all_search_bars()
 	_story_preview_overlay = STORY_OVERLAY_SCRIPT.new()
@@ -1067,6 +1109,8 @@ func _attach_all_search_bars() -> void:
 		_attach_search_filter("story", _story_list)
 	if _race_list != null:
 		_attach_search_filter("race", _race_list)
+	if _temp_list != null:
+		_attach_search_filter("temperament", _temp_list)
 
 
 func _get_search_query(key: String) -> String:
@@ -1516,10 +1560,16 @@ func _enhance_skill_tab() -> void:
 			skill_damage_type_option.add_item(DataManager.SKILL_DAMAGE_TYPE_LABELS.get(dt, dt))
 			skill_damage_type_option.set_item_metadata(skill_damage_type_option.item_count - 1, dt)
 		skill_mana_cost_spin = _make_spin(0, 300, 1, 20)
+		skill_element_option = OptionButton.new()
+		_populate_element_dropdown(skill_element_option, "NONE", true)
 		var l_dt := Label.new()
 		l_dt.text = "피해/계수 타입:"
 		cd_row.add_child(l_dt)
 		cd_row.add_child(skill_damage_type_option)
+		var l_el := Label.new()
+		l_el.text = "속성:"
+		cd_row.add_child(l_el)
+		cd_row.add_child(skill_element_option)
 		var l_mp := Label.new()
 		l_mp.text = "소모 MP:"
 		cd_row.add_child(l_mp)
@@ -1564,14 +1614,18 @@ func _enhance_equip_tab() -> void:
 		var eq_form_vb := sr2.get_parent()
 		if eq_form_vb != null:
 			var extra_eq := GridContainer.new()
-			extra_eq.columns = 6
+			extra_eq.columns = 8
 			extra_eq.add_theme_constant_override("h_separation", 8)
 			equip_ap_spin = _make_spin(-500, 999, 1, 0)
 			equip_max_mana_spin = _make_spin(-500, 999, 5, 0)
 			equip_mana_regen_spin = _make_spin(-100, 200, 1, 0)
+			equip_element_option = OptionButton.new()
+			equip_element_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_populate_element_dropdown(equip_element_option, "NONE", true)
 			_add_labeled_control(extra_eq, "AP(마법)+:", equip_ap_spin)
 			_add_labeled_control(extra_eq, "최대MP+:", equip_max_mana_spin)
 			_add_labeled_control(extra_eq, "MP재생+:", equip_mana_regen_spin)
+			_add_labeled_control(extra_eq, "장비 속성:", equip_element_option)
 			eq_form_vb.add_child(extra_eq)
 			eq_form_vb.move_child(extra_eq, sr2.get_index() + 1)
 
@@ -1606,10 +1660,26 @@ func _enhance_class_tab() -> void:
 	g.add_child(class_danger_sense_check)
 	_add_labeled_control(g, "직군 특성 ID:", class_sub_trait_edit)
 	_add_labeled_control(g, "특성 요약명:", class_sub_trait_label_edit)
+	class_base_rarity_option = OptionButton.new()
+	class_base_rarity_option.add_item("N (기초 직종)")
+	class_base_rarity_option.set_item_metadata(0, "N")
+	class_base_rarity_option.add_item("R (상위 전문 직종)")
+	class_base_rarity_option.set_item_metadata(1, "R")
+	class_promote_to_edit = LineEdit.new()
+	class_promote_to_edit.placeholder_text = "N→R 전직 후보 (쉼표 구분, 비우면 같은 직군 R 전체)"
+	class_promote_to_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_add_labeled_control(g, "기본 등급:", class_base_rarity_option)
+	_add_labeled_control(g, "N→R 전직 대상:", class_promote_to_edit)
 	class_base_mana_spin = _make_spin(0, 500, 5, 85)
 	class_mana_regen_spin = _make_spin(0, 100, 1, 14)
+	class_fixed_element_option = OptionButton.new()
+	class_fixed_element_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_populate_element_dropdown(class_fixed_element_option, "NONE", true)
 	_add_labeled_control(g, "기본 최대MP:", class_base_mana_spin)
 	_add_labeled_control(g, "기본 MP재생:", class_mana_regen_spin)
+	_add_labeled_control(g, "고정 속성:", class_fixed_element_option)
+	g.add_child(Label.new())
+	g.add_child(Label.new())
 	right_vb.add_child(g)
 	right_vb.move_child(g, class_desc_edit.get_index())
 
@@ -1636,18 +1706,16 @@ func _enhance_class_tab() -> void:
 	prom_hb.add_theme_constant_override("separation", 10)
 	prom_panel.add_child(prom_hb)
 	var prom_lbl := Label.new()
-	prom_lbl.text = "전 직군 승급 최소 레벨:"
+	prom_lbl.text = "전 직군 승급 최소 레벨 (승급 상한: SR):"
 	prom_lbl.modulate = AssetManager.COL_TEXT_GOLD
 	prom_hb.add_child(prom_lbl)
 	var prom_g := GridContainer.new()
-	prom_g.columns = 6
+	prom_g.columns = 4
 	prom_g.add_theme_constant_override("h_separation", 8)
 	_prom_n_spin = _make_spin(1, 50, 1, DataManager.get_promotion_min_level("N"))
 	_prom_r_spin = _make_spin(1, 50, 1, DataManager.get_promotion_min_level("R"))
-	_prom_sr_spin = _make_spin(1, 50, 1, DataManager.get_promotion_min_level("SR"))
 	_add_labeled_control(prom_g, "N→R Lv", _prom_n_spin)
 	_add_labeled_control(prom_g, "R→SR Lv", _prom_r_spin)
-	_add_labeled_control(prom_g, "SR→SSR Lv", _prom_sr_spin)
 	prom_hb.add_child(prom_g)
 	var prom_save_btn := Button.new()
 	prom_save_btn.text = "승급 최소 레벨 저장"
@@ -1656,9 +1724,8 @@ func _enhance_class_tab() -> void:
 		var ok: bool = DataManager.save_promotion_min_levels({
 			"N": int(_prom_n_spin.value),
 			"R": int(_prom_r_spin.value),
-			"SR": int(_prom_sr_spin.value),
 		})
-		_set_editor_status(class_status_label, "승급 최소 레벨 저장 완료 (N→R:%d / R→SR:%d / SR→SSR:%d)" % [int(_prom_n_spin.value), int(_prom_r_spin.value), int(_prom_sr_spin.value)] if ok else "승급 최소 레벨 저장 실패", ok)
+		_set_editor_status(class_status_label, "승급 최소 레벨 저장 완료 (N→R:%d / R→SR:%d · 상한 SR)" % [int(_prom_n_spin.value), int(_prom_r_spin.value)] if ok else "승급 최소 레벨 저장 실패", ok)
 	)
 	prom_hb.add_child(prom_save_btn)
 	right_vb.add_child(prom_panel)
@@ -1798,12 +1865,39 @@ func _enhance_enemy_tab() -> void:
 			en_parent.add_child(enemy_archetype_option)
 		enemy_category_option.item_selected.connect(_on_enemy_category_changed)
 
+	var en_list_parent := enemy_list.get_parent()
+	if en_list_parent != null and en_list_parent is VBoxContainer and enemy_tier_filter_option == null:
+		var flt_row := HBoxContainer.new()
+		flt_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		flt_row.add_theme_constant_override("separation", 6)
+		var flt_lbl := Label.new()
+		flt_lbl.text = "티어 필터:"
+		flt_row.add_child(flt_lbl)
+		enemy_tier_filter_option = OptionButton.new()
+		enemy_tier_filter_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		enemy_tier_filter_option.add_item("전체 티어 (ALL)")
+		enemy_tier_filter_option.set_item_metadata(0, "ALL")
+		for t_key in DataManager.ENEMY_TIERS:
+			enemy_tier_filter_option.add_item(DataManager.get_enemy_tier_label(t_key))
+			enemy_tier_filter_option.set_item_metadata(enemy_tier_filter_option.item_count - 1, t_key)
+		enemy_tier_filter_option.item_selected.connect(func(_idx: int) -> void:
+			_refresh_lists()
+		)
+		flt_row.add_child(enemy_tier_filter_option)
+		en_list_parent.add_child(flt_row)
+		en_list_parent.move_child(flt_row, enemy_list.get_index())
+
 	var stat_row := enemy_spd_spin.get_parent()
 	var en_form_vb := stat_row.get_parent() if stat_row != null else null
 	if en_form_vb != null:
 		var prog_grid := GridContainer.new()
 		prog_grid.columns = 6
 		prog_grid.add_theme_constant_override("h_separation", 8)
+		enemy_tier_option = OptionButton.new()
+		enemy_tier_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for t_key in DataManager.ENEMY_TIERS:
+			enemy_tier_option.add_item(DataManager.get_enemy_tier_label(t_key))
+			enemy_tier_option.set_item_metadata(enemy_tier_option.item_count - 1, t_key)
 		enemy_faction_option = OptionButton.new()
 		enemy_faction_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for pair in [["MONSTER", "괴물 (MONSTER)"], ["BANDIT", "산적단 (BANDIT)"], ["REBEL", "반란군 (REBEL)"], ["CULT", "교단 (CULT)"]]:
@@ -1821,6 +1915,7 @@ func _enhance_enemy_tab() -> void:
 			enemy_dmg_type_option.set_item_metadata(enemy_dmg_type_option.item_count - 1, dt_e)
 		enemy_palette_check = CheckBox.new()
 		enemy_palette_check.text = "팔레트 스왑 변종"
+		_add_labeled_control(prog_grid, "적 티어(4등급)", enemy_tier_option)
 		_add_labeled_control(prog_grid, "소속 세력", enemy_faction_option)
 		_add_labeled_control(prog_grid, "공격주기(s)", enemy_attack_interval_spin)
 		_add_labeled_control(prog_grid, "최소 난이도", enemy_min_diff_spin)
@@ -3025,7 +3120,11 @@ func _on_reload_all_pressed() -> void:
 func _refresh_lists() -> void:
 	var q_hero: String = _get_search_query("hero")
 	hero_list.clear()
+	var editable_hero_total: int = 0
 	for hero in DataManager.heroes:
+		if bool(hero.get("is_generated_archetype", false)):
+			continue
+		editable_hero_total += 1
 		var elem_name: String = DataManager.get_element_name(str(hero.get("element", "FIRE")))
 		var race_name: String = DataManager.get_race_name(str(hero.get("race", "human")))
 		var rarity: String = DataManager.normalize_rarity(hero.get("rarity", "N"))
@@ -3045,7 +3144,7 @@ func _refresh_lists() -> void:
 		hero_list.set_item_metadata(idx, path)
 		if not _selected_hero_path.is_empty() and path == _selected_hero_path:
 			hero_list.select(idx)
-	_update_list_count_title("hero", hero_list.item_count, DataManager.heroes.size())
+	_update_list_count_title("hero", hero_list.item_count, editable_hero_total)
 
 	var q_ev: String = _get_search_query("event")
 	event_list.clear()
@@ -3096,7 +3195,9 @@ func _refresh_lists() -> void:
 		var s_id: String = str(s["id"])
 		var d_type: String = DataManager.get_skill_damage_type(s)
 		var m_cost: int = DataManager.get_skill_mana_cost(s)
-		var txt: String = "[%s|MP%d] %s (효과 %d개, CD %d)" % [d_type, m_cost, s["name"], eff_cnt, int(s["cooldown"])]
+		var sk_el: String = DataManager.normalize_element_id(s.get("element", "NONE"), true)
+		var el_tag: String = "%s|" % DataManager.get_element_icon(sk_el) if sk_el != "NONE" else ""
+		var txt: String = "[%s%s|MP%d] %s (효과 %d개, CD %d)" % [el_tag, d_type, m_cost, s["name"], eff_cnt, int(s["cooldown"])]
 		if not q_sk.is_empty() and (txt + " " + s_id).to_lower().find(q_sk) == -1:
 			continue
 		var idx: int = skill_list.add_item(txt)
@@ -3113,7 +3214,9 @@ func _refresh_lists() -> void:
 		var named_mark: String = "★" if bool(eq.get("is_named", false)) else ""
 		var craft_tag: String = "" if bool(eq.get("craftable_in_blacksmith", not bool(eq.get("is_named", false)))) else "[제작불가]"
 		var e_id: String = str(eq.get("id", ""))
-		var txt: String = "%s%s[%s][%s] %s" % [named_mark, craft_tag, r, slot_lbl, str(eq.get("name", "장비"))]
+		var eq_el: String = DataManager.normalize_element_id(eq.get("element", "NONE"), true)
+		var eq_el_tag: String = "%s" % DataManager.get_element_icon(eq_el) if eq_el != "NONE" else ""
+		var txt: String = "%s%s%s[%s][%s] %s" % [eq_el_tag, named_mark, craft_tag, r, slot_lbl, str(eq.get("name", "장비"))]
 		if not q_eq.is_empty() and (txt + " " + e_id).to_lower().find(q_eq) == -1:
 			continue
 		var idx: int = equip_list.add_item(txt)
@@ -3127,7 +3230,10 @@ func _refresh_lists() -> void:
 	for c in DataManager.classes:
 		var cid: String = str(c.get("id", ""))
 		var cg: String = str(c.get("class_group", DataManager.get_class_group_for_sub_class(cid)))
-		var txt: String = "[%s] %s (이동+%d / 전투+%d)" % [cg, str(c.get("name", cid)), int(c.get("move_fatigue_cost", 4)), int(c.get("battle_fatigue_cost", 10))]
+		var br: String = str(c.get("base_rarity", "R"))
+		var c_el: String = DataManager.normalize_element_id(c.get("fixed_element", "NONE"), true)
+		var c_el_tag: String = "%s" % DataManager.get_element_icon(c_el) if c_el != "NONE" else ""
+		var txt: String = "%s[%s][%s] %s (이동+%d / 전투+%d)" % [c_el_tag, br, cg, str(c.get("name", cid)), int(c.get("move_fatigue_cost", 4)), int(c.get("battle_fatigue_cost", 10))]
 		if not q_cl.is_empty() and (txt + " " + cid).to_lower().find(q_cl) == -1:
 			continue
 		var idx: int = class_list.add_item(txt)
@@ -3171,16 +3277,23 @@ func _refresh_lists() -> void:
 	_rebuild_dungeon_drop_checkboxes()
 
 	var q_en: String = _get_search_query("enemy")
+	var en_tier_flt: String = "ALL"
+	if enemy_tier_filter_option != null and enemy_tier_filter_option.selected >= 0:
+		en_tier_flt = str(enemy_tier_filter_option.get_item_metadata(enemy_tier_filter_option.selected))
 	enemy_list.clear()
 	for en in DataManager.enemies:
 		var eid: String = str(en.get("id", ""))
 		var etype: String = str(en.get("enemy_type", "NORMAL"))
+		var etier: String = DataManager.get_enemy_tier(en)
+		if en_tier_flt != "ALL" and etier != en_tier_flt:
+			continue
 		var ecat: String = str(en.get("category", "MONSTER"))
 		var earch: String = str(en.get("archetype", "SWARMER"))
 		var el_name: String = DataManager.get_element_name(str(en.get("element", "FIRE")))
-		var txt: String = "[%.2f~%.2f][%s·%s][%s][%s] %s (HP %d)" % [
+		var role_sfx: String = "·SIEGE" if etype == "SIEGE" else ""
+		var txt: String = "[%.2f~%.2f][%s%s][%s·%s][%s] %s (HP %d)" % [
 			float(en.get("min_difficulty", 1.0)), float(en.get("max_difficulty", 99.0)),
-			ecat, earch, etype, el_name, str(en.get("name", eid)), int(en.get("max_hp", 50)),
+			etier, role_sfx, ecat, earch, el_name, str(en.get("name", eid)), int(en.get("max_hp", 50)),
 		]
 		if not q_en.is_empty() and (txt + " " + eid).to_lower().find(q_en) == -1:
 			continue
@@ -3254,6 +3367,28 @@ func _refresh_lists() -> void:
 			if not _selected_race_id.is_empty() and rid == _selected_race_id:
 				_race_list.select(idx)
 		_update_list_count_title("race", _race_list.item_count, DataManager.races.size())
+
+	if _temp_list != null:
+		var q_tp: String = _get_search_query("temperament")
+		var cat_flt: String = "ALL"
+		if _temp_cat_filter_option != null and _temp_cat_filter_option.selected >= 0:
+			cat_flt = str(_temp_cat_filter_option.get_item_metadata(_temp_cat_filter_option.selected))
+		_temp_list.clear()
+		for t in DataManager.temperaments:
+			var tid: String = str(t.get("id", ""))
+			var tcat: String = str(t.get("category", "MIXED"))
+			if cat_flt != "ALL" and tcat != cat_flt:
+				continue
+			var orig_tag: String = "후천" if str(t.get("origin_type", "INNATE")) == "ACQUIRED" else "선천"
+			var cure_tag: String = "·치료" if bool(t.get("curable", false)) else ""
+			var txt: String = "[%s][%s%s] %s — %s" % [tcat, orig_tag, cure_tag, str(t.get("name", tid)), str(t.get("summary", ""))]
+			if not q_tp.is_empty() and (txt + " " + tid).to_lower().find(q_tp) == -1:
+				continue
+			var idx: int = _temp_list.add_item(txt)
+			_temp_list.set_item_metadata(idx, tid)
+			if not _selected_temperament_id.is_empty() and tid == _selected_temperament_id:
+				_temp_list.select(idx)
+		_update_list_count_title("temperament", _temp_list.item_count, DataManager.temperaments.size())
 
 
 # ==========================================
@@ -3807,6 +3942,8 @@ func _on_skill_selected(index: int) -> void:
 	skill_cooldown_spin.value = int(skill.get("cooldown", 1))
 	if skill_damage_type_option != null:
 		_select_option_by_meta(skill_damage_type_option, DataManager.get_skill_damage_type(skill))
+	if skill_element_option != null:
+		_populate_element_dropdown(skill_element_option, DataManager.normalize_element_id(skill.get("element", "NONE"), true), true)
 	if skill_mana_cost_spin != null:
 		skill_mana_cost_spin.value = DataManager.get_skill_mana_cost(skill)
 	var req_apts: Dictionary = DataManager.get_skill_required_aptitudes(skill)
@@ -3849,6 +3986,8 @@ func _clear_skill_form() -> void:
 	skill_cooldown_spin.value = 2
 	if skill_damage_type_option != null:
 		skill_damage_type_option.select(0)
+	if skill_element_option != null:
+		_populate_element_dropdown(skill_element_option, "NONE", true)
 	if skill_mana_cost_spin != null:
 		skill_mana_cost_spin.value = 20
 	for ak in _skill_req_apt_spins:
@@ -3971,6 +4110,7 @@ func _on_skill_save_pressed() -> void:
 		"description": skill_desc_edit.text.strip_edges(),
 		"cooldown": int(skill_cooldown_spin.value),
 		"damage_type": _get_selected_dropdown_skill_id(skill_damage_type_option) if skill_damage_type_option != null else "AD",
+		"element": _get_selected_dropdown_skill_id(skill_element_option) if skill_element_option != null else "NONE",
 		"mana_cost": int(skill_mana_cost_spin.value) if skill_mana_cost_spin != null else 20,
 		"required_aptitudes": req_apts_save,
 		"effects": _editing_effects.duplicate(true),
@@ -4018,6 +4158,8 @@ func _on_equip_selected(index: int) -> void:
 
 	var s_idx: int = DataManager.SLOT_TYPES.find(str(eq.get("slot_type", "WEAPON")))
 	equip_slot_option.select(maxi(0, s_idx))
+	if equip_element_option != null:
+		_populate_element_dropdown(equip_element_option, DataManager.normalize_element_id(eq.get("element", "NONE"), true), true)
 
 	var classes: Array = eq.get("allowed_classes", ["ALL"])
 	equip_classes_edit.text = ", ".join(PackedStringArray(classes))
@@ -4077,6 +4219,8 @@ func _clear_equip_form() -> void:
 	equip_name_edit.text = ""
 	equip_rarity_option.select(0)
 	equip_slot_option.select(0)
+	if equip_element_option != null:
+		_populate_element_dropdown(equip_element_option, "NONE", true)
 	equip_classes_edit.text = "ALL"
 	equip_named_check.button_pressed = false
 	equip_craftable_check.button_pressed = true
@@ -4125,6 +4269,7 @@ func _on_equip_save_pressed() -> void:
 		"description": equip_desc_edit.text.strip_edges(),
 		"rarity": rarity_str,
 		"slot_type": slot_str,
+		"element": _get_selected_dropdown_skill_id(equip_element_option) if equip_element_option != null else "NONE",
 		"is_named": equip_named_check.button_pressed,
 		"craftable_in_blacksmith": equip_craftable_check.button_pressed,
 		"named_title": equip_named_title_edit.text.strip_edges(),
@@ -4204,6 +4349,16 @@ func _on_class_selected(index: int) -> void:
 		class_sub_trait_edit.text = str(cls.get("sub_trait", ""))
 	if class_sub_trait_label_edit != null:
 		class_sub_trait_label_edit.text = str(cls.get("sub_trait_label", ""))
+	if class_base_rarity_option != null:
+		var br_v: String = str(cls.get("base_rarity", "R")).strip_edges().to_upper()
+		class_base_rarity_option.select(0 if br_v == "N" else 1)
+	if class_fixed_element_option != null:
+		_populate_element_dropdown(class_fixed_element_option, DataManager.normalize_element_id(cls.get("fixed_element", "NONE"), true), true)
+	if class_promote_to_edit != null:
+		var pt_arr: PackedStringArray = []
+		for pt in cls.get("promote_to", []):
+			pt_arr.append(str(pt))
+		class_promote_to_edit.text = ", ".join(pt_arr)
 	if class_portrait_path_edit != null:
 		class_portrait_path_edit.text = str(cls.get("portrait_path", ""))
 		_update_portrait_preview_tex(class_portrait_path_edit, class_portrait_preview, AssetManager.get_job_emblem_texture(_selected_class_id))
@@ -4211,8 +4366,6 @@ func _on_class_selected(index: int) -> void:
 		_prom_n_spin.value = DataManager.get_promotion_min_level("N")
 	if _prom_r_spin != null:
 		_prom_r_spin.value = DataManager.get_promotion_min_level("R")
-	if _prom_sr_spin != null:
-		_prom_sr_spin.value = DataManager.get_promotion_min_level("SR")
 	class_desc_edit.text = str(cls.get("description", ""))
 	class_save_button.disabled = false
 	class_status_label.text = ""
@@ -4239,6 +4392,12 @@ func _clear_class_form() -> void:
 		class_sub_trait_edit.text = ""
 	if class_sub_trait_label_edit != null:
 		class_sub_trait_label_edit.text = ""
+	if class_base_rarity_option != null:
+		class_base_rarity_option.select(1)
+	if class_fixed_element_option != null:
+		_populate_element_dropdown(class_fixed_element_option, "NONE", true)
+	if class_promote_to_edit != null:
+		class_promote_to_edit.text = ""
 	if class_portrait_path_edit != null:
 		class_portrait_path_edit.text = ""
 		_update_portrait_preview_tex(class_portrait_path_edit, class_portrait_preview)
@@ -4254,9 +4413,21 @@ func _on_class_save_pressed() -> void:
 	var cls_apts_save: Dictionary = {}
 	for ak in _class_apt_spins:
 		cls_apts_save[ak] = int((_class_apt_spins[ak] as SpinBox).value)
+	var br_save: String = str(existing_cls.get("base_rarity", "R"))
+	if class_base_rarity_option != null and class_base_rarity_option.selected >= 0:
+		br_save = str(class_base_rarity_option.get_item_metadata(class_base_rarity_option.selected))
+	var pt_save: Array[String] = []
+	if class_promote_to_edit != null:
+		for raw_p in class_promote_to_edit.text.split(",", false):
+			var clean_p: String = raw_p.strip_edges()
+			if not clean_p.is_empty() and not pt_save.has(clean_p):
+				pt_save.append(clean_p)
 	var payload: Dictionary = {
 		"id": _selected_class_id,
 		"name": str(existing_cls.get("name", _selected_class_id)),
+		"base_rarity": br_save,
+		"fixed_element": _get_selected_dropdown_skill_id(class_fixed_element_option) if class_fixed_element_option != null else str(existing_cls.get("fixed_element", "NONE")),
+		"promote_to": pt_save,
 		"move_fatigue_cost": int(class_move_fatigue_spin.value),
 		"battle_fatigue_cost": int(class_battle_fatigue_spin.value),
 		"base_max_mana": int(class_base_mana_spin.value) if class_base_mana_spin != null else int(existing_cls.get("base_max_mana", 85)),
@@ -4800,6 +4971,8 @@ func _on_enemy_selected(index: int) -> void:
 	_populate_enemy_archetype_options(cat_val, str(en.get("archetype", "SWARMER")))
 	var t_idx: int = DataManager.ENEMY_TYPES.find(str(en.get("enemy_type", "NORMAL")))
 	enemy_type_option.select(maxi(0, t_idx))
+	if enemy_tier_option != null:
+		_select_option_by_meta(enemy_tier_option, DataManager.get_enemy_tier(en))
 	enemy_hp_spin.value = int(en.get("max_hp", 50))
 	enemy_atk_spin.value = int(en.get("ad", en.get("atk", 12)))
 	if enemy_ap_spin != null:
@@ -4858,6 +5031,8 @@ func _clear_enemy_form() -> void:
 		enemy_category_option.select(0)
 	_populate_enemy_archetype_options(DataManager.ENEMY_CATEGORIES[0])
 	enemy_type_option.select(0)
+	if enemy_tier_option != null:
+		enemy_tier_option.select(0)
 	enemy_hp_spin.value = 60
 	enemy_atk_spin.value = 14
 	if enemy_ap_spin != null:
@@ -4922,6 +5097,7 @@ func _on_enemy_save_pressed() -> void:
 		"archetype": arch_id,
 		"element": _get_selected_dropdown_skill_id(enemy_element_option),
 		"enemy_type": enemy_type_option.get_item_text(enemy_type_option.selected),
+		"enemy_tier": _get_selected_dropdown_skill_id(enemy_tier_option) if enemy_tier_option != null else DataManager.normalize_enemy_tier("", enemy_type_option.get_item_text(enemy_type_option.selected)),
 		"max_hp": int(enemy_hp_spin.value),
 		"ad": int(enemy_atk_spin.value),
 		"ap": int(enemy_ap_spin.value) if enemy_ap_spin != null else int(enemy_atk_spin.value),
@@ -5744,3 +5920,274 @@ func _on_race_delete_pressed() -> void:
 		_set_editor_status(_race_status_label, "삭제 완료: %s" % target_id)
 	else:
 		_set_editor_status(_race_status_label, "삭제 실패: 종족을 찾을 수 없습니다.", false)
+
+
+# ==========================================
+# 14. 기질 DB 편집기 (data/temperaments.json)
+# ==========================================
+const TEMPERAMENT_STAT_DEFS: Array[Array] = [
+	["max_hp_pct", "최대HP%", -0.80, 0.80, 0.01],
+	["max_mana_pct", "최대MP%", -0.80, 0.80, 0.01],
+	["mana_regen_flat", "MP재생+", -20.0, 30.0, 1.0],
+	["atk_pct", "AD/AP%", -0.80, 0.80, 0.01],
+	["ad_pct", "AD%", -0.80, 0.80, 0.01],
+	["ap_pct", "AP%", -0.80, 0.80, 0.01],
+	["def_pct", "DEF%", -0.80, 0.80, 0.01],
+	["heal_pct", "HEAL%", -0.80, 0.80, 0.01],
+	["speed_pct", "SPD%", -0.50, 0.50, 0.01],
+	["speed_flat", "SPD+", -10.0, 10.0, 1.0],
+	["dmg_bonus", "피해증가%", -0.50, 0.80, 0.01],
+	["crit_rate", "치명타율%", -0.50, 0.80, 0.01],
+	["crit_dmg", "치명피해%", -0.50, 1.00, 0.01],
+	["armor_pen", "방어관통%", -0.50, 0.80, 0.01],
+	["fatigue_mult", "피로누적%", -0.50, 0.80, 0.01],
+	["upkeep_mult", "급여증감%", -0.50, 1.50, 0.05],
+	["loot_gold_mult", "전리품골드%", -0.50, 0.80, 0.01],
+	["gold_scale_atk", "골드비례공격(0/1)", 0.0, 1.0, 1.0],
+]
+
+
+func _build_temperament_tab(tab_ctrl: TabContainer) -> void:
+	var tab := HBoxContainer.new()
+	tab.name = "14. 기질 편집기"
+	tab.add_theme_constant_override("separation", 14)
+
+	var left_vb := VBoxContainer.new()
+	left_vb.custom_minimum_size = Vector2(360, 0)
+	left_vb.add_theme_constant_override("separation", 8)
+	tab.add_child(left_vb)
+
+	var l_title := Label.new()
+	l_title.text = "기질 목록 (data/temperaments.json)"
+	left_vb.add_child(l_title)
+
+	var flt_hb := HBoxContainer.new()
+	flt_hb.add_theme_constant_override("separation", 6)
+	var flt_lbl := Label.new()
+	flt_lbl.text = "분류 필터:"
+	flt_hb.add_child(flt_lbl)
+	_temp_cat_filter_option = OptionButton.new()
+	_temp_cat_filter_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for pair in [["ALL", "전체 (ALL)"], ["MIXED", "양면 (MIXED)"], ["POSITIVE", "순수 긍정 (POSITIVE)"], ["NEGATIVE", "순수 부정 (NEGATIVE)"], ["VETERAN", "경험·습관 (VETERAN)"]]:
+		_temp_cat_filter_option.add_item(pair[1])
+		_temp_cat_filter_option.set_item_metadata(_temp_cat_filter_option.item_count - 1, pair[0])
+	_temp_cat_filter_option.item_selected.connect(func(_idx: int) -> void:
+		_refresh_lists()
+	)
+	flt_hb.add_child(_temp_cat_filter_option)
+	left_vb.add_child(flt_hb)
+
+	_temp_list = ItemList.new()
+	_temp_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_temp_list.item_selected.connect(_on_temperament_selected)
+	left_vb.add_child(_temp_list)
+
+	var right_vb := VBoxContainer.new()
+	right_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_vb.add_theme_constant_override("separation", 8)
+	tab.add_child(right_vb)
+
+	_temp_id_label = Label.new()
+	_temp_id_label.text = "기질 ID: (새 기질로 저장됨)"
+	right_vb.add_child(_temp_id_label)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = false
+	right_vb.add_child(scroll)
+
+	var form_vb := VBoxContainer.new()
+	form_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	form_vb.add_theme_constant_override("separation", 10)
+	scroll.add_child(form_vb)
+
+	var g_basic := GridContainer.new()
+	g_basic.columns = 6
+	g_basic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g_basic.add_theme_constant_override("h_separation", 8)
+	g_basic.add_theme_constant_override("v_separation", 6)
+	_temp_id_edit = LineEdit.new()
+	_temp_id_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_temp_id_edit.placeholder_text = "예: temp_mixed_calm"
+	_temp_name_edit = LineEdit.new()
+	_temp_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_temp_name_edit.placeholder_text = "표시명 (예: 침착한)"
+	_temp_category_option = OptionButton.new()
+	_temp_category_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for pair in [["MIXED", "양면 (MIXED)"], ["POSITIVE", "긍정 (POSITIVE)"], ["NEGATIVE", "부정 (NEGATIVE)"], ["VETERAN", "경험 (VETERAN)"]]:
+		_temp_category_option.add_item(pair[1])
+		_temp_category_option.set_item_metadata(_temp_category_option.item_count - 1, pair[0])
+	_temp_origin_option = OptionButton.new()
+	_temp_origin_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_temp_origin_option.add_item("선천 (INNATE)")
+	_temp_origin_option.set_item_metadata(0, "INNATE")
+	_temp_origin_option.add_item("후천 (ACQUIRED)")
+	_temp_origin_option.set_item_metadata(1, "ACQUIRED")
+	_temp_curable_check = CheckBox.new()
+	_temp_curable_check.text = "여관 기질 치료 가능 (curable)"
+	_temp_incompat_edit = LineEdit.new()
+	_temp_incompat_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_temp_incompat_edit.placeholder_text = "예: aggression / tempo / mana_focus / money_attitude"
+	_add_labeled_control(g_basic, "기질 ID", _temp_id_edit)
+	_add_labeled_control(g_basic, "기질명", _temp_name_edit)
+	_add_labeled_control(g_basic, "카테고리", _temp_category_option)
+	_add_labeled_control(g_basic, "획득 구분", _temp_origin_option)
+	_add_labeled_control(g_basic, "상호배타 그룹", _temp_incompat_edit)
+	g_basic.add_child(Label.new())
+	g_basic.add_child(_temp_curable_check)
+	form_vb.add_child(g_basic)
+
+	var g_txt := GridContainer.new()
+	g_txt.columns = 2
+	g_txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g_txt.add_theme_constant_override("h_separation", 8)
+	g_txt.add_theme_constant_override("v_separation", 6)
+	_temp_summary_edit = LineEdit.new()
+	_temp_summary_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_temp_summary_edit.placeholder_text = "예: AD/AP +14%, DEF -10%"
+	_temp_hint_edit = LineEdit.new()
+	_temp_hint_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_temp_hint_edit.placeholder_text = "(선택) 경험 기질 해금 조건 설명"
+	_add_labeled_control(g_txt, "효과 요약(UI):", _temp_summary_edit)
+	_add_labeled_control(g_txt, "해금 조건 안내:", _temp_hint_edit)
+	form_vb.add_child(g_txt)
+
+	var st_hdr := Label.new()
+	st_hdr.text = "스탯 보정치 (0은 저장 시 제외 · 비율 필드는 0.10 = +10%):"
+	st_hdr.modulate = AssetManager.COL_TEXT_GOLD
+	form_vb.add_child(st_hdr)
+
+	var g_stats := GridContainer.new()
+	g_stats.columns = 6
+	g_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g_stats.add_theme_constant_override("h_separation", 8)
+	g_stats.add_theme_constant_override("v_separation", 6)
+	_temp_stat_spins.clear()
+	for sdef in TEMPERAMENT_STAT_DEFS:
+		var skey: String = str(sdef[0])
+		var slbl: String = str(sdef[1])
+		var sp := _make_spin(float(sdef[2]), float(sdef[3]), float(sdef[4]), 0.0)
+		_temp_stat_spins[skey] = sp
+		_add_labeled_control(g_stats, slbl, sp)
+	form_vb.add_child(g_stats)
+
+	var btn_hb := HBoxContainer.new()
+	btn_hb.add_theme_constant_override("separation", 8)
+	var new_btn := Button.new()
+	new_btn.text = "새 기질"
+	AssetManager.style_cta_button(new_btn, "slate", 6)
+	new_btn.pressed.connect(_clear_temperament_form)
+	var save_btn := Button.new()
+	save_btn.text = "JSON 파일로 저장 (temperaments.json)"
+	save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	AssetManager.style_cta_button(save_btn, "gold", 6)
+	save_btn.pressed.connect(_on_temperament_save_pressed)
+	_temp_delete_button = Button.new()
+	_temp_delete_button.text = "삭제"
+	_temp_delete_button.disabled = true
+	AssetManager.style_cta_button(_temp_delete_button, "crimson", 6)
+	_temp_delete_button.pressed.connect(_on_temperament_delete_pressed)
+	btn_hb.add_child(new_btn)
+	btn_hb.add_child(save_btn)
+	btn_hb.add_child(_temp_delete_button)
+	right_vb.add_child(btn_hb)
+
+	_temp_status_label = Label.new()
+	_temp_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_temp_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_vb.add_child(_temp_status_label)
+
+	tab_ctrl.add_child(tab)
+
+
+func _on_temperament_selected(index: int) -> void:
+	if _temp_list == null or index < 0 or index >= _temp_list.item_count:
+		return
+	var tid: String = str(_temp_list.get_item_metadata(index))
+	var t: Dictionary = DataManager.get_temperament(tid)
+	if t.is_empty():
+		return
+	_selected_temperament_id = tid
+	_temp_id_label.text = "기질 ID: %s (data/temperaments.json)" % tid
+	_temp_id_edit.text = tid
+	_temp_id_edit.editable = false
+	_temp_name_edit.text = str(t.get("name", ""))
+	_select_option_by_meta(_temp_category_option, str(t.get("category", "MIXED")))
+	_select_option_by_meta(_temp_origin_option, str(t.get("origin_type", "INNATE")))
+	_temp_curable_check.button_pressed = bool(t.get("curable", false))
+	_temp_incompat_edit.text = str(t.get("incompatible_group", ""))
+	_temp_summary_edit.text = str(t.get("summary", ""))
+	_temp_hint_edit.text = str(t.get("unlock_hint", ""))
+	var st: Dictionary = t.get("stats", {})
+	for skey in _temp_stat_spins:
+		(_temp_stat_spins[skey] as SpinBox).value = float(st.get(skey, 0.0))
+	_temp_delete_button.disabled = false
+	_set_editor_status(_temp_status_label, "")
+
+
+func _clear_temperament_form() -> void:
+	_selected_temperament_id = ""
+	if _temp_list != null:
+		_temp_list.deselect_all()
+	_temp_id_label.text = "기질 ID: (새 기질로 저장됨)"
+	_temp_id_edit.text = ""
+	_temp_id_edit.editable = true
+	_temp_name_edit.text = ""
+	_temp_category_option.select(0)
+	_temp_origin_option.select(0)
+	_temp_curable_check.button_pressed = false
+	_temp_incompat_edit.text = ""
+	_temp_summary_edit.text = ""
+	_temp_hint_edit.text = ""
+	for skey in _temp_stat_spins:
+		(_temp_stat_spins[skey] as SpinBox).value = 0.0
+	_temp_delete_button.disabled = true
+	_set_editor_status(_temp_status_label, "새 기질 작성 모드입니다.")
+
+
+func _on_temperament_save_pressed() -> void:
+	var t_name: String = _temp_name_edit.text.strip_edges()
+	if t_name.is_empty():
+		_set_editor_status(_temp_status_label, "오류: 기질명을 입력해 주세요.", false)
+		return
+	var stats_out: Dictionary = {}
+	for skey in _temp_stat_spins:
+		var v: float = snappedf((_temp_stat_spins[skey] as SpinBox).value, 0.001)
+		if absf(v) > 0.0001:
+			stats_out[skey] = v
+	var payload: Dictionary = {
+		"id": _temp_id_edit.text.strip_edges(),
+		"name": t_name,
+		"category": _get_selected_dropdown_skill_id(_temp_category_option),
+		"origin_type": _get_selected_dropdown_skill_id(_temp_origin_option),
+		"curable": _temp_curable_check.button_pressed,
+		"incompatible_group": _temp_incompat_edit.text.strip_edges(),
+		"summary": _temp_summary_edit.text.strip_edges(),
+		"unlock_hint": _temp_hint_edit.text.strip_edges(),
+		"stats": stats_out,
+	}
+	var saved_id: String = DataManager.save_temperament(payload, _selected_temperament_id)
+	if saved_id.is_empty():
+		_set_editor_status(_temp_status_label, "저장 실패: data/temperaments.json 쓰기 권한을 확인하세요.", false)
+		return
+	_selected_temperament_id = saved_id
+	_temp_id_edit.text = saved_id
+	_temp_id_edit.editable = false
+	_temp_id_label.text = "기질 ID: %s (data/temperaments.json)" % saved_id
+	_temp_delete_button.disabled = false
+	_refresh_lists()
+	_set_editor_status(_temp_status_label, "저장 완료: %s (%s)" % [DataManager.TEMPERAMENTS_FILE, saved_id])
+
+
+func _on_temperament_delete_pressed() -> void:
+	if _selected_temperament_id.is_empty():
+		return
+	var target_id: String = _selected_temperament_id
+	if DataManager.delete_temperament(target_id):
+		_clear_temperament_form()
+		_set_editor_status(_temp_status_label, "삭제 완료: %s" % target_id)
+	else:
+		_set_editor_status(_temp_status_label, "삭제 실패: 기질을 찾을 수 없습니다.", false)

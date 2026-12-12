@@ -2576,7 +2576,7 @@ func _on_rogue_node_pressed(node_id: int) -> void:
 		return
 	if r_type_int == RogueRoomType.BOSS:
 		_save_mini_rogue_state_to_global()
-		_open_combat_scout_modal("ROGUE_BOSS", true, false, "NORMAL", Vector2i(-1, -1), node_id)
+		_open_combat_scout_modal("ROGUE_BOSS", true, false, "MINIBOSS", Vector2i(-1, -1), node_id)
 		return
 	if r_type_int == RogueRoomType.BATTLE:
 		_pending_rogue_target_id = node_id

@@ -202,8 +202,12 @@ var _temp_negative_label: Label = null
 var _temp_summary_label: Label = null
 var hero_cure_trauma_button: Button = null
 var hero_promote_button: Button = null
-var hero_reroll_temp_button: Button = null
 var hero_auto_equip_button: Button = null
+var _temp_cure_overlay: ColorRect = null
+var _temp_cure_title_label: Label = null
+var _temp_cure_subtitle_label: Label = null
+var _temp_cure_list_vbox: VBoxContainer = null
+var _temp_cure_target_uid: int = -1
 var _shop_tab_root: Control = null
 var _shop_items_vbox: VBoxContainer = null
 var _shop_status_label: Label = null
@@ -234,6 +238,11 @@ var _defense_deploy_summary_label: Label = null
 var _defense_deploy_confirm_button: Button = null
 var _preset_selected_hero_label: Label = null
 var _preset_cost_and_reserve_label: Label = null
+var _class_promo_overlay: ColorRect = null
+var _class_promo_title_label: Label = null
+var _class_promo_subtitle_label: Label = null
+var _class_promo_list_vbox: VBoxContainer = null
+var _class_promo_target_uid: int = -1
 var _training_tab: Control = null
 var _trainee_list: ItemList = null
 var _trainee_header_label: Label = null
@@ -541,6 +550,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if _defense_deploy_overlay != null and _defense_deploy_overlay.visible:
 			_defense_deploy_overlay.visible = false
+			get_viewport().set_input_as_handled()
+			return
+		if _temp_cure_overlay != null and _temp_cure_overlay.visible:
+			_temp_cure_overlay.visible = false
+			get_viewport().set_input_as_handled()
+			return
+		if _class_promo_overlay != null and _class_promo_overlay.visible:
+			_class_promo_overlay.visible = false
 			get_viewport().set_input_as_handled()
 			return
 		if dungeon_deploy_overlay != null and dungeon_deploy_overlay.visible:
@@ -1319,14 +1336,6 @@ func _build_temperament_ui() -> void:
 			hero_promote_button.pressed.connect(_on_hero_promote_pressed)
 			adv_row.add_child(hero_promote_button)
 
-			hero_reroll_temp_button = Button.new()
-			hero_reroll_temp_button.name = "HeroRerollTempButton"
-			hero_reroll_temp_button.custom_minimum_size = Vector2(0, 38)
-			hero_reroll_temp_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			hero_reroll_temp_button.add_theme_font_size_override("font_size", 12)
-			hero_reroll_temp_button.pressed.connect(_on_hero_reroll_temp_pressed)
-			adv_row.add_child(hero_reroll_temp_button)
-
 			hero_auto_equip_button = Button.new()
 			hero_auto_equip_button.name = "HeroAutoEquipButton"
 			hero_auto_equip_button.custom_minimum_size = Vector2(0, 38)
@@ -1369,7 +1378,7 @@ func _format_temperament_names_only(temp_ids: Array[String]) -> String:
 	return ", ".join(parts)
 
 
-func _format_temperament_entries(temp_ids: Array[String]) -> String:
+func _format_temperament_entries(temp_ids: Array[String], hero_ctx: Dictionary = {}) -> String:
 	if temp_ids.is_empty():
 		return ""
 	var parts: PackedStringArray = []
@@ -1379,7 +1388,10 @@ func _format_temperament_entries(temp_ids: Array[String]) -> String:
 			continue
 		var cat: String = str(info.get("category", ""))
 		var star: String = "★" if cat == "POSITIVE" else ""
-		parts.append("%s%s (%s)" % [star, str(info.get("name", tid)), str(info.get("summary", ""))])
+		var origin_tag: String = ""
+		if not hero_ctx.is_empty():
+			origin_tag = "[후천]" if GlobalData.is_hero_temperament_curable(hero_ctx, tid) else "[선천]"
+		parts.append("%s%s%s (%s)" % [origin_tag, star, str(info.get("name", tid)), str(info.get("summary", ""))])
 	return "  /  ".join(parts)
 
 
@@ -1387,11 +1399,14 @@ func _format_skill_compact(slot_label: String, skill_id: String, fallback_name: 
 	var skill: Dictionary = DataManager.get_skill(skill_id) if not skill_id.is_empty() else {}
 	if not skill.is_empty():
 		var d_type: String = DataManager.get_skill_damage_type(skill)
+		var sk_elem: String = DataManager.normalize_element_id(skill.get("element", "NONE"), true)
+		var elem_tag: String = "%s · " % DataManager.get_element_badge_text(sk_elem) if sk_elem != "NONE" else ""
 		var mp_cost: int = DataManager.get_skill_mana_cost(skill)
 		var mp_str: String = "MP %d · " % mp_cost if mp_cost > 0 else ""
-		return "[%s] %s (%s | %sCD %d턴)" % [
+		return "[%s] %s (%s%s | %sCD %d턴)" % [
 			slot_label,
 			str(skill.get("name", skill_id)),
+			elem_tag,
 			d_type,
 			mp_str,
 			int(skill.get("cooldown", 1)),
@@ -1689,13 +1704,14 @@ func _display_hero_detail(hero: Dictionary) -> void:
 	if _temperament_panel != null:
 		var is_locked_t: bool = bool(hero.get("lock_general_temperaments", false))
 		var gen_header: String = "[고유/일반 기질 (고정)]" if is_locked_t else "[고유/일반 기질 (%d/%d)]" % [gen_ids.size(), GlobalData.MAX_GENERAL_TEMPERAMENTS]
-		var gen_body: String = _format_temperament_entries(gen_ids)
+		var gen_body: String = _format_temperament_entries(gen_ids, hero)
 		_temp_general_label.text = "%s: %s" % [gen_header, gen_body if not gen_body.is_empty() else "없음"]
 		_temp_general_label.modulate = Color(1.0, 0.88, 0.42) if is_locked_t else Color(0.70, 0.90, 1.0)
 
-		var vet_body: String = _format_temperament_entries(vet_ids)
-		_temp_veteran_label.text = "[경험·습관 기질 (영구 %d개)]: %s" % [
+		var vet_body: String = _format_temperament_entries(vet_ids, hero)
+		_temp_veteran_label.text = "[경험·습관 기질 (후천 %d/%d)]: %s" % [
 			vet_ids.size(),
+			GlobalData.MAX_VETERAN_TEMPERAMENTS,
 			vet_body if not vet_body.is_empty() else "아직 없음 (전투·방어·탐사로 자연 습득)",
 		]
 		if _temp_vet_progress_label != null:
@@ -1704,13 +1720,15 @@ func _display_hero_detail(hero: Dictionary) -> void:
 			for vp in vet_prog:
 				if not bool(vp.get("unlocked", false)):
 					pending_parts.append("%s(%s)" % [str(vp.get("name", "")), str(vp.get("progress_text", ""))])
-			if pending_parts.is_empty():
+			if vet_ids.size() >= GlobalData.MAX_VETERAN_TEMPERAMENTS:
+				_temp_vet_progress_label.text = "└ 경험 기질 상한(%d/%d)에 도달했습니다. (기질 치료로 교체 여지 확보 가능)" % [vet_ids.size(), GlobalData.MAX_VETERAN_TEMPERAMENTS]
+			elif pending_parts.is_empty():
 				_temp_vet_progress_label.text = "└ 습득 가능한 모든 경험·습관 기질을 해금했습니다!"
 			else:
 				_temp_vet_progress_label.text = "└ 미해금 습관 진행도: " + " | ".join(pending_parts)
 
-		var neg_body: String = _format_temperament_entries(neg_ids)
-		_temp_negative_label.text = "[후유증/부정 기질 (%d개)]: %s" % [
+		var neg_body: String = _format_temperament_entries(neg_ids, hero)
+		_temp_negative_label.text = "[부정·후유증 기질 (%d개)]: %s" % [
 			neg_ids.size(),
 			neg_body if not neg_body.is_empty() else "없음 (건강함)",
 		]
@@ -1847,13 +1865,10 @@ func _refresh_hero_action_buttons() -> void:
 		hero_heal_button.text = "숙소 휴식 / 치료"
 		if hero_cure_trauma_button != null:
 			hero_cure_trauma_button.disabled = true
-			hero_cure_trauma_button.text = "후유증 치료"
+			hero_cure_trauma_button.text = "기질 치료"
 		if hero_promote_button != null:
 			hero_promote_button.disabled = true
 			hero_promote_button.text = "영웅 승급"
-		if hero_reroll_temp_button != null:
-			hero_reroll_temp_button.disabled = true
-			hero_reroll_temp_button.text = "기질 교정"
 		if hero_auto_equip_button != null:
 			hero_auto_equip_button.disabled = true
 		hero_train_button.disabled = true
@@ -1894,20 +1909,20 @@ func _refresh_hero_action_buttons() -> void:
 		hero_heal_button.tooltip_text = race_heal_note.strip_edges()
 
 	if hero_cure_trauma_button != null:
-		var grouped_btn: Dictionary = GlobalData.get_hero_temperaments_by_category(hero)
-		var neg_cnt: int = (grouped_btn["negative"] as Array).size()
+		var curables: Array[Dictionary] = GlobalData.get_hero_curable_temperaments(hero)
+		var cure_cnt: int = curables.size()
 		var cure_cost: Dictionary = GlobalData.TRAUMA_CURE_COST
 		var can_cure_cost: bool = GlobalData.can_afford(cure_cost)
-		hero_cure_trauma_button.text = "후유증 치료 (보유 %d)\n[골드 %d, 식량 %d]" % [
-			neg_cnt, int(cure_cost["gold"]), int(cure_cost["food"])
+		hero_cure_trauma_button.text = "기질 치료 (후천 %d)\n[골드 %d, 식량 %d]" % [
+			cure_cnt, int(cure_cost["gold"]), int(cure_cost["food"])
 		]
-		hero_cure_trauma_button.disabled = (neg_cnt <= 0) or (not can_cure_cost)
-		if neg_cnt <= 0:
-			hero_cure_trauma_button.tooltip_text = "치료할 후유증/부정 기질이 없습니다. (고정·경험 기질은 유지됩니다)"
+		hero_cure_trauma_button.disabled = (cure_cnt <= 0) or (not can_cure_cost)
+		if cure_cnt <= 0:
+			hero_cure_trauma_button.tooltip_text = "치료할 후천 기질이 없습니다. (선천 기질·고유 기질은 치료할 수 없습니다)"
 		elif not can_cure_cost:
-			hero_cure_trauma_button.tooltip_text = "후유증 치료에 필요한 자원(골드 %d, 식량 %d)이 부족합니다." % [int(cure_cost["gold"]), int(cure_cost["food"])]
+			hero_cure_trauma_button.tooltip_text = "기질 치료에 필요한 자원(골드 %d, 식량 %d)이 부족합니다." % [int(cure_cost["gold"]), int(cure_cost["food"])]
 		else:
-			hero_cure_trauma_button.tooltip_text = "순수 부정 기질(후유증) 1개를 제거합니다. 고정/경험 기질은 보존됩니다."
+			hero_cure_trauma_button.tooltip_text = "후천적으로 얻은 기질(트라우마·경험·후천 긍정 기질) 중 1개를 선택해 치료·제거합니다.\n(타고난 선천 기질은 치료할 수 없습니다)"
 
 	var hero_lv: int = int(hero.get("level", 1))
 	var train_cost: Dictionary = _get_train_cost(hero)
@@ -1938,35 +1953,28 @@ func _refresh_hero_action_buttons() -> void:
 	if hero_promote_button != null:
 		var prom: Dictionary = GlobalData.can_promote_hero(hero)
 		var next_r: String = str(prom.get("next_rarity", ""))
+		var prev_r_p: String = str(prom.get("prev_rarity", DataManager.normalize_rarity(hero.get("rarity", "N"))))
 		if next_r.is_empty():
-			hero_promote_button.text = "영웅 승급 (최고 SSR)"
+			hero_promote_button.text = "최고 등급 (SSR)" if prev_r_p == "SSR" else "승급 상한 (SR)"
 			hero_promote_button.disabled = true
 			hero_promote_button.tooltip_text = str(prom.get("reason", ""))
 		else:
 			var p_cost: Dictionary = prom.get("cost", {})
-			var req_lv: int = int(prom.get("req_level", DataManager.get_promotion_min_level(str(prom.get("prev_rarity", "N")))))
-			hero_promote_button.text = "영웅 승급 (%s → %s) [Lv.%d+]\n[골드 %d, 자재 %d]" % [
-				str(prom.get("prev_rarity", "")),
+			var req_lv: int = int(prom.get("req_level", DataManager.get_promotion_min_level(prev_r_p)))
+			var act_lbl: String = "전직·승급" if prev_r_p == "N" else "기사 서임"
+			hero_promote_button.text = "%s (%s→%s) [Lv.%d+·AP1]\n[골드 %d, 자재 %d, 특식 %d]" % [
+				act_lbl,
+				prev_r_p,
 				next_r,
 				req_lv,
 				int(p_cost.get("gold", 0)),
 				int(p_cost.get("materials", 0)),
+				int(p_cost.get("fine_food", 0)),
 			]
 			hero_promote_button.disabled = not bool(prom.get("ok", false))
-			hero_promote_button.tooltip_text = "최소 Lv.%d 이상 달성 시 기본 스탯 +10%% 및 상위 스킬 슬롯 해금" % req_lv if bool(prom.get("ok", false)) else str(prom.get("reason", ""))
-
-	if hero_reroll_temp_button != null:
-		var is_locked_gen: bool = bool(hero.get("lock_general_temperaments", false))
-		var rr_cost: Dictionary = GlobalData.TEMPERAMENT_RERANDOM_COST
-		if is_locked_gen:
-			hero_reroll_temp_button.text = "기질 교정 (고유 잠금)"
-			hero_reroll_temp_button.disabled = true
-			hero_reroll_temp_button.tooltip_text = "네임드·특수 직군 영웅의 고유 기질은 교정할 수 없습니다."
-		else:
-			var can_rr: bool = GlobalData.can_afford(rr_cost)
-			hero_reroll_temp_button.text = "기질 교정\n[골드 %d, 식량 %d]" % [int(rr_cost["gold"]), int(rr_cost["food"])]
-			hero_reroll_temp_button.disabled = not can_rr
-			hero_reroll_temp_button.tooltip_text = "일반 기질 중 1개를 새로운 무작위 기질로 교체합니다." if can_rr else "기질 교정 자원이 부족합니다."
+			var chk_tip: String = str(prom.get("checks_text", str(prom.get("reason", ""))))
+			var bonus_tip: String = "N→R 전직: 상위 R 전문 직종 선택 · 기본 스탯 +12% · 적성 +6 · 코스트 1→2" if prev_r_p == "N" else "R→SR 기사 서임: 기본 스탯 +15% · 적성 +8 · 액티브2 개방 · 긍정 기질 각성 · 코스트 2→3"
+			hero_promote_button.tooltip_text = "%s\n\n[승급 조건]\n%s" % [bonus_tip, chk_tip]
 
 	if hero_auto_equip_button != null:
 		hero_auto_equip_button.disabled = false
@@ -2016,22 +2024,171 @@ func _on_hero_cure_trauma_pressed() -> void:
 	var hero: Dictionary = GlobalData.get_hero_by_uid(_selected_hero_uid)
 	if hero.is_empty():
 		return
-	var res: Dictionary = GlobalData.cure_hero_negative_temperament(_selected_hero_uid)
-	if bool(res.get("cured", false)):
-		hero_action_status_label.text = "★ [%s] 후유증 치료 완료! [%s] 기질이 제거되었습니다. (고유·경험 기질 보존)" % [
-			str(hero.get("name", "영웅")),
-			str(res.get("removed_name", "")),
-		]
-		hero_action_status_label.modulate = Color(0.55, 0.95, 0.65)
-	elif str(res.get("reason", "")) == "NO_RESOURCES":
-		hero_action_status_label.text = "자원 부족: 후유증 치료에는 골드 %d, 식량 %d이 필요합니다." % [
+	var curables: Array[Dictionary] = GlobalData.get_hero_curable_temperaments(hero)
+	if curables.is_empty():
+		hero_action_status_label.text = "치료할 후천 기질이 없습니다. (타고난 선천 기질은 치료할 수 없습니다)"
+		hero_action_status_label.modulate = Color(0.85, 0.85, 0.85)
+		return
+	if not GlobalData.can_afford(GlobalData.TRAUMA_CURE_COST):
+		hero_action_status_label.text = "자원 부족: 기질 치료에는 골드 %d, 식량 %d이 필요합니다." % [
 			int(GlobalData.TRAUMA_CURE_COST["gold"]),
 			int(GlobalData.TRAUMA_CURE_COST["food"]),
 		]
 		hero_action_status_label.modulate = Color(1.0, 0.5, 0.45)
-	else:
-		hero_action_status_label.text = "치료할 후유증(순수 부정 기질)이 없습니다."
-		hero_action_status_label.modulate = Color(0.85, 0.85, 0.85)
+		return
+	_open_temperament_cure_modal(hero, curables)
+
+
+func _ensure_temperament_cure_modal() -> void:
+	if _temp_cure_overlay != null:
+		return
+	_temp_cure_overlay = ColorRect.new()
+	_temp_cure_overlay.name = "TemperamentCureOverlay"
+	_temp_cure_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_temp_cure_overlay.color = Color(0.02, 0.03, 0.06, 0.82)
+	_temp_cure_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_temp_cure_overlay.visible = false
+	_temp_cure_overlay.z_index = 66
+	add_child(_temp_cure_overlay)
+	GlobalData.register_blocking_overlay(_temp_cure_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_temp_cure_overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(640, 440)
+	panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.09, 0.11, 0.17, 0.98), AssetManager.COL_BORDER_GOLD, 10, 2, 16)
+	)
+	center.add_child(panel)
+
+	var root_vb := VBoxContainer.new()
+	root_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_vb.add_theme_constant_override("separation", 10)
+	panel.add_child(root_vb)
+
+	_temp_cure_title_label = Label.new()
+	_temp_cure_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_temp_cure_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_temp_cure_title_label.add_theme_font_size_override("font_size", 18)
+	_temp_cure_title_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.44))
+	root_vb.add_child(_temp_cure_title_label)
+
+	_temp_cure_subtitle_label = Label.new()
+	_temp_cure_subtitle_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_temp_cure_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_temp_cure_subtitle_label.add_theme_font_size_override("font_size", 12)
+	_temp_cure_subtitle_label.modulate = Color(0.80, 0.86, 0.95)
+	root_vb.add_child(_temp_cure_subtitle_label)
+
+	root_vb.add_child(HSeparator.new())
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = false
+	root_vb.add_child(scroll)
+
+	_temp_cure_list_vbox = VBoxContainer.new()
+	_temp_cure_list_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_temp_cure_list_vbox.add_theme_constant_override("separation", 8)
+	scroll.add_child(_temp_cure_list_vbox)
+
+	var close_btn := Button.new()
+	close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	close_btn.custom_minimum_size = Vector2(0, 38)
+	close_btn.text = "닫기 (ESC)"
+	AssetManager.style_cta_button(close_btn, "slate", 6)
+	close_btn.pressed.connect(func() -> void:
+		_temp_cure_overlay.visible = false
+	)
+	root_vb.add_child(close_btn)
+
+
+func _open_temperament_cure_modal(hero: Dictionary, curables: Array[Dictionary]) -> void:
+	_ensure_temperament_cure_modal()
+	_temp_cure_target_uid = int(hero.get("uid", -1))
+	var cure_cost: Dictionary = GlobalData.TRAUMA_CURE_COST
+	_temp_cure_title_label.text = "✚ [%s] 후천 기질 치료" % str(hero.get("name", "영웅"))
+	_temp_cure_subtitle_label.text = (
+		"후천적으로 획득한 기질(트라우마·경험 습관·후천 긍정 기질)만 선택하여 제거할 수 있습니다.\n"
+		+ "타고난 선천 기질은 치료 불가  |  치료 비용: 골드 %d · 식량 %d"
+	) % [int(cure_cost["gold"]), int(cure_cost["food"])]
+
+	GlobalData.clear_children(_temp_cure_list_vbox)
+	for c_info in curables:
+		var tid: String = str(c_info.get("id", ""))
+		var cat: String = str(c_info.get("category", "MIXED"))
+		var origin_lbl: String = str(c_info.get("origin_label", "후천 기질"))
+		var accent: Color = Color(0.95, 0.42, 0.38) if cat == "NEGATIVE" else (Color(0.50, 0.85, 1.0) if cat == "VETERAN" else Color(0.55, 0.95, 0.65))
+
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override(
+			"panel",
+			AssetManager.make_panel_style(Color(0.11, 0.14, 0.21, 0.96), accent, 8, 1, 10)
+		)
+		var row_hb := HBoxContainer.new()
+		row_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_hb.add_theme_constant_override("separation", 10)
+		card.add_child(row_hb)
+
+		var info_vb := VBoxContainer.new()
+		info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_vb.add_theme_constant_override("separation", 3)
+		row_hb.add_child(info_vb)
+
+		var name_lbl := Label.new()
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_lbl.add_theme_font_size_override("font_size", 15)
+		name_lbl.add_theme_color_override("font_color", accent)
+		name_lbl.text = "[%s] %s" % [origin_lbl, str(c_info.get("name", tid))]
+		info_vb.add_child(name_lbl)
+
+		var sum_lbl := Label.new()
+		sum_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sum_lbl.add_theme_font_size_override("font_size", 12)
+		sum_lbl.modulate = Color(0.84, 0.90, 0.98)
+		sum_lbl.text = "효과: %s" % str(c_info.get("summary", "-"))
+		info_vb.add_child(sum_lbl)
+
+		var cure_btn := Button.new()
+		cure_btn.custom_minimum_size = Vector2(126, 40)
+		cure_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		cure_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cure_btn.text = "치료 · 제거"
+		AssetManager.style_cta_button(cure_btn, "crimson" if cat == "NEGATIVE" else "azure", 6)
+		cure_btn.pressed.connect(func() -> void:
+			var uid_c: int = _temp_cure_target_uid
+			_temp_cure_overlay.visible = false
+			var res: Dictionary = GlobalData.cure_hero_temperament_by_id(uid_c, tid)
+			var h_now: Dictionary = GlobalData.get_hero_by_uid(uid_c)
+			if bool(res.get("cured", false)):
+				hero_action_status_label.text = "★ [%s] 기질 치료 완료! 후천 기질 [%s]이(가) 제거되었습니다." % [
+					str(h_now.get("name", "영웅")),
+					str(res.get("removed_name", tid)),
+				]
+				hero_action_status_label.modulate = Color(0.55, 0.95, 0.65)
+			elif str(res.get("reason", "")) == "NO_RESOURCES":
+				hero_action_status_label.text = "자원 부족: 기질 치료에는 골드 %d, 식량 %d이 필요합니다." % [
+					int(GlobalData.TRAUMA_CURE_COST["gold"]),
+					int(GlobalData.TRAUMA_CURE_COST["food"]),
+				]
+				hero_action_status_label.modulate = Color(1.0, 0.5, 0.45)
+			else:
+				hero_action_status_label.text = "기질 치료를 진행할 수 없습니다."
+				hero_action_status_label.modulate = Color(1.0, 0.5, 0.45)
+		)
+		row_hb.add_child(cure_btn)
+		_temp_cure_list_vbox.add_child(card)
+
+	_temp_cure_overlay.visible = true
 
 
 func _build_batch_heal_button() -> void:
@@ -2161,36 +2318,215 @@ func _on_hero_train_pressed() -> void:
 
 
 func _on_hero_promote_pressed() -> void:
-	var res: Dictionary = GlobalData.promote_hero(_selected_hero_uid)
+	var hero: Dictionary = GlobalData.get_hero_by_uid(_selected_hero_uid)
+	var prom: Dictionary = GlobalData.can_promote_hero(hero)
+	if not bool(prom.get("ok", false)):
+		hero_action_status_label.text = str(prom.get("reason", "승급 조건을 충족하지 못했습니다."))
+		hero_action_status_label.modulate = Color(1.0, 0.5, 0.45)
+		return
+	var targets: Array = prom.get("promotion_targets", [])
+	if str(prom.get("prev_rarity", "")) == "N" and not targets.is_empty():
+		_open_class_promotion_modal(hero, prom)
+		return
+	_execute_hero_promotion(_selected_hero_uid, "")
+
+
+func _execute_hero_promotion(uid: int, target_sub_class: String = "") -> void:
+	var res: Dictionary = GlobalData.promote_hero(uid, target_sub_class)
 	if not bool(res.get("ok", false)):
 		hero_action_status_label.text = str(res.get("reason", "승급에 실패했습니다."))
 		hero_action_status_label.modulate = Color(1.0, 0.5, 0.45)
 		return
+	var adv_txt: String = ""
+	if bool(res.get("did_class_advance", false)):
+		adv_txt = " · 전직 [%s → %s]" % [str(res.get("prev_sub_class", "")), str(res.get("new_sub_class", ""))]
 	var unlocked_skills: Array = res.get("unlocked_skills", [])
-	var skill_txt: String = " | 신규 스킬 해금: " + ", ".join(unlocked_skills) if not unlocked_skills.is_empty() else ""
-	hero_action_status_label.text = "★ [%s] 승급 완료! %s → %s (기본 스탯 +10%%%s)" % [
+	var skill_txt: String = " | 신규 스킬: " + ", ".join(unlocked_skills) if not unlocked_skills.is_empty() else ""
+	var temp_txt: String = ""
+	var awk_t: String = str(res.get("awakened_temp_name", "")).strip_edges()
+	if not awk_t.is_empty():
+		temp_txt = " | ★기질 각성: [%s]" % awk_t
+	var over_txt: String = ""
+	var over_p: Array = res.get("over_cost_presets", [])
+	if not over_p.is_empty():
+		var p_strs: PackedStringArray = []
+		for pn in over_p:
+			p_strs.append("%d번" % int(pn))
+		over_txt = "  ⚠코스트 상승으로 %s 파티 재편성 필요" % ", ".join(p_strs)
+	hero_action_status_label.text = "★ [%s] 승급 완료! %s → %s%s (기본 스탯 +%d%%%s%s)%s" % [
 		str(res.get("name", "영웅")),
 		str(res.get("prev_rarity", "")),
 		str(res.get("next_rarity", "")),
+		adv_txt,
+		int(res.get("stat_pct", 12)),
 		skill_txt,
+		temp_txt,
+		over_txt,
 	]
 	hero_action_status_label.modulate = Color(1.0, 0.88, 0.38)
+	if _training_status_label != null:
+		_training_status_label.text = hero_action_status_label.text
+		_training_status_label.modulate = hero_action_status_label.modulate
+	_refresh_training_facility_ui()
 
 
-func _on_hero_reroll_temp_pressed() -> void:
-	var res: Dictionary = GlobalData.reroll_hero_general_temperament(_selected_hero_uid)
-	if not bool(res.get("ok", false)):
-		hero_action_status_label.text = str(res.get("reason", "기질 교정에 실패했습니다."))
-		hero_action_status_label.modulate = Color(1.0, 0.5, 0.45)
+func _ensure_class_promotion_modal() -> void:
+	if _class_promo_overlay != null:
 		return
-	var hero: Dictionary = GlobalData.get_hero_by_uid(_selected_hero_uid)
-	hero_action_status_label.text = "[%s] 기질 교정 완료: [%s] → [%s] (%s)" % [
-		str(hero.get("name", "영웅")),
-		str(res.get("removed_name", "-")),
-		str(res.get("added_name", "-")),
-		str(res.get("added_summary", "")),
+	_class_promo_overlay = ColorRect.new()
+	_class_promo_overlay.name = "ClassPromotionOverlay"
+	_class_promo_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_class_promo_overlay.color = Color(0.02, 0.03, 0.06, 0.82)
+	_class_promo_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_class_promo_overlay.visible = false
+	_class_promo_overlay.z_index = 65
+	add_child(_class_promo_overlay)
+	GlobalData.register_blocking_overlay(_class_promo_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_class_promo_overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(680, 500)
+	panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.09, 0.11, 0.17, 0.98), AssetManager.COL_BORDER_GOLD, 10, 2, 16)
+	)
+	center.add_child(panel)
+
+	var root_vb := VBoxContainer.new()
+	root_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_vb.add_theme_constant_override("separation", 10)
+	panel.add_child(root_vb)
+
+	_class_promo_title_label = Label.new()
+	_class_promo_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_class_promo_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_class_promo_title_label.add_theme_font_size_override("font_size", 18)
+	_class_promo_title_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.44))
+	root_vb.add_child(_class_promo_title_label)
+
+	_class_promo_subtitle_label = Label.new()
+	_class_promo_subtitle_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_class_promo_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_class_promo_subtitle_label.add_theme_font_size_override("font_size", 12)
+	_class_promo_subtitle_label.modulate = Color(0.80, 0.86, 0.95)
+	root_vb.add_child(_class_promo_subtitle_label)
+
+	root_vb.add_child(HSeparator.new())
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = false
+	root_vb.add_child(scroll)
+
+	_class_promo_list_vbox = VBoxContainer.new()
+	_class_promo_list_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_class_promo_list_vbox.add_theme_constant_override("separation", 8)
+	scroll.add_child(_class_promo_list_vbox)
+
+	var footer_hb := HBoxContainer.new()
+	footer_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer_hb.add_theme_constant_override("separation", 10)
+	root_vb.add_child(footer_hb)
+
+	var keep_btn := Button.new()
+	keep_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	keep_btn.custom_minimum_size = Vector2(0, 38)
+	keep_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	keep_btn.text = "현재 직종 유지하고 R 승급"
+	AssetManager.style_cta_button(keep_btn, "azure", 6)
+	keep_btn.pressed.connect(func() -> void:
+		var uid_c: int = _class_promo_target_uid
+		_class_promo_overlay.visible = false
+		_execute_hero_promotion(uid_c, "")
+	)
+	footer_hb.add_child(keep_btn)
+
+	var cancel_btn := Button.new()
+	cancel_btn.custom_minimum_size = Vector2(120, 38)
+	cancel_btn.text = "취소"
+	AssetManager.style_cta_button(cancel_btn, "slate", 6)
+	cancel_btn.pressed.connect(func() -> void:
+		_class_promo_overlay.visible = false
+	)
+	footer_hb.add_child(cancel_btn)
+
+
+func _open_class_promotion_modal(hero: Dictionary, prom: Dictionary) -> void:
+	_ensure_class_promotion_modal()
+	_class_promo_target_uid = int(hero.get("uid", -1))
+	var cur_sub: String = str(hero.get("sub_class", hero.get("job_class", "")))
+	var cur_cg: String = str(hero.get("class_group", ""))
+	var p_cost: Dictionary = prom.get("cost", {})
+	_class_promo_title_label.text = "★ [%s] N → R 전문 직종 전직 선택" % str(hero.get("name", "영웅"))
+	_class_promo_subtitle_label.text = (
+		"현재 직종: %s (%s 계열)  |  승급 효과: 기본 스탯 +12%% · 전 적성 +6 · 출격 코스트 1→2\n"
+		+ "소모 비용: 골드 %d · 자재 %d · 고급 식량 %d · 영지 AP %d"
+	) % [
+		cur_sub, cur_cg,
+		int(p_cost.get("gold", 160)),
+		int(p_cost.get("materials", 65)),
+		int(p_cost.get("fine_food", 1)),
+		int(prom.get("req_ap", 1)),
 	]
-	hero_action_status_label.modulate = Color(0.65, 0.92, 1.0)
+	GlobalData.clear_children(_class_promo_list_vbox)
+	for target_sub in prom.get("promotion_targets", []):
+		var t_sub_s: String = str(target_sub)
+		var c_info: Dictionary = DataManager.get_sub_class_info(t_sub_s)
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override(
+			"panel",
+			AssetManager.make_panel_style(Color(0.11, 0.14, 0.21, 0.96), Color(0.42, 0.72, 0.96, 0.75), 8, 1, 10)
+		)
+		var row_hb := HBoxContainer.new()
+		row_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_hb.add_theme_constant_override("separation", 10)
+		card.add_child(row_hb)
+
+		var info_vb := VBoxContainer.new()
+		info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_vb.add_theme_constant_override("separation", 3)
+		row_hb.add_child(info_vb)
+
+		var t_lbl := Label.new()
+		t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t_lbl.add_theme_font_size_override("font_size", 15)
+		t_lbl.add_theme_color_override("font_color", Color(0.55, 0.88, 1.0))
+		t_lbl.text = "[R] %s  (%s)" % [t_sub_s, str(c_info.get("sub_trait_label", "전문 직종"))]
+		info_vb.add_child(t_lbl)
+
+		var d_lbl := Label.new()
+		d_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d_lbl.add_theme_font_size_override("font_size", 12)
+		d_lbl.modulate = Color(0.84, 0.90, 0.98)
+		d_lbl.text = "%s\n• 고유 특성: %s" % [
+			str(c_info.get("description", "")),
+			str(c_info.get("sub_trait_desc", "-")),
+		]
+		info_vb.add_child(d_lbl)
+
+		var pick_btn := Button.new()
+		pick_btn.custom_minimum_size = Vector2(146, 44)
+		pick_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pick_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pick_btn.text = "이 직종으로\n전직 · 승급"
+		AssetManager.style_cta_button(pick_btn, "gold", 6)
+		pick_btn.pressed.connect(func() -> void:
+			var uid_c: int = _class_promo_target_uid
+			_class_promo_overlay.visible = false
+			_execute_hero_promotion(uid_c, t_sub_s)
+		)
+		row_hb.add_child(pick_btn)
+		_class_promo_list_vbox.add_child(card)
+	_class_promo_overlay.visible = true
 
 
 func _on_hero_auto_equip_pressed() -> void:
@@ -2456,9 +2792,7 @@ func _roll_recruit_candidates(guaranteed_class_group: String = "") -> void:
 func _attach_preview_temperaments(tpl: Dictionary, exclude_names: Array[String] = []) -> Dictionary:
 	var out: Dictionary = tpl.duplicate(true)
 	var from_deck: bool = bool(out.get("_from_expedition_deck", false))
-	var is_named_tpl: bool = bool(out.get("is_named", false))
-	var tpl_rarity: String = DataManager.normalize_rarity(out.get("rarity", "N"))
-	if not is_named_tpl and DataManager.is_archetype_rarity(tpl_rarity):
+	if DataManager.is_general_archetype_hero(out):
 		var rolled: Dictionary = DataManager.generate_random_mercenary(str(out.get("id", "")), exclude_names)
 		if not rolled.is_empty():
 			out = rolled
@@ -4101,9 +4435,12 @@ func _refresh_hero_equip_slot_buttons(hero: Dictionary) -> void:
 				var is_named_eq: bool = bool(tpl.get("is_named", false))
 				var res_mark: String = " [공명]" if GlobalData.is_signature_resonance_active(hero, tpl) else ""
 				var named_mark: String = "★" if is_named_eq else ""
-				btn.text = "%s: %s[%s] %s%s%s" % [slot_label, named_mark, r, str(tpl.get("name", "")), up_tag, res_mark]
-				btn.tooltip_text = "%s[%s] %s%s\n%s\n(좌클릭: 교체/해제 · 우클릭/길게 누르기: 상세 팝업)" % [
-					named_mark, r, str(tpl.get("name", "")), up_tag, GlobalData.format_equipment_compact_stats(tpl, up_lv, 4)
+				var eq_elem: String = DataManager.normalize_element_id(tpl.get("element", "NONE"), true)
+				var eq_elem_icon: String = "%s" % DataManager.get_element_icon(eq_elem) if eq_elem != "NONE" else ""
+				btn.text = "%s: %s%s[%s] %s%s%s" % [slot_label, eq_elem_icon, named_mark, r, str(tpl.get("name", "")), up_tag, res_mark]
+				var eq_elem_line: String = "\n속성: %s (속성 공명 적용)" % DataManager.get_element_badge_text(eq_elem) if eq_elem != "NONE" else ""
+				btn.tooltip_text = "%s[%s] %s%s%s\n%s\n(좌클릭: 교체/해제 · 우클릭/길게 누르기: 상세 팝업)" % [
+					named_mark, r, str(tpl.get("name", "")), up_tag, eq_elem_line, GlobalData.format_equipment_compact_stats(tpl, up_lv, 4)
 				]
 				btn.icon = AssetManager.get_equipment_icon(tpl)
 				btn.modulate = Color(1.0, 0.88, 0.40) if not res_mark.is_empty() else DataManager.get_rarity_color(r)
@@ -6572,14 +6909,19 @@ func _refresh_training_facility_ui() -> void:
 	var prom: Dictionary = GlobalData.can_promote_hero(trainee)
 	var next_r: String = str(prom.get("next_rarity", ""))
 	if next_r.is_empty():
-		_training_promote_btn.text = "승급 완료 (최고 SSR)"
+		_training_promote_btn.text = "최고 등급 (SSR)" if tr_rarity == "SSR" else "승급 상한 도달 (SR)"
 		_training_promote_btn.disabled = true
+		_training_promote_btn.tooltip_text = str(prom.get("reason", ""))
 	else:
 		var p_cost: Dictionary = prom.get("cost", {})
 		var req_lv: int = int(prom.get("req_level", DataManager.get_promotion_min_level(tr_rarity)))
-		_training_promote_btn.text = "영웅 승급 %s→%s [Lv.%d+]\n(골드 %d, 자재 %d)" % [tr_rarity, next_r, req_lv, int(p_cost.get("gold", 0)), int(p_cost.get("materials", 0))]
+		var tr_act_lbl: String = "전직·승급" if tr_rarity == "N" else "기사 서임"
+		_training_promote_btn.text = "%s %s→%s [Lv.%d+·AP1]\n(골드 %d, 자재 %d, 특식 %d)" % [
+			tr_act_lbl, tr_rarity, next_r, req_lv,
+			int(p_cost.get("gold", 0)), int(p_cost.get("materials", 0)), int(p_cost.get("fine_food", 0))
+		]
 		_training_promote_btn.disabled = not bool(prom.get("ok", false))
-		_training_promote_btn.tooltip_text = str(prom.get("reason", ""))
+		_training_promote_btn.tooltip_text = str(prom.get("checks_text", str(prom.get("reason", ""))))
 
 	var entries: Array[Dictionary] = GlobalData.get_teachable_skill_entries_for_trainee(_selected_trainee_uid)
 	if entries.is_empty():

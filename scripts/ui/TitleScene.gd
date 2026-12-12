@@ -983,6 +983,7 @@ func _on_gacha_roll_pressed(count: int) -> void:
 	_gacha_show_codex = false
 	_last_gacha_results = rolled
 	var new_count: int = 0
+	var new_arch_count: int = 0
 	var dup_count: int = 0
 	var voucher_count: int = 0
 	var total_shards: int = 0
@@ -992,6 +993,8 @@ func _on_gacha_roll_pressed(count: int) -> void:
 	for res in rolled:
 		if bool(res.get("is_voucher", false)):
 			voucher_count += 1
+			if bool(res.get("is_new", false)):
+				new_arch_count += 1
 			total_shards += int(res.get("shards_gained", 0))
 		elif bool(res.get("is_new", false)):
 			new_count += 1
@@ -1014,8 +1017,9 @@ func _on_gacha_roll_pressed(count: int) -> void:
 	elif sr_count > 0:
 		highlight = "  ★ 태생 SR %d명 획득!" % sr_count
 
-	gacha_status_label.text = "%d회 소환 완료! 네임드 신규 %d명 · 징집/추천서 %d장 · 중복 %d명 (🧩 +%d 조각)%s" % [
-		rolled.size(), new_count, voucher_count, dup_count, total_shards, highlight
+	var arch_new_str: String = " (신규 직종 해금 %d종!)" % new_arch_count if new_arch_count > 0 else ""
+	gacha_status_label.text = "%d회 소환 완료! 네임드 신규 %d명 · 직종 징집/추천서 %d장%s · 중복 %d명 (🧩 +%d 조각)%s" % [
+		rolled.size(), new_count, voucher_count, arch_new_str, dup_count, total_shards, highlight
 	]
 	gacha_status_label.modulate = Color(1.0, 0.88, 0.44) if ssr_count > 0 else Color(0.64, 0.94, 0.76)
 	_refresh_gacha_tab()
@@ -1263,8 +1267,12 @@ func _build_gacha_result_card(entry: Dictionary) -> PanelContainer:
 	tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	tag_lbl.add_theme_font_size_override("font_size", 12)
 	if is_voucher:
-		tag_lbl.text = "🧩 +%d" % shards
-		tag_lbl.add_theme_color_override("font_color", Color(0.62, 0.88, 1.0))
+		if is_new:
+			tag_lbl.text = "★ NEW · 🧩+%d" % shards
+			tag_lbl.add_theme_color_override("font_color", Color(0.55, 1.0, 0.68))
+		else:
+			tag_lbl.text = "🧩 +%d" % shards
+			tag_lbl.add_theme_color_override("font_color", Color(0.62, 0.88, 1.0))
 	elif is_new:
 		tag_lbl.text = "★ NEW!"
 		tag_lbl.add_theme_color_override("font_color", Color(0.55, 1.0, 0.68))
@@ -1274,33 +1282,47 @@ func _build_gacha_result_card(entry: Dictionary) -> PanelContainer:
 	top_hbox.add_child(tag_lbl)
 
 	if is_voucher:
-		# N·R 등급: 개별 이름/초상화 대신 직업군 배지 + 징집서/추천서 명칭 표시 및 즉시 조각 변환
+		# N·R 등급: 개별 이름/초상화 대신 세부 직종 배지 + 징집서/추천서 명칭 표시 및 즉시 조각 변환
 		var cg_v: String = str(entry.get("class_group", "중장"))
 		var role_v: String = str(entry.get("role_category", "전위"))
+		var sub_v: String = str(entry.get("sub_class", cg_v)).strip_edges()
+		if sub_v.is_empty():
+			sub_v = cg_v
 		var v_icon: String = str(entry.get("voucher_icon", DataManager.get_class_group_icon(cg_v)))
-		var v_title: String = str(entry.get("voucher_title", "[%s] %s 징집서" % [rarity, cg_v]))
-		var v_short: String = str(entry.get("voucher_short_title", "%s 추천서" % cg_v))
+		var v_title: String = str(entry.get("voucher_title", "[%s] %s 징집서" % [rarity, sub_v]))
+		var v_short: String = str(entry.get("voucher_short_title", "%s 추천서" % sub_v))
 
 		var voucher_inspect_cb := func() -> void:
 			var cg_info: Dictionary = DataManager.get_class_group_info(cg_v)
+			var sub_info: Dictionary = DataManager.get_sub_class_info(sub_v)
+			var sub_trait_line: String = ""
+			var st_lbl: String = str(sub_info.get("sub_trait_label", "")).strip_edges()
+			var st_desc: String = str(sub_info.get("sub_trait_desc", "")).strip_edges()
+			if not st_lbl.is_empty():
+				sub_trait_line = "• 세부 직종 특성: %s — %s\n" % [st_lbl, st_desc]
 			var body: String = (
-				"[b][color=#9dd6ff]■ %s 병종 소환 결과[/color][/b]\n"
+				"[b][color=#9dd6ff]■ %s 세부 직종 소환 결과[/color][/b]\n"
 				+ "• 획득 품목: [b]%s[/b]\n"
-				+ "• 병과 분류: %s (%s)\n"
-				+ "• 병과 고유 특성: %s — %s\n\n"
-				+ "[b][color=#f6d87a]■ 자동 변환 안내[/color][/b]\n"
-				+ "• N·R 등급 병종 원형은 원정 덱 편성에서 상시 선택 가능하며, 인게임 영입 시 무작위 용병 개체로 생성됩니다.\n"
-				+ "• 로비 소환에서 획득한 징집서/추천서는 즉시 [color=#7ee0ff][b]영웅 육성 조각 +%d[/b][/color]로 자동 변환됩니다."
+				+ "• 세부 직종: [b]%s[/b] (%s · %s)\n"
+				+ "%s"
+				+ "• 직군 고유 특성: %s — %s\n\n"
+				+ "[b][color=#f6d87a]■ 해금 및 조각 변환 안내[/color][/b]\n"
+				+ "• 획득한 [%s] %s 세부 직종은 [로그라이크 원정 덱 편성] 보관함에 해금되어 덱 풀·선발대로 직접 편성할 수 있습니다.\n"
+				+ "• 인게임 영입/출격 시 해당 세부 직종의 무작위 용병 개체로 생성되며, 소환 보너스로 [color=#7ee0ff][b]영웅 육성 조각 +%d[/b][/color]이 함께 지급됩니다."
 			) % [
 				rarity,
 				v_title,
+				sub_v,
 				cg_v,
 				role_v,
+				sub_trait_line,
 				str(cg_info.get("trait_name", "")),
 				str(cg_info.get("trait_desc", "")),
+				rarity,
+				sub_v,
 				shards,
 			]
-			GlobalData.show_detail_popup(v_title, "%s 병종 원형 · 육성 조각 자동 변환" % cg_v, body, r_col, rarity)
+			GlobalData.show_detail_popup(v_title, "%s (%s) · 육성 조각 자동 변환" % [sub_v, cg_v], body, r_col, rarity)
 
 		var v_info_btn := GlobalData.create_inspect_icon_button(voucher_inspect_cb)
 		v_info_btn.custom_minimum_size = Vector2(28, 28)
@@ -1347,16 +1369,21 @@ func _build_gacha_result_card(entry: Dictionary) -> PanelContainer:
 		v_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v_sub_lbl.add_theme_font_size_override("font_size", 11)
 		v_sub_lbl.modulate = AssetManager.COL_TEXT_MUTED
-		v_sub_lbl.text = "%s · %s 병종 배지" % [role_v, cg_v]
+		v_sub_lbl.text = "%s 계열 · %s" % [cg_v, role_v]
 		vbox.add_child(v_sub_lbl)
 
 		var v_foot_lbl := Label.new()
 		v_foot_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v_foot_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v_foot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v_foot_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v_foot_lbl.add_theme_font_size_override("font_size", 11)
-		v_foot_lbl.text = "육성 조각 +%d 자동 변환" % shards
-		v_foot_lbl.add_theme_color_override("font_color", Color(0.68, 0.86, 1.0))
+		if is_new:
+			v_foot_lbl.text = "★ 신규 직종 해금 (덱 편성 가능)"
+			v_foot_lbl.add_theme_color_override("font_color", Color(0.55, 1.0, 0.72))
+		else:
+			v_foot_lbl.text = "육성 조각 +%d 자동 변환" % shards
+			v_foot_lbl.add_theme_color_override("font_color", Color(0.68, 0.86, 1.0))
 		vbox.add_child(v_foot_lbl)
 
 		GlobalData.bind_inspect_interaction(card, voucher_inspect_cb)
@@ -1879,8 +1906,9 @@ func _refresh_deck_tab() -> void:
 		deck_ids.size(), AccountManager.MAX_EXPEDITION_DECK_POOL
 	]
 	var unlocked_tpls: Array[Dictionary] = _get_sorted_unlocked_hero_templates("ALL")
+	var total_pool_cnt: int = DataManager.heroes.size() if DataManager != null else unlocked_tpls.size()
 	_ensure_deck_filter_bar()
-	owned_pool_header_label.text = "📦 보유 영웅 보관함 (보유 %d명 · 카드 클릭: 덱 추가 | [★선발]: 원클릭 선발)" % unlocked_tpls.size()
+	owned_pool_header_label.text = "📦 보유 영웅·직종 보관함 (해금 %d / %d종 · 카드 클릭: 덱 추가 | [★선발]: 원클릭 선발)" % [unlocked_tpls.size(), total_pool_cnt]
 
 	if is_valid:
 		deck_validation_pill_label.text = "✓ 출정 준비 완료 (자동 저장)"
@@ -2094,10 +2122,13 @@ func _build_vanguard_slot_card(hero_id: String, slot_num: int) -> PanelContainer
 	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_lbl.add_theme_font_size_override("font_size", 13)
 	title_lbl.add_theme_color_override("font_color", r_col.lerp(Color.WHITE, 0.35))
-	title_lbl.text = "#%d [%s][%s] %s" % [slot_num, rarity, _get_template_role_badge(tpl), str(tpl.get("name", hero_id))]
+	var is_arch_v: bool = DataManager.is_general_archetype_hero(tpl)
+	var sub_v_name: String = str(tpl.get("sub_class", tpl.get("job_class", ""))).strip_edges()
+	var base_v_name: String = str(tpl.get("name", hero_id)).strip_edges()
+	var disp_v_name: String = ("%s (%s)" % [sub_v_name, base_v_name]) if (is_arch_v and not sub_v_name.is_empty() and base_v_name != sub_v_name) else (sub_v_name if (is_arch_v and not sub_v_name.is_empty()) else base_v_name)
+	title_lbl.text = "#%d [%s][%s] %s" % [slot_num, rarity, _get_template_role_badge(tpl), disp_v_name]
 	info.add_child(title_lbl)
 
-	var is_arch_v: bool = DataManager.is_archetype_rarity(rarity) and not bool(tpl.get("is_named", false))
 	var deploy_c_v: int = DataManager.normalize_deploy_cost(tpl.get("deploy_cost", null), rarity)
 	var meta_lbl := Label.new()
 	meta_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2106,11 +2137,12 @@ func _build_vanguard_slot_card(hero_id: String, slot_num: int) -> PanelContainer
 	meta_lbl.add_theme_font_size_override("font_size", 11)
 	meta_lbl.modulate = AssetManager.COL_TEXT_MUTED
 	if is_arch_v:
-		meta_lbl.text = "병종 원형 (%s) · 코스트 %d" % [str(tpl.get("class_group", "")), deploy_c_v]
+		meta_lbl.text = "세부 직종 · %s 계열 · 코스트 %d" % [str(tpl.get("class_group", "")), deploy_c_v]
 	else:
-		meta_lbl.text = "%s · %s · 코스트 %d · 잠재Lv.%d" % [
+		meta_lbl.text = "★고유 · %s (%s) · %s · 코스트 %d · 잠재Lv.%d" % [
+			sub_v_name,
+			str(tpl.get("class_group", "")),
 			GlobalData.get_hero_race_name(tpl),
-			DataManager.get_element_badge_text(str(tpl.get("element", "FIRE"))),
 			deploy_c_v,
 			pot,
 		]
@@ -2200,10 +2232,13 @@ func _build_deck_pool_row(hero_id: String, is_vanguard: bool, vanguard_count: in
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_lbl.add_theme_font_size_override("font_size", 13)
 	name_lbl.add_theme_color_override("font_color", r_col.lerp(Color.WHITE, 0.35))
-	name_lbl.text = "%s[%s][%s] %s" % ["★ " if is_vanguard else "", rarity, _get_template_role_badge(tpl), str(tpl.get("name", hero_id))]
+	var is_arch_p: bool = DataManager.is_general_archetype_hero(tpl)
+	var sub_p_name: String = str(tpl.get("sub_class", tpl.get("job_class", ""))).strip_edges()
+	var base_p_name: String = str(tpl.get("name", hero_id)).strip_edges()
+	var disp_p_name: String = ("%s (%s)" % [sub_p_name, base_p_name]) if (is_arch_p and not sub_p_name.is_empty() and base_p_name != sub_p_name) else (sub_p_name if (is_arch_p and not sub_p_name.is_empty()) else base_p_name)
+	name_lbl.text = "%s[%s][%s] %s" % ["★ " if is_vanguard else "", rarity, _get_template_role_badge(tpl), disp_p_name]
 	info.add_child(name_lbl)
 
-	var is_arch_p: bool = DataManager.is_archetype_rarity(rarity) and not bool(tpl.get("is_named", false))
 	var deploy_c_p: int = DataManager.normalize_deploy_cost(tpl.get("deploy_cost", null), rarity)
 	var meta_lbl := Label.new()
 	meta_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2212,15 +2247,15 @@ func _build_deck_pool_row(hero_id: String, is_vanguard: bool, vanguard_count: in
 	meta_lbl.add_theme_font_size_override("font_size", 11)
 	meta_lbl.modulate = AssetManager.COL_TEXT_MUTED
 	if is_arch_p:
-		meta_lbl.text = "병종 원형 (%s) · 코스트 %d · 인게임 랜덤 용병 생성" % [
+		meta_lbl.text = "세부 직종 · %s 계열 · 코스트 %d · 랜덤 용병 생성" % [
 			str(tpl.get("class_group", "")),
 			deploy_c_p,
 		]
 	else:
-		meta_lbl.text = "%s · %s · %s · 코스트 %d · 잠재Lv.%d" % [
+		meta_lbl.text = "★고유 · %s (%s) · %s · 코스트 %d · 잠재Lv.%d" % [
+			sub_p_name,
+			str(tpl.get("class_group", "")),
 			GlobalData.get_hero_race_name(tpl),
-			DataManager.get_element_badge_text(str(tpl.get("element", "FIRE"))),
-			str(tpl.get("sub_class", tpl.get("job_class", ""))),
 			deploy_c_p,
 			pot,
 		]
@@ -2312,10 +2347,13 @@ func _build_owned_candidate_row(
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_lbl.add_theme_font_size_override("font_size", 13)
 	name_lbl.add_theme_color_override("font_color", r_col.lerp(Color.WHITE, 0.35))
-	name_lbl.text = "[%s][%s] %s" % [rarity, _get_template_role_badge(tpl), str(tpl.get("name", hero_id))]
+	var is_archetype_row: bool = DataManager.is_general_archetype_hero(tpl)
+	var sub_r_name: String = str(tpl.get("sub_class", tpl.get("job_class", ""))).strip_edges()
+	var base_r_name: String = str(tpl.get("name", hero_id)).strip_edges()
+	var disp_r_name: String = ("%s (%s)" % [sub_r_name, base_r_name]) if (is_archetype_row and not sub_r_name.is_empty() and base_r_name != sub_r_name) else (sub_r_name if (is_archetype_row and not sub_r_name.is_empty()) else base_r_name)
+	name_lbl.text = "[%s][%s] %s" % [rarity, _get_template_role_badge(tpl), disp_r_name]
 	info.add_child(name_lbl)
 
-	var is_archetype_row: bool = DataManager.is_archetype_rarity(rarity) and not bool(tpl.get("is_named", false))
 	var deploy_c_row: int = DataManager.normalize_deploy_cost(tpl.get("deploy_cost", null), rarity)
 	var meta_lbl := Label.new()
 	meta_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2324,15 +2362,15 @@ func _build_owned_candidate_row(
 	meta_lbl.add_theme_font_size_override("font_size", 11)
 	meta_lbl.modulate = AssetManager.COL_TEXT_MUTED
 	if is_archetype_row:
-		meta_lbl.text = "병종 원형 (%s) · 코스트 %d · 인게임 랜덤 용병 생성" % [
+		meta_lbl.text = "세부 직종 · %s 계열 · 코스트 %d · 랜덤 용병 생성" % [
 			str(tpl.get("class_group", "")),
 			deploy_c_row,
 		]
 	else:
-		meta_lbl.text = "%s · %s · %s · 코스트 %d · 잠재Lv.%d" % [
+		meta_lbl.text = "★고유 · %s (%s) · %s · 코스트 %d · 잠재Lv.%d" % [
+			sub_r_name,
+			str(tpl.get("class_group", "")),
 			GlobalData.get_hero_race_name(tpl),
-			DataManager.get_element_badge_text(str(tpl.get("element", "FIRE"))),
-			str(tpl.get("sub_class", tpl.get("job_class", ""))),
 			deploy_c_row,
 			pot,
 		]

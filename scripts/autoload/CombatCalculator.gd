@@ -122,6 +122,48 @@ func score_smart_target(
 	}
 
 
+## 공격자의 영웅 속성 · 장착 장비 속성 · 스킬 속성을 종합해 유효 공격 속성과 속성 공명 피해 보너스를 계산합니다.
+## - 유효 속성 우선순위: 스킬 속성(≠NONE) → 장착 장비 속성(무기→장신구→방어구) → 영웅 속성(NONE 폴백)
+## - 속성 공명 보너스:
+##   · 영웅 속성 == 장착 장비 속성 == 유효 속성(≠NONE): 스킬 사용 시 +22%, 기본 공격 시 +8%
+##   · 스킬 고유 속성(≠NONE)이 영웅 또는 장착 장비 속성 중 하나와 일치: 스킬 사용 시 +10%
+func resolve_attack_element_and_resonance(attacker: Dictionary, skill_effect: Dictionary = {}) -> Dictionary:
+	var hero_elem: String = DataManager.normalize_element_id(attacker.get("element", "NONE"), true)
+	var eq_elems: Array[String] = []
+	var raw_eq: Variant = attacker.get("equip_elements", [])
+	if typeof(raw_eq) == TYPE_ARRAY:
+		for raw_e in (raw_eq as Array):
+			var ne: String = DataManager.normalize_element_id(raw_e, true)
+			if ne != "NONE" and not eq_elems.has(ne):
+				eq_elems.append(ne)
+	var skill_elem: String = DataManager.normalize_element_id(skill_effect.get("element", "NONE"), true)
+	var is_skill: bool = bool(skill_effect.get("is_skill", false)) or (skill_elem != "NONE")
+
+	var eff_elem: String = "NONE"
+	if skill_elem != "NONE":
+		eff_elem = skill_elem
+	elif not eq_elems.is_empty():
+		eff_elem = eq_elems[0]
+	else:
+		eff_elem = hero_elem
+
+	var resonance_bonus: float = 0.0
+	if eff_elem != "NONE":
+		var hero_match: bool = (hero_elem == eff_elem)
+		var equip_match: bool = eq_elems.has(eff_elem)
+		if hero_match and equip_match:
+			resonance_bonus = 0.22 if is_skill else 0.08
+		elif is_skill and skill_elem != "NONE" and (hero_match or equip_match):
+			resonance_bonus = 0.10
+
+	return {
+		"effective_element": eff_elem,
+		"resonance_bonus": resonance_bonus,
+		"hero_element": hero_elem,
+		"skill_element": skill_elem,
+	}
+
+
 func _compute_skill_damage_internal(
 	attacker: Dictionary,
 	defender: Dictionary,
@@ -141,11 +183,18 @@ func _compute_skill_damage_internal(
 	var race_low_hp_mult: float = GlobalData.get_unit_low_hp_damage_mult(attacker)
 	if race_low_hp_mult > 1.0001:
 		eff_final_mult *= race_low_hp_mult
-	var elem_adv: float = DataManager.get_element_multiplier(str(attacker.get("element", "")), str(defender.get("element", "")))
+	var elem_ctx: Dictionary = resolve_attack_element_and_resonance(attacker, skill_effect)
+	var eff_atk_elem: String = str(elem_ctx["effective_element"])
+	var res_bonus: float = float(elem_ctx["resonance_bonus"])
+	if res_bonus > 0.0001:
+		eff_final_mult *= (1.0 + res_bonus)
+	var elem_adv: float = DataManager.get_element_multiplier(eff_atk_elem, str(defender.get("element", "NONE")))
 	if elem_adv >= 1.45 and str(attacker.get("class_group", "")) == "술사":
 		eff_final_mult *= 1.15
 	if elem_adv >= 1.45 and str(attacker.get("sub_trait", "")) == "ELEMENT_MASTERY":
 		eff_final_mult *= 1.15
+	if str(attacker.get("sub_trait", "")) == "BOSS_HUNTER" and (DataManager.is_boss_or_miniboss(defender) or DataManager.get_enemy_tier(defender) == "ELITE" or bool(defender.get("is_elite", false))):
+		eff_final_mult *= 1.18
 	var target_def: float = StatusEffectManager.get_effective_stat(defender, "def")
 
 	var skill_mult: float = float(skill_effect.get("multiplier", 1.0))
@@ -172,8 +221,8 @@ func _compute_skill_damage_internal(
 	var res: Dictionary = calculate_damage_detailed(
 		eff_atk,
 		target_def,
-		str(attacker.get("element", "")),
-		str(defender.get("element", "")),
+		eff_atk_elem,
+		str(defender.get("element", "NONE")),
 		skill_mult,
 		eff_dmg_bonus,
 		applied_crit_mult,
@@ -189,6 +238,8 @@ func _compute_skill_damage_internal(
 	res["crit_multiplier"] = applied_crit_mult
 	res["total_crit_rate"] = total_crit_rate
 	res["total_armor_pen"] = total_armor_pen
+	res["effective_element"] = eff_atk_elem
+	res["element_resonance_bonus"] = res_bonus
 	return res
 
 

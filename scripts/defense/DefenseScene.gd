@@ -294,7 +294,8 @@ func _init_roster() -> void:
 				"sub_trait": str(sub_cls_info.get("sub_trait", "")),
 				"role": str(hier["sub_class"]),
 				"defense_zone": def_zone,
-				"element": str(hero.get("element", "FIRE")),
+				"element": DataManager.normalize_element_id(hero.get("element", "NONE"), true),
+				"equip_elements": GlobalData.get_hero_equipped_elements(hero),
 				"base_max_hp": base_max,
 				"max_hp": scaled_max,
 				"current_hp": scaled_cur,
@@ -1043,7 +1044,8 @@ func _deploy_unit_to_slot(member: Dictionary, slot: Dictionary) -> void:
 	slot["sub_trait"] = str(member.get("sub_trait", ""))
 	slot["_duration_ext"] = 2.0
 	slot["max_block"] = MAX_BLOCK_COUNT + (1 if str(slot["class_group"]) == "중장" else 0)
-	slot["element"] = str(member.get("element", "FIRE"))
+	slot["element"] = DataManager.normalize_element_id(member.get("element", "NONE"), true)
+	slot["equip_elements"] = (member.get("equip_elements", []) as Array).duplicate()
 	slot["max_hp"] = int(member["max_hp"])
 	slot["hp"] = clampi(int(member.get("current_hp", member["max_hp"])), 1, int(member["max_hp"]))
 	var wall_b: int = GlobalData.defense_wall_atk_bonus if slot["zone"] == ZoneType.ON_WALL else 0
@@ -1443,7 +1445,7 @@ func _process_towers(sim_dt: float) -> void:
 				continue
 			var calc: Dictionary = CombatCalculator.calculate_skill_damage(tower_caster, m.combat_state, {"multiplier": 1.0})
 			var raw_t_dmg: int = int(calc["damage"])
-			if boss_siege_bonus > 0.001 and (m.enemy_type == "BOSS" or m.enemy_type == "SIEGE"):
+			if boss_siege_bonus > 0.001 and (DataManager.is_boss_or_miniboss(m.combat_state) or m.enemy_type == "SIEGE"):
 				raw_t_dmg = roundi(float(raw_t_dmg) * (1.0 + boss_siege_bonus))
 			var t_dmg: int = _apply_focus_lane_damage_bonus(raw_t_dmg, m, true)
 			var t_hit_pos: Vector2 = m.position
@@ -1616,7 +1618,8 @@ func _process_spawning(sim_dt: float) -> void:
 		elif target_type != "NORMAL":
 			m_color = m_color.darkened(0.25)
 
-		monster.activate(_next_monster_id, spawn_pos, lane, m_hp, m_spd, m_atk, m_color, m_def, m_elem, m_enemy_id, target_type, m_sprite_path, m_category, m_archetype, m_tint, m_pal_swap, false)
+		var m_tier: String = DataManager.get_enemy_tier(tpl) if not tpl.is_empty() else DataManager.normalize_enemy_tier("", target_type)
+		monster.activate(_next_monster_id, spawn_pos, lane, m_hp, m_spd, m_atk, m_color, m_def, m_elem, m_enemy_id, target_type, m_sprite_path, m_category, m_archetype, m_tint, m_pal_swap, false, m_tier)
 		monster.combat_state["season_bonus_effect"] = season_bonus_eff
 		for pid in passive_ids:
 			var psk := DataManager.get_skill(str(pid))
@@ -1862,7 +1865,7 @@ func _process_units(sim_dt: float) -> void:
 		slot["attack_count"] = int(slot.get("attack_count", 0)) + 1
 
 		if not _maybe_cast_realtime_skill(slot, target):
-			var calc: Dictionary = CombatCalculator.calculate_skill_damage(slot, target.combat_state, {"multiplier": 1.0, "damage_type": str(slot.get("basic_attack_type", "AD"))})
+			var calc: Dictionary = CombatCalculator.calculate_skill_damage(slot, target.combat_state, {"multiplier": 1.0, "damage_type": str(slot.get("basic_attack_type", "AD")), "is_skill": false})
 			var max_mp_hit: int = maxi(0, roundi(StatusEffectManager.get_effective_stat(slot, "max_mana")))
 			if max_mp_hit > 0:
 				slot["mana"] = mini(max_mp_hit, int(slot.get("mana", 0)) + 4)
@@ -1876,7 +1879,7 @@ func _process_units(sim_dt: float) -> void:
 					_defense_kills_by_uid[k_uid] = int(_defense_kills_by_uid.get(k_uid, 0)) + 1
 				if str(slot.get("class_group", "")) == "근위":
 					StatusEffectManager.apply_effect(slot, "BUFF_SPEED", 0.15, 3.0, slot)
-			_spawn_defense_damage_float(hit_pos, hit_dmg, bool(calc.get("is_crit", false)), float(calc.get("element_multiplier", 1.0)))
+			_spawn_defense_damage_float(hit_pos, hit_dmg, bool(calc.get("is_crit", false)), float(calc.get("element_multiplier", 1.0)), false, float(calc.get("element_resonance_bonus", 0.0)), str(calc.get("effective_element", "NONE")))
 			_apply_monster_reflect_to_slot(slot, target, hit_dmg, hit_reflect)
 
 
@@ -2024,8 +2027,14 @@ func _execute_realtime_skill(slot: Dictionary, skill: Dictionary, primary_target
 				if eff_type == "DAMAGE":
 					var eff_calc: Dictionary = eff.duplicate()
 					eff_calc["damage_type"] = sk_dmg_type
+					eff_calc["is_skill"] = true
+					if str(eff_calc.get("element", "")).strip_edges().is_empty():
+						eff_calc["element"] = str(skill.get("element", ""))
 					var calc: Dictionary = CombatCalculator.calculate_skill_damage(slot, m.combat_state, eff_calc)
 					var hit_dmg: int = _apply_focus_lane_damage_bonus(int(calc["damage"]), m, slot["zone"] == ZoneType.ON_WALL)
+					var res_def_b: float = float(calc.get("element_resonance_bonus", 0.0))
+					if res_def_b > 0.001 and not dealt_skill_damage:
+						_spawn_defense_text(slot["world_pos"], "속성공명 +%d%%" % roundi(res_def_b * 100.0), "BUFF")
 					var m_hit_pos: Vector2 = m.position
 					var m_reflect: float = StatusEffectManager.get_effect_value(m.combat_state, "REFLECT")
 					m.take_damage(hit_dmg)
@@ -2033,7 +2042,7 @@ func _execute_realtime_skill(slot: Dictionary, skill: Dictionary, primary_target
 						var sk_uid: int = int(slot["unit"].get("uid", -1))
 						if sk_uid > 0:
 							_defense_kills_by_uid[sk_uid] = int(_defense_kills_by_uid.get(sk_uid, 0)) + 1
-					_spawn_defense_damage_float(m_hit_pos, hit_dmg, bool(calc.get("is_crit", false)), float(calc.get("element_multiplier", 1.0)))
+					_spawn_defense_damage_float(m_hit_pos, hit_dmg, bool(calc.get("is_crit", false)), float(calc.get("element_multiplier", 1.0)), false, res_def_b, str(calc.get("effective_element", "NONE")))
 					_apply_monster_reflect_to_slot(slot, m, hit_dmg, m_reflect)
 					dealt_skill_damage = true
 				else:
@@ -2058,15 +2067,16 @@ func _apply_monster_reflect_to_slot(attacker_slot: Dictionary, victim: DefenseMo
 				_refresh_roster_ui()
 
 
-func _spawn_defense_text(world_pos: Vector2, text: String, kind: String = "NORMAL") -> void:
+func _spawn_defense_text(world_pos: Vector2, text: String, kind: String = "NORMAL", custom_color: Color = Color.TRANSPARENT) -> void:
 	if battlefield == null or not is_instance_valid(battlefield):
 		return
-	CombatFeedbackUI.spawn_floating_text(battlefield, world_pos + Vector2(0.0, -34.0), text, kind, _speed_scale)
+	CombatFeedbackUI.spawn_floating_text(battlefield, world_pos + Vector2(0.0, -34.0), text, kind, _speed_scale, custom_color)
 
 
-func _spawn_defense_damage_float(world_pos: Vector2, dmg: int, is_crit: bool = false, elem_mult: float = 1.0, is_dot: bool = false) -> void:
-	var info: Dictionary = CombatFeedbackUI.classify_damage_display(dmg, is_crit, elem_mult, is_dot)
-	_spawn_defense_text(world_pos, str(info["text"]), str(info["kind"]))
+func _spawn_defense_damage_float(world_pos: Vector2, dmg: int, is_crit: bool = false, elem_mult: float = 1.0, is_dot: bool = false, resonance_bonus: float = 0.0, effective_element: String = "NONE") -> void:
+	var info: Dictionary = CombatFeedbackUI.classify_damage_display(dmg, is_crit, elem_mult, is_dot, resonance_bonus, effective_element)
+	var custom_col: Color = info.get("color", Color.TRANSPARENT)
+	_spawn_defense_text(world_pos, str(info["text"]), str(info["kind"]), custom_col)
 
 
 func heal_deployed_slot(target_slot: Dictionary, amount: int) -> int:

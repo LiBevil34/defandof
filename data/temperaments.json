@@ -1,0 +1,413 @@
+{
+	"version": 1,
+	"temperaments": [
+		{
+			"id": "temp_mixed_berserk",
+			"name": "광포한",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "aggression",
+			"summary": "AD/AP +14%, DEF -10%",
+			"stats": { "atk_pct": 0.14, "def_pct": -0.10 }
+		},
+		{
+			"id": "temp_mixed_heavy",
+			"name": "육중한",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "tempo",
+			"summary": "최대HP +16%, SPD -2",
+			"stats": { "max_hp_pct": 0.16, "speed_flat": -2.0 }
+		},
+		{
+			"id": "temp_mixed_hasty",
+			"name": "성급한",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "tempo",
+			"summary": "SPD +3, DEF -10%",
+			"stats": { "speed_flat": 3.0, "def_pct": -0.10 }
+		},
+		{
+			"id": "temp_mixed_perfectionist",
+			"name": "완벽주의",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "치명타율 +10%, 피로 누적 +20%",
+			"stats": { "crit_rate": 0.10, "fatigue_mult": 0.20 }
+		},
+		{
+			"id": "temp_mixed_dull",
+			"name": "둔감한",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "tempo",
+			"summary": "피로 경감 -25%, SPD -2",
+			"stats": { "fatigue_mult": -0.25, "speed_flat": -2.0 }
+		},
+		{
+			"id": "temp_mixed_devoted",
+			"name": "헌신적인",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "HEAL +16%, 최대HP -10%",
+			"stats": { "heal_pct": 0.16, "max_hp_pct": -0.10 }
+		},
+		{
+			"id": "temp_mixed_reckless",
+			"name": "무모한",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "치명피해 +25%, 최대HP -12%",
+			"stats": { "crit_dmg": 0.25, "max_hp_pct": -0.12 }
+		},
+		{
+			"id": "temp_mixed_cautious",
+			"name": "신중한",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "aggression",
+			"summary": "DEF +14%, AD/AP -8%",
+			"stats": { "def_pct": 0.14, "atk_pct": -0.08 }
+		},
+		{
+			"id": "temp_mixed_greedy",
+			"name": "집요한",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "피해증가 +12%, 피로 누적 +20%",
+			"stats": { "dmg_bonus": 0.12, "fatigue_mult": 0.20 }
+		},
+		{
+			"id": "temp_mixed_stubborn",
+			"name": "완고한",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "방어관통 +10%, SPD -2",
+			"stats": { "armor_pen": 0.10, "speed_flat": -2.0 }
+		},
+		{
+			"id": "temp_mixed_agile",
+			"name": "예민한 감각",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "SPD +2, 치명타율 +6%, 피로 누적 +15%",
+			"stats": { "speed_flat": 2.0, "crit_rate": 0.06, "fatigue_mult": 0.15 }
+		},
+		{
+			"id": "temp_mixed_mana_surge",
+			"name": "마력 과부하",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "mana_focus",
+			"summary": "AP +14%, 최대MP +15%, 피로 누적 +15%",
+			"stats": { "ap_pct": 0.14, "max_mana_pct": 0.15, "fatigue_mult": 0.15 }
+		},
+		{
+			"id": "temp_mixed_arcane_thirst",
+			"name": "마력 갈증",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "MP재생 +6, 최대MP -15%",
+			"stats": { "mana_regen_flat": 6.0, "max_mana_pct": -0.15 }
+		},
+		{
+			"id": "temp_mixed_pure_martial",
+			"name": "강직한 무인",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "mana_focus",
+			"summary": "AD +12%, 최대MP -20%",
+			"stats": { "ad_pct": 0.12, "max_mana_pct": -0.20 }
+		},
+		{
+			"id": "temp_mixed_avarice",
+			"name": "탐욕스러운",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "money_attitude",
+			"summary": "AD/AP +10%, 일일 급여 +30%, 전리품 골드 -10%",
+			"stats": { "atk_pct": 0.10, "upkeep_mult": 0.30, "loot_gold_mult": -0.10 }
+		},
+		{
+			"id": "temp_mixed_plutocratic",
+			"name": "황금만능주의",
+			"category": "MIXED",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "money_attitude",
+			"summary": "일일 급여 +40%, 보유 골드 비례 AD/AP (300G+:+15% / 150G+:+7% / 50G미만:-15%)",
+			"stats": { "upkeep_mult": 0.40, "gold_scale_atk": 1.0 }
+		},
+		{
+			"id": "temp_pos_genius",
+			"name": "천재적인",
+			"category": "POSITIVE",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "전 스탯(HP/MP/AD/AP/DEF/HEAL/SPD) +8%",
+			"stats": { "max_hp_pct": 0.08, "max_mana_pct": 0.08, "atk_pct": 0.08, "def_pct": 0.08, "heal_pct": 0.08, "speed_pct": 0.08 }
+		},
+		{
+			"id": "temp_pos_undying",
+			"name": "불사신의 활력",
+			"category": "POSITIVE",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "최대HP +15%, 피로 경감 -15%",
+			"stats": { "max_hp_pct": 0.15, "fatigue_mult": -0.15 }
+		},
+		{
+			"id": "temp_pos_warlord",
+			"name": "전장의 지배자",
+			"category": "POSITIVE",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "AD +14%, 치명피해 +20%",
+			"stats": { "ad_pct": 0.14, "crit_dmg": 0.20 }
+		},
+		{
+			"id": "temp_pos_ironclad",
+			"name": "철벽의 화신",
+			"category": "POSITIVE",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "DEF +15%, 최대HP +10%",
+			"stats": { "def_pct": 0.15, "max_hp_pct": 0.10 }
+		},
+		{
+			"id": "temp_pos_blessed",
+			"name": "축복받은 손길",
+			"category": "POSITIVE",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "HEAL +18%, SPD +2, MP재생 +3",
+			"stats": { "heal_pct": 0.18, "speed_flat": 2.0, "mana_regen_flat": 3.0 }
+		},
+		{
+			"id": "temp_pos_windrunner",
+			"name": "질풍의 축복",
+			"category": "POSITIVE",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "SPD +3, 치명타율 +8%",
+			"stats": { "speed_flat": 3.0, "crit_rate": 0.08 }
+		},
+		{
+			"id": "temp_pos_mana_fountain",
+			"name": "마나의 샘",
+			"category": "POSITIVE",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "최대MP +25%, MP재생 +6",
+			"stats": { "max_mana_pct": 0.25, "mana_regen_flat": 6.0 }
+		},
+		{
+			"id": "temp_pos_arcane_archon",
+			"name": "비전의 화신",
+			"category": "POSITIVE",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "",
+			"summary": "AP +14%, 최대MP +15%, MP재생 +4",
+			"stats": { "ap_pct": 0.14, "max_mana_pct": 0.15, "mana_regen_flat": 4.0 }
+		},
+		{
+			"id": "temp_neg_extravagant",
+			"name": "사치스러운",
+			"category": "NEGATIVE",
+			"origin_type": "INNATE",
+			"curable": false,
+			"incompatible_group": "money_attitude",
+			"summary": "[선천 결점 · 치료불가] 일일 급여 +50%",
+			"stats": { "upkeep_mult": 0.50 }
+		},
+		{
+			"id": "temp_neg_trauma",
+			"name": "전장의 트라우마",
+			"category": "NEGATIVE",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "AD/AP -12%, 피로 누적 +25%",
+			"stats": { "atk_pct": -0.12, "fatigue_mult": 0.25 }
+		},
+		{
+			"id": "temp_neg_injury",
+			"name": "고질적인 부상",
+			"category": "NEGATIVE",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "최대HP -15%, DEF -8%",
+			"stats": { "max_hp_pct": -0.15, "def_pct": -0.08 }
+		},
+		{
+			"id": "temp_neg_weak_heart",
+			"name": "쇠약한 심장",
+			"category": "NEGATIVE",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "SPD -3, 피로 누적 +20%",
+			"stats": { "speed_flat": -3.0, "fatigue_mult": 0.20 }
+		},
+		{
+			"id": "temp_neg_fragile_mind",
+			"name": "유리 멘탈",
+			"category": "NEGATIVE",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "DEF -12%, 치명타율 -5%",
+			"stats": { "def_pct": -0.12, "crit_rate": -0.05 }
+		},
+		{
+			"id": "temp_neg_chronic_fatigue",
+			"name": "만성 피로",
+			"category": "NEGATIVE",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "피로 누적 +35%",
+			"stats": { "fatigue_mult": 0.35 }
+		},
+		{
+			"id": "temp_neg_trembling_hand",
+			"name": "떨리는 손",
+			"category": "NEGATIVE",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "AD/AP -10%, HEAL -12%",
+			"stats": { "atk_pct": -0.10, "heal_pct": -0.12 }
+		},
+		{
+			"id": "temp_neg_mana_burnout",
+			"name": "마력 고갈증",
+			"category": "NEGATIVE",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "mana_focus",
+			"summary": "최대MP -20%, MP재생 -4",
+			"stats": { "max_mana_pct": -0.20, "mana_regen_flat": -4.0 }
+		},
+		{
+			"id": "temp_vet_wall_familiar",
+			"name": "성벽 위가 익숙한",
+			"category": "VETERAN",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "DEF +4%, 최대HP +3%",
+			"unlock_hint": "디펜스 4회 이상 생존",
+			"stats": { "def_pct": 0.04, "max_hp_pct": 0.03 }
+		},
+		{
+			"id": "temp_vet_night_march",
+			"name": "야간 행군 요령",
+			"category": "VETERAN",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "피로 경감 -8%",
+			"unlock_hint": "던전 탐사 30걸음 이상",
+			"stats": { "fatigue_mult": -0.08 }
+		},
+		{
+			"id": "temp_vet_vital_spot",
+			"name": "급소 노리기",
+			"category": "VETERAN",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "치명타율 +3%, 치명피해 +6%",
+			"unlock_hint": "누적 적 25기 이상 처치",
+			"stats": { "crit_rate": 0.03, "crit_dmg": 0.06 }
+		},
+		{
+			"id": "temp_vet_first_aid",
+			"name": "상처 소독 습관",
+			"category": "VETERAN",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "최대HP +4%, HEAL +5%",
+			"unlock_hint": "누적 치유량 180 이상 또는 10회 이상 교전",
+			"stats": { "max_hp_pct": 0.04, "heal_pct": 0.05 }
+		},
+		{
+			"id": "temp_vet_giant_slayer",
+			"name": "큰 덩치 상대법",
+			"category": "VETERAN",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "AD/AP +5%",
+			"unlock_hint": "보스전 2회 이상 승리",
+			"stats": { "atk_pct": 0.05 }
+		},
+		{
+			"id": "temp_vet_tenacious_life",
+			"name": "질긴 생명력",
+			"category": "VETERAN",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "최대HP +6%, DEF +3%",
+			"unlock_hint": "죽음의 문턱(기적적 생환) 1회 이상 극복",
+			"stats": { "max_hp_pct": 0.06, "def_pct": 0.03 }
+		},
+		{
+			"id": "temp_vet_worn_weapon",
+			"name": "손에 익은 무기",
+			"category": "VETERAN",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "AD +4%, SPD +1",
+			"unlock_hint": "실전 전투 8회 이상 참전",
+			"stats": { "ad_pct": 0.04, "speed_flat": 1.0 }
+		},
+		{
+			"id": "temp_vet_mana_control",
+			"name": "마력 호흡법",
+			"category": "VETERAN",
+			"origin_type": "ACQUIRED",
+			"curable": true,
+			"incompatible_group": "",
+			"summary": "최대MP +6%, MP재생 +2",
+			"unlock_hint": "실전 전투 12회 이상 참전",
+			"stats": { "max_mana_pct": 0.06, "mana_regen_flat": 2.0 }
+		}
+	]
+}

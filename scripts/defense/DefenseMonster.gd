@@ -12,6 +12,8 @@ var move_speed: float = 85.0
 var atk: int = 8
 var def: int = 5
 var element: String = "FIRE"
+var enemy_type: String = "NORMAL"
+var enemy_tier: String = "NORMAL"
 var category: String = "MONSTER"
 var archetype: String = "SWARMER"
 var is_summoned_spawn: bool = false
@@ -88,7 +90,8 @@ func activate(
 	p_archetype: String = "SWARMER",
 	p_tint_color: String = "",
 	p_palette_swapped: bool = false,
-	p_is_summoned: bool = false
+	p_is_summoned: bool = false,
+	p_enemy_tier: String = ""
 ) -> void:
 	monster_id = id
 	lane_index = lane
@@ -98,6 +101,8 @@ func activate(
 	atk = p_atk
 	def = p_def
 	element = p_element
+	enemy_type = p_enemy_type.strip_edges().to_upper()
+	enemy_tier = DataManager.normalize_enemy_tier(p_enemy_tier, enemy_type)
 	category = p_category
 	archetype = p_archetype
 	is_summoned_spawn = p_is_summoned
@@ -113,14 +118,19 @@ func activate(
 		"def": p_def,
 		"speed": p_speed,
 		"element": p_element,
+		"enemy_type": enemy_type,
+		"enemy_tier": enemy_tier,
+		"is_boss": enemy_tier == "BOSS",
+		"is_miniboss": enemy_tier == "MINIBOSS",
+		"is_elite": enemy_tier == "ELITE",
 		"category": p_category,
 		"archetype": p_archetype,
 		"status_effects": [],
 		"shield": 0,
 		"passive_bonuses": {},
 	}
-	var is_boss_or_elite: bool = p_enemy_type in ["BOSS", "ELITE", "SIEGE"]
-	var target_px: float = 28.0 if p_is_summoned else (52.0 if p_enemy_type == "BOSS" else (44.0 if is_boss_or_elite else 38.0))
+	var is_boss_or_elite: bool = (enemy_tier in ["BOSS", "MINIBOSS", "ELITE"]) or (enemy_type == "SIEGE")
+	var target_px: float = 28.0 if p_is_summoned else (52.0 if enemy_tier == "BOSS" else (48.0 if enemy_tier == "MINIBOSS" else (44.0 if is_boss_or_elite else 38.0)))
 	var half_px: float = target_px * 0.5
 	_body_rect.position = Vector2(-half_px, -half_px)
 	_body_rect.size = Vector2(target_px, target_px)

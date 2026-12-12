@@ -9,18 +9,30 @@ static func classify_damage_display(
 	damage: int,
 	is_crit: bool = false,
 	elem_mult: float = 1.0,
-	is_dot: bool = false
+	is_dot: bool = false,
+	resonance_bonus: float = 0.0,
+	effective_element: String = "NONE"
 ) -> Dictionary:
+	var elem_clean: String = effective_element.strip_edges().to_upper()
+	var elem_icon: String = DataManager.get_element_icon(elem_clean) if (DataManager != null and not elem_clean.is_empty() and elem_clean != "NONE") else ""
+	var res_tag: String = " ✦공명+%d%%" % roundi(resonance_bonus * 100.0) if resonance_bonus > 0.001 else ""
+	var tint_col: Color = Color.TRANSPARENT
+	if resonance_bonus > 0.001 and DataManager != null and not elem_clean.is_empty() and elem_clean != "NONE":
+		tint_col = DataManager.get_element_color(elem_clean).lightened(0.28)
 	if is_crit:
 		var suffix: String = " (상성!)" if elem_mult > 1.05 else (" (반감)" if elem_mult < 0.95 else "")
-		return {"text": "💥 -%d!%s" % [damage, suffix], "kind": "CRIT"}
+		return {"text": "💥 -%d!%s%s" % [damage, suffix, res_tag], "kind": "CRIT", "color": tint_col}
+	if resonance_bonus > 0.001 and elem_mult > 1.05:
+		return {"text": "%s▲ -%d (상성%s)" % [elem_icon, damage, res_tag], "kind": "RESONANCE", "color": tint_col}
 	if elem_mult > 1.05:
-		return {"text": "▲ -%d (상성)" % damage, "kind": "ADVANTAGE"}
+		return {"text": "%s▲ -%d (상성)" % [elem_icon, damage], "kind": "ADVANTAGE", "color": Color.TRANSPARENT}
+	if resonance_bonus > 0.001:
+		return {"text": "%s -%d%s" % [elem_icon if not elem_icon.is_empty() else "✦", damage, res_tag], "kind": "RESONANCE", "color": tint_col}
 	if elem_mult < 0.95:
-		return {"text": "-%d (반감)" % damage, "kind": "DISADVANTAGE"}
+		return {"text": "-%d (반감)" % damage, "kind": "DISADVANTAGE", "color": Color.TRANSPARENT}
 	if is_dot:
-		return {"text": "-%d" % damage, "kind": "DOT"}
-	return {"text": "-%d" % damage, "kind": "NORMAL"}
+		return {"text": "-%d" % damage, "kind": "DOT", "color": Color.TRANSPARENT}
+	return {"text": "-%d" % damage, "kind": "NORMAL", "color": Color.TRANSPARENT}
 
 
 static func spawn_floating_text(
@@ -28,7 +40,8 @@ static func spawn_floating_text(
 	pos: Vector2,
 	text: String,
 	kind: String = "NORMAL",
-	speed_mult: float = 1.0
+	speed_mult: float = 1.0,
+	custom_color: Color = Color.TRANSPARENT
 ) -> void:
 	if host == null or not is_instance_valid(host) or not host.is_inside_tree():
 		return
@@ -44,6 +57,11 @@ static func spawn_floating_text(
 			font_size = 26
 			pop_scale = 1.32
 			rise_px = 54.0
+		"RESONANCE":
+			color = Color(0.56, 0.94, 1.0, 1.0)
+			font_size = 23
+			pop_scale = 1.22
+			rise_px = 50.0
 		"ADVANTAGE":
 			color = Color(1.0, 0.80, 0.16, 1.0)
 			font_size = 22
@@ -69,6 +87,14 @@ static func spawn_floating_text(
 			font_size = 18
 			pop_scale = 1.05
 			rise_px = 36.0
+		"BUFF":
+			color = Color(0.98, 0.88, 0.42, 1.0)
+			font_size = 19
+			pop_scale = 1.12
+			rise_px = 40.0
+
+	if custom_color.a > 0.01:
+		color = custom_color
 
 	var lbl := Label.new()
 	lbl.text = text

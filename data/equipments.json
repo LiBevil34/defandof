@@ -31,7 +31,8 @@
                                                 "max_hp":  0.0,
                                                 "max_mana":  0.0,
                                                 "speed":  1
-                                            }
+                                            },
+                           "element":  "NONE"
                        },
                        {
                            "allowed_classes":  [
@@ -62,7 +63,8 @@
                                                 "max_hp":  12.0,
                                                 "max_mana":  0.0,
                                                 "speed":  0
-                                            }
+                                            },
+                           "element":  "NONE"
                        },
                        {
                            "allowed_classes":  [
@@ -95,7 +97,8 @@
                                                 "max_hp":  0.0,
                                                 "max_mana":  0.0,
                                                 "speed":  1
-                                            }
+                                            },
+                           "element":  "NONE"
                        },
                        {
                            "allowed_classes":  [
@@ -126,7 +129,8 @@
                                                 "max_hp":  5.0,
                                                 "max_mana":  10,
                                                 "speed":  2
-                                            }
+                                            },
+                           "element":  "WIND"
                        },
                        {
                            "allowed_classes":  [
@@ -159,7 +163,8 @@
                                                 "max_hp":  35.0,
                                                 "max_mana":  0.0,
                                                 "speed":  -1
-                                            }
+                                            },
+                           "element":  "NONE"
                        },
                        {
                            "allowed_classes":  [
@@ -192,7 +197,8 @@
                                                 "max_hp":  15.0,
                                                 "max_mana":  0.0,
                                                 "speed":  1
-                                            }
+                                            },
+                           "element":  "FIRE"
                        },
                        {
                            "allowed_classes":  [
@@ -225,7 +231,8 @@
                                                 "max_hp":  12.0,
                                                 "max_mana":  22,
                                                 "speed":  1
-                                            }
+                                            },
+                           "element":  "ICE"
                        },
                        {
                            "allowed_classes":  [
@@ -258,7 +265,8 @@
                                                 "max_hp":  25.0,
                                                 "max_mana":  20,
                                                 "speed":  2
-                                            }
+                                            },
+                           "element":  "FIRE"
                        },
                        {
                            "allowed_classes":  [
@@ -291,7 +299,8 @@
                                                 "max_hp":  15.0,
                                                 "max_mana":  30,
                                                 "speed":  2
-                                            }
+                                            },
+                           "element":  "ICE"
                        },
                        {
                            "allowed_classes":  [
@@ -324,7 +333,8 @@
                                                 "max_hp":  25.0,
                                                 "max_mana":  30,
                                                 "speed":  2
-                                            }
+                                            },
+                           "element":  "LIGHT"
                        },
                        {
                            "allowed_classes":  [
@@ -357,7 +367,8 @@
                                                 "max_hp":  60.0,
                                                 "max_mana":  0.0,
                                                 "speed":  0
-                                            }
+                                            },
+                           "element":  "EARTH"
                        },
                        {
                            "allowed_classes":  [
@@ -388,7 +399,8 @@
                                                 "max_hp":  10.0,
                                                 "max_mana":  10,
                                                 "speed":  3
-                                            }
+                                            },
+                           "element":  "WIND"
                        },
                        {
                            "allowed_classes":  [
@@ -421,7 +433,8 @@
                                                 "max_hp":  15.0,
                                                 "max_mana":  0.0,
                                                 "speed":  1
-                                            }
+                                            },
+                           "element":  "NONE"
                        },
                        {
                            "allowed_classes":  [
@@ -453,7 +466,8 @@
                                                 "max_hp":  18.0,
                                                 "max_mana":  0.0,
                                                 "speed":  3
-                                            }
+                                            },
+                           "element":  "LIGHTNING"
                        },
                        {
                            "allowed_classes":  [
@@ -485,7 +499,8 @@
                                                 "max_hp":  24.0,
                                                 "max_mana":  30,
                                                 "speed":  2
-                                            }
+                                            },
+                           "element":  "DARK"
                        },
                        {
                            "allowed_classes":  [
@@ -519,7 +534,8 @@
                                                 "max_hp":  25.0,
                                                 "max_mana":  20,
                                                 "speed":  1
-                                            }
+                                            },
+                           "element":  "NONE"
                        },
                        {
                            "allowed_classes":  [
@@ -557,7 +573,8 @@
                                                 "max_hp":  16.0,
                                                 "max_mana":  28,
                                                 "speed":  2
-                                            }
+                                            },
+                           "element":  "NONE"
                        },
                        {
                            "allowed_classes":  [
@@ -593,7 +610,8 @@
                                                 "max_hp":  45.0,
                                                 "max_mana":  15,
                                                 "speed":  0
-                                            }
+                                            },
+                           "element":  "EARTH"
                        },
                        {
                            "allowed_classes":  [
@@ -629,7 +647,8 @@
                                                 "max_hp":  0,
                                                 "max_mana":  18,
                                                 "speed":  1
-                                            }
+                                            },
+                           "element":  "NONE"
                        },
                        {
                            "allowed_classes":  [
@@ -665,7 +684,8 @@
                                                 "max_hp":  14,
                                                 "max_mana":  28,
                                                 "speed":  1
-                                            }
+                                            },
+                           "element":  "NONE"
                        },
                        {
                            "allowed_classes":  [
@@ -699,7 +719,8 @@
                                                 "max_hp":  14.0,
                                                 "max_mana":  15,
                                                 "speed":  3
-                                            }
+                                            },
+                           "element":  "DARK"
                        },
                        {
                            "allowed_classes":  [
@@ -733,7 +754,8 @@
                                                 "max_hp":  22.0,
                                                 "max_mana":  35,
                                                 "speed":  2
-                                            }
+                                            },
+                           "element":  "DARK"
                        }
                    ],
     "version":  1.0
