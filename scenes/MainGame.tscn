@@ -322,6 +322,10 @@ theme_override_constants/margin_bottom = 14
 
 [node name="Scroll" type="ScrollContainer" parent="GameVictoryOverlay/CenterContainer/VictoryPanel/MarginContainer/VBoxContainer/ColumnsHBox/TerritoryPanel/Margin"]
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
 
 [node name="VictoryTerritoryLabel" type="Label" parent="GameVictoryOverlay/CenterContainer/VictoryPanel/MarginContainer/VBoxContainer/ColumnsHBox/TerritoryPanel/Margin/Scroll"]
 unique_name_in_owner = true
@@ -343,9 +347,17 @@ theme_override_constants/margin_top = 14
 theme_override_constants/margin_right = 16
 theme_override_constants/margin_bottom = 14
 
-[node name="VictoryStatsLabel" type="Label" parent="GameVictoryOverlay/CenterContainer/VictoryPanel/MarginContainer/VBoxContainer/ColumnsHBox/StatsPanel/Margin"]
+[node name="Scroll" type="ScrollContainer" parent="GameVictoryOverlay/CenterContainer/VictoryPanel/MarginContainer/VBoxContainer/ColumnsHBox/StatsPanel/Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="VictoryStatsLabel" type="Label" parent="GameVictoryOverlay/CenterContainer/VictoryPanel/MarginContainer/VBoxContainer/ColumnsHBox/StatsPanel/Margin/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 1
 theme_override_font_sizes/font_size = 16
 text = "누적 클리어 통계"

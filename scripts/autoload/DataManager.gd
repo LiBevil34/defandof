@@ -1,10 +1,12 @@
 extends Node
 ## 외부 JSON 모딩 데이터 로더 및 저장 매니저 (Autoload: DataManager)
-## 개발 중에는 res://data/, 빌드 후에는 실행 파일 옆 data/ 폴더에서
-## heroes/*.json 및 events/*.json을 자동으로 스캔해 로드합니다.
+## - 에디터: res://data/ 를 직접 스캔·로드합니다.
+## - 배포 빌드: 실행 파일(.exe) 옆 외부 data/ 폴더를 우선 로드하여 즉시 밸런스 패치·모딩을 반영하고,
+##   외부 폴더나 개별 JSON 파일이 누락·손상된 경우 PCK 내장 res://data/에서 2중 안전 폴백 로드합니다.
 
 signal data_reloaded()
 
+const EMBEDDED_DATA_ROOT: String = "res://data"
 const SUBDIR_HEROES: String = "heroes"
 const SUBDIR_EVENTS: String = "events"
 const SUBDIR_STORIES: String = "stories"
@@ -43,6 +45,7 @@ const ITEM_TYPES: Array[String] = [
 	"REPAIR_WALL",
 	"STUN_ENEMIES",
 	"OVERDRIVE_TOWERS",
+	"PLACE_SAFE_ZONE",
 ]
 const ITEM_TYPE_LABELS: Dictionary = {
 	"HEAL_HP": "단일 체력 회복 (HEAL_HP)",
@@ -61,14 +64,52 @@ const ITEM_TYPE_LABELS: Dictionary = {
 	"REPAIR_WALL": "성벽 긴급 수리 (REPAIR_WALL)",
 	"STUN_ENEMIES": "적 기절·둔화 함정 (STUN_ENEMIES)",
 	"OVERDRIVE_TOWERS": "포탑 과부하 (OVERDRIVE_TOWERS)",
+	"PLACE_SAFE_ZONE": "영구 안전지대·결계 설치 (PLACE_SAFE_ZONE)",
 }
-const ITEM_SCOPES: Array[String] = ["SINGLE_ALLY", "ALL_ALLIES", "SINGLE_ENEMY", "ALL_ENEMIES"]
+const ITEM_SCOPES: Array[String] = ["SINGLE_ALLY", "ALL_ALLIES", "SINGLE_ENEMY", "ALL_ENEMIES", "SELF"]
 
 const NAMED_SOURCES: Array[String] = ["NONE", "STORY", "NON_STORY"]
 const NAMED_SOURCE_LABELS: Dictionary = {
 	"NONE": "비네임드 (일반)",
 	"STORY": "네임드 · 스토리 획득",
 	"NON_STORY": "네임드 · 스토리 외(주점·탐험)",
+}
+
+const OBTAIN_TYPES: Array[String] = ["STARTER", "GACHA", "STORY", "TAVERN_COMMON"]
+const OBTAIN_TYPE_LABELS: Dictionary = {
+	"STARTER": "기본 지급 (STARTER)",
+	"GACHA": "원정 소환·가챠 (GACHA)",
+	"STORY": "시나리오 스토리 합류 (STORY)",
+	"TAVERN_COMMON": "술집 상시 고용 (TAVERN_COMMON)",
+}
+const OBTAIN_TYPE_SHORT_LABELS: Dictionary = {
+	"STARTER": "기본 지급",
+	"GACHA": "가챠 소환",
+	"STORY": "스토리 합류",
+	"TAVERN_COMMON": "술집 상시",
+}
+const OBTAIN_TYPE_GUIDE_TEXTS: Dictionary = {
+	"STARTER": "신규 계정 생성 시 기본 해금",
+	"GACHA": "원정 소환(가챠)에서 획득",
+	"STORY": "시나리오 스토리 합류",
+	"TAVERN_COMMON": "인게임 마을 술집 상시 고용",
+}
+
+const STORY_TRIGGER_TYPES: Array[String] = [
+	"MANUAL",
+	"NEW_GAME_START",
+	"DAY_PHASE",
+	"HERO_RECRUITED",
+	"DEFENSE_WON",
+	"BOSS_DEFEATED",
+]
+const STORY_TRIGGER_TYPE_LABELS: Dictionary = {
+	"MANUAL": "수동 호출 (MANUAL)",
+	"NEW_GAME_START": "새 게임 시작 (NEW_GAME_START)",
+	"DAY_PHASE": "특정 날짜·페이즈 (DAY_PHASE)",
+	"HERO_RECRUITED": "특정 영웅 합류 시 (HERO_RECRUITED)",
+	"DEFENSE_WON": "방어전 승리 직후 (DEFENSE_WON)",
+	"BOSS_DEFEATED": "던전 보스 격파 직후 (BOSS_DEFEATED)",
 }
 
 const DUNGEON_TYPES: Array[String] = ["FIELD_GRID", "MINI_ROGUE"]
@@ -239,6 +280,37 @@ const RARITY_COLORS: Dictionary = {
 	"SR": Color(0.76, 0.45, 1.00, 1.0),
 	"SSR": Color(1.00, 0.78, 0.22, 1.0),
 }
+const DEFAULT_DEPLOY_COST_BY_RARITY: Dictionary = {
+	"N": 1,
+	"R": 2,
+	"SR": 3,
+	"SSR": 4,
+}
+const MAX_BORN_SR_IN_ROSTER: int = 3
+const MAX_SSR_PER_CLASS_GROUP: int = 1
+const CLASS_GROUP_ICONS: Dictionary = {
+	"중장": "🛡",
+	"근위": "⚔",
+	"선봉": "⚡",
+	"특수": "🗡",
+	"보조": "🎵",
+	"저격": "🏹",
+	"술사": "✦",
+	"의료": "✚",
+}
+const MERCENARY_N_PREFIXES: Array[String] = [
+	"신참", "성벽의", "변경의", "견습", "순찰", "초짜", "성실한", "떠돌이", "의욕찬", "용감한",
+]
+const MERCENARY_R_PREFIXES_BY_GROUP: Dictionary = {
+	"중장": ["강철방패", "철벽의", "요새지기", "수호의", "단단한"],
+	"근위": ["돌격의", "열혈", "검풍의", "전선파쇄", "백전의"],
+	"선봉": ["질풍의", "신속의", "번개주먹", "선봉대", "기습의"],
+	"특수": ["매의눈", "그림자", "은밀한", "척후의", "길잡이"],
+	"보조": ["전율의", "축복가", "군악대", "전술의", "조율사"],
+	"저격": ["명중의", "독수리", "백보천양", "성벽사수", "예리한"],
+	"술사": ["서리결", "비전의", "원소술", "마도탑", "성좌의"],
+	"의료": ["성역의", "구호대", "자비의", "백의의", "치유수"],
+}
 const JOB_CLASSES_BY_CATEGORY: Dictionary = {
 	"전위": ["방패수호자", "성기사", "심연의 파수꾼", "중갑돌격병", "검투사", "광전사", "마검사", "피의 기사", "용기사", "무투가", "공병대장", "야수조련사"],
 	"중위": ["척후병", "그림자 암살자", "창술사", "의적", "쌍검무희", "음유시인", "연금술사", "사냥꾼", "주술사", "풍수사", "기계공학자"],
@@ -254,6 +326,8 @@ const EFFECT_TYPES: Array[String] = [
 	"BUFF_AP",
 	"BUFF_DEF",
 	"BUFF_SPEED",
+	"BUFF_SPEED_FLAT",
+	"DMG_REDUCE",
 	"BUFF_MANA_REGEN",
 	"BUFF_DMG_BONUS",
 	"BUFF_CRIT_RATE",
@@ -298,6 +372,45 @@ const TARGET_SCOPES: Array[String] = [
 	"ALL_ALLIES",
 ]
 
+const TARGET_SCOPE_KOREAN: Dictionary = {
+	"SINGLE_FRONT": "단일 전열",
+	"SINGLE_BACK": "단일 후열",
+	"SINGLE_ENEMY": "적 단일",
+	"SINGLE_ALLY": "아군 단일",
+	"ALL_ENEMIES": "적 전체",
+	"ALL_ALLIES": "아군 전체",
+	"ROW": "가로 1열",
+	"COLUMN": "세로 1열",
+	"CROSS": "십자 광역",
+	"SQUARE_2X2": "2×2 광역",
+	"AOE_SMALL": "소형 광역",
+	"AOE_LARGE": "대형 광역",
+	"SELF": "자신",
+}
+
+const TARGET_SCOPE_SHORT_KOREAN: Dictionary = {
+	"SINGLE_FRONT": "단일",
+	"SINGLE_BACK": "후열",
+	"SINGLE_ENEMY": "단일",
+	"SINGLE_ALLY": "아군1",
+	"ALL_ENEMIES": "전체",
+	"ALL_ALLIES": "전원",
+	"ROW": "가로열",
+	"COLUMN": "세로열",
+	"CROSS": "십자",
+	"SQUARE_2X2": "2×2",
+	"AOE_SMALL": "소광역",
+	"AOE_LARGE": "대광역",
+	"SELF": "자신",
+}
+
+
+func format_target_scope_korean(scope: String, short_mode: bool = false) -> String:
+	var key: String = scope.strip_edges().to_upper()
+	if short_mode:
+		return str(TARGET_SCOPE_SHORT_KOREAN.get(key, TARGET_SCOPE_KOREAN.get(key, key)))
+	return str(TARGET_SCOPE_KOREAN.get(key, key))
+
 var heroes: Array[Dictionary] = []
 var events: Array[Dictionary] = []
 var stories: Array[Dictionary] = []
@@ -328,18 +441,30 @@ var class_groups: Array[Dictionary] = []
 var class_group_map: Dictionary = {}
 const DEFAULT_PROMOTION_MIN_LEVELS: Dictionary = {"N": 3, "R": 5, "SR": 8}
 var promotion_min_levels: Dictionary = {"N": 3, "R": 5, "SR": 8}
+var last_load_summary: Dictionary = {}
 
 
 func _ready() -> void:
-	ensure_data_directories()
+	if OS.has_feature("editor"):
+		ensure_data_directories()
 	reload_all_data()
 
 
-## 개발 환경(res://data) 또는 배포 환경(실행 파일 경로/data)의 루트 경로를 반환합니다.
+## 개발 환경(res://data) 또는 배포 환경(실행 파일 경로/data)의 외부 쓰기·모딩 기준 루트 경로를 반환합니다.
 func get_data_root_path() -> String:
 	if OS.has_feature("editor"):
-		return ProjectSettings.globalize_path("res://data")
+		return ProjectSettings.globalize_path(EMBEDDED_DATA_ROOT)
 	return OS.get_executable_path().get_base_dir().path_join("data")
+
+
+## PCK 내부에 패키징된 기본 데이터 루트 경로(읽기 전용 폴백 소스)를 반환합니다.
+func get_embedded_data_root_path() -> String:
+	return EMBEDDED_DATA_ROOT
+
+
+## 배포 빌드에서 외부 data/ 우선 + 내장 PCK 폴백 하이브리드 로더 활성화 여부
+func is_hybrid_fallback_enabled() -> bool:
+	return not OS.has_feature("editor")
 
 
 func get_heroes_dir_path() -> String:
@@ -404,9 +529,12 @@ func ensure_data_directories() -> void:
 	DirAccess.make_dir_recursive_absolute(get_stories_dir_path())
 
 
-## data/ 내 모든 외부 JSON 모딩 파일을 다시 읽어들입니다.
+## data/ 내 모든 JSON 데이터를 다시 읽어들입니다.
+## 배포 빌드에서는 외부 data/ 우선 로드 후, 누락·손상된 파일만 PCK 내장 res://data/에서 자동 보충합니다.
 func reload_all_data() -> void:
-	ensure_data_directories()
+	last_load_summary.clear()
+	if OS.has_feature("editor"):
+		ensure_data_directories()
 	load_elements()
 	load_races()
 	load_skills()
@@ -418,13 +546,57 @@ func reload_all_data() -> void:
 	load_towers()
 	load_researches()
 	load_items()
-	heroes = _load_json_folder(get_heroes_dir_path(), _normalize_hero)
-	events = _load_json_folder(get_events_dir_path(), _normalize_event)
-	stories = _load_json_folder(get_stories_dir_path(), _normalize_story)
+	heroes = _load_json_folder_with_fallback(SUBDIR_HEROES, _normalize_hero)
+	events = _load_json_folder_with_fallback(SUBDIR_EVENTS, _normalize_event)
+	stories = _load_json_folder_with_fallback(SUBDIR_STORIES, _normalize_story)
 	story_map.clear()
 	for st in stories:
 		story_map[str(st.get("id", ""))] = st
 	data_reloaded.emit()
+
+
+## 단일 JSON 파일을 외부 우선 → 내장 PCK 폴백 순서로 읽어 Dictionary로 반환합니다.
+func _load_json_dict_with_fallback(file_name: String, required_key: String = "") -> Dictionary:
+	var primary_path: String = get_data_root_path().path_join(file_name)
+	var primary_data: Dictionary = _try_read_json_dict(primary_path, required_key)
+	if not primary_data.is_empty():
+		var src_tag: String = "editor" if OS.has_feature("editor") else "external"
+		last_load_summary[file_name] = {"source": src_tag, "path": primary_path}
+		return primary_data
+
+	if not is_hybrid_fallback_enabled():
+		push_warning("DataManager: %s 파일을 로드할 수 없습니다 -> %s" % [file_name, primary_path])
+		last_load_summary[file_name] = {"source": "missing", "path": primary_path}
+		return {}
+
+	var fallback_path: String = get_embedded_data_root_path().path_join(file_name)
+	var fallback_data: Dictionary = _try_read_json_dict(fallback_path, required_key)
+	if not fallback_data.is_empty():
+		print("DataManager: 외부 %s 누락/손상 → 내장 PCK 폴백 로드 (%s)" % [file_name, fallback_path])
+		last_load_summary[file_name] = {"source": "embedded_fallback", "path": fallback_path}
+		return fallback_data
+
+	push_warning("DataManager: 외부(%s) 및 내장 PCK(%s) 모두에서 %s 로드 실패" % [primary_path, fallback_path, file_name])
+	last_load_summary[file_name] = {"source": "missing", "path": fallback_path}
+	return {}
+
+
+func _try_read_json_dict(path: String, required_key: String = "") -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		push_warning("DataManager: JSON 파일 열기 실패 -> %s" % path)
+		return {}
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_warning("DataManager: JSON 파싱 실패 -> %s" % path)
+		return {}
+	var dict: Dictionary = parsed
+	if not required_key.is_empty() and not dict.has(required_key):
+		push_warning("DataManager: 필수 키('%s') 누락 -> %s" % [required_key, path])
+		return {}
+	return dict
 
 
 ## data/elements.json에서 동적 속성 목록과 상성 매트릭스를 로드합니다.
@@ -433,21 +605,9 @@ func load_elements() -> void:
 	element_map.clear()
 	element_matrix.clear()
 
-	var path: String = get_elements_file_path()
-	if not FileAccess.file_exists(path):
-		push_warning("DataManager: elements.json 파일을 찾을 수 없습니다 -> %s" % path)
+	var data: Dictionary = _load_json_dict_with_fallback(ELEMENTS_FILE, "elements")
+	if data.is_empty():
 		return
-
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return
-
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		push_warning("DataManager: elements.json 파싱 실패 -> %s" % path)
-		return
-
-	var data: Dictionary = parsed
 	var raw_elements: Variant = data.get("elements", [])
 	if typeof(raw_elements) == TYPE_ARRAY:
 		for item in raw_elements:
@@ -557,30 +717,131 @@ func get_element_multiplier(attacker_element: String, defender_element: String) 
 	return float(row[def_key])
 
 
+## 하위 폴더(heroes/, events/, stories/)를 외부 우선 + 내장 PCK 폴백으로 병합 로드합니다.
+## - 외부 폴더에 존재하는 정상 JSON은 우선 적용(수정·모딩 반영)
+## - 외부 폴더 자체가 삭제되었거나 일부 파일이 누락·손상된 경우, PCK 내장 res://data/<subdir>/에서 미등록 항목만 자동 보충
+func _load_json_folder_with_fallback(subdir_name: String, normalizer: Callable) -> Array[Dictionary]:
+	var primary_dir: String = get_data_root_path().path_join(subdir_name)
+	var results: Array[Dictionary] = []
+	var seen_files: Dictionary = {} # lowercase filename -> true
+	var seen_ids: Dictionary = {} # normalized id -> true
+
+	var primary_added: int = _append_json_folder_items(
+		primary_dir,
+		normalizer,
+		results,
+		seen_files,
+		seen_ids,
+		false
+	)
+	var fallback_added: int = 0
+
+	if is_hybrid_fallback_enabled():
+		var fallback_dir: String = get_embedded_data_root_path().path_join(subdir_name)
+		fallback_added = _append_json_folder_items(
+			fallback_dir,
+			normalizer,
+			results,
+			seen_files,
+			seen_ids,
+			true
+		)
+		if fallback_added > 0:
+			print(
+				"DataManager: 외부 %s/ 누락 항목 %d건을 내장 PCK(%s)에서 안전 폴백 로드했습니다."
+				% [subdir_name, fallback_added, fallback_dir]
+			)
+
+	results.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var fa: String = str(a.get("_file_path", "")).get_file().to_lower()
+		var fb: String = str(b.get("_file_path", "")).get_file().to_lower()
+		if fa != fb:
+			return fa < fb
+		return str(a.get("id", "")) < str(b.get("id", ""))
+	)
+
+	var mode_tag: String = "editor"
+	if is_hybrid_fallback_enabled():
+		if primary_added > 0 and fallback_added > 0:
+			mode_tag = "hybrid_external_and_fallback"
+		elif primary_added > 0:
+			mode_tag = "external"
+		elif fallback_added > 0:
+			mode_tag = "embedded_fallback"
+		else:
+			mode_tag = "empty"
+	last_load_summary[subdir_name + "/"] = {
+		"source": mode_tag,
+		"primary_count": primary_added,
+		"fallback_count": fallback_added,
+		"total": results.size(),
+	}
+	return results
+
+
 func _load_json_folder(folder_path: String, normalizer: Callable) -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
+	var seen_files: Dictionary = {}
+	var seen_ids: Dictionary = {}
+	_append_json_folder_items(folder_path, normalizer, results, seen_files, seen_ids, false)
+	return results
+
+
+func _append_json_folder_items(
+	folder_path: String,
+	normalizer: Callable,
+	results: Array[Dictionary],
+	seen_files: Dictionary,
+	seen_ids: Dictionary,
+	is_fallback: bool
+) -> int:
 	var dir := DirAccess.open(folder_path)
 	if dir == null:
-		return results
+		return 0
 
 	var files: PackedStringArray = dir.get_files()
 	files.sort()
 
+	var added_count: int = 0
 	for file_name in files:
-		if not file_name.to_lower().ends_with(".json"):
+		var lower_name: String = file_name.to_lower()
+		if not lower_name.ends_with(".json"):
+			continue
+		if is_fallback and seen_files.has(lower_name):
 			continue
 		var full_path: String = folder_path.path_join(file_name)
 		var file := FileAccess.open(full_path, FileAccess.READ)
 		if file == null:
+			push_warning("DataManager: JSON 파일 열기 실패 -> %s" % full_path)
 			continue
 		var parsed: Variant = JSON.parse_string(file.get_as_text())
 		if typeof(parsed) != TYPE_DICTIONARY:
 			push_warning("DataManager: JSON 객체 형식이 아닙니다 -> %s" % full_path)
 			continue
 		var item: Dictionary = normalizer.call(parsed, full_path)
+		var item_id: String = str(item.get("id", "")).strip_edges()
+		if is_fallback and not item_id.is_empty() and seen_ids.has(item_id):
+			seen_files[lower_name] = true
+			continue
+		item["_source"] = "embedded" if is_fallback else ("editor" if OS.has_feature("editor") else "external")
 		results.append(item)
+		seen_files[lower_name] = true
+		if not item_id.is_empty():
+			seen_ids[item_id] = true
+		added_count += 1
 
-	return results
+	return added_count
+
+
+## PCK 폴백으로 로드된(res://) 항목을 배포 빌드에서 편집·저장할 때
+## 읽기 전용 PCK 대신 외부 data/<subdir>/ 경로로 리다이렉트합니다.
+func _resolve_writable_entry_path(existing_file_path: String, subdir_name: String) -> String:
+	var cleaned: String = existing_file_path.strip_edges()
+	if cleaned.is_empty():
+		return ""
+	if cleaned.begins_with("res://") and not OS.has_feature("editor"):
+		return get_data_root_path().path_join(subdir_name).path_join(cleaned.get_file())
+	return cleaned
 
 
 func get_class_groups_for_category(category: String) -> Array:
@@ -706,6 +967,70 @@ func normalize_rarity(raw_rarity: Variant) -> String:
 
 func get_rarity_color(rarity: String) -> Color:
 	return RARITY_COLORS.get(normalize_rarity(rarity), Color(0.70, 0.72, 0.76, 1.0))
+
+
+func get_default_deploy_cost(rarity: String) -> int:
+	return int(DEFAULT_DEPLOY_COST_BY_RARITY.get(normalize_rarity(rarity), 1))
+
+
+func normalize_deploy_cost(raw_val: Variant, rarity: String) -> int:
+	if raw_val != null:
+		var parsed: int = int(raw_val)
+		if parsed > 0:
+			return clampi(parsed, 1, 9)
+	return get_default_deploy_cost(rarity)
+
+
+func is_archetype_rarity(rarity: String) -> bool:
+	return normalize_rarity(rarity) in ["N", "R"]
+
+
+func is_named_collectible_hero(tpl: Dictionary) -> bool:
+	if tpl.is_empty():
+		return false
+	if bool(tpl.get("is_named", false)):
+		return true
+	return normalize_rarity(tpl.get("rarity", "N")) in ["SR", "SSR"]
+
+
+func is_born_sr_hero(hero_or_tpl: Dictionary) -> bool:
+	if hero_or_tpl.is_empty():
+		return false
+	var origin_r: String = str(hero_or_tpl.get("origin_rarity", "")).strip_edges().to_upper()
+	if not origin_r.is_empty():
+		return origin_r == "SR"
+	var hid: String = str(hero_or_tpl.get("id", "")).strip_edges()
+	var tpl: Dictionary = get_hero_template(hid) if not hid.is_empty() else {}
+	if not tpl.is_empty():
+		return normalize_rarity(tpl.get("rarity", "N")) == "SR"
+	return normalize_rarity(hero_or_tpl.get("rarity", "N")) == "SR"
+
+
+func get_class_group_icon(class_group: String) -> String:
+	return str(CLASS_GROUP_ICONS.get(class_group.strip_edges(), "◆"))
+
+
+func get_gacha_voucher_info(rarity: String, class_group: String, role_category: String = "") -> Dictionary:
+	var norm_r: String = normalize_rarity(rarity)
+	var cg: String = class_group.strip_edges()
+	if cg.is_empty():
+		cg = "중장"
+	var r_cat: String = role_category.strip_edges()
+	if r_cat.is_empty():
+		r_cat = str(CLASS_GROUP_TO_CATEGORY.get(cg, "전위"))
+	var doc_noun: String = "징집서" if norm_r == "N" else "추천서"
+	var display_group: String = r_cat if norm_r == "N" else cg
+	var title: String = "[%s] %s %s" % [norm_r, display_group, doc_noun]
+	return {
+		"rarity": norm_r,
+		"class_group": cg,
+		"role_category": r_cat,
+		"display_group": display_group,
+		"doc_noun": doc_noun,
+		"badge_icon": get_class_group_icon(cg),
+		"short_title": "%s %s" % [display_group, doc_noun],
+		"title": title,
+	}
 
 
 func get_skill_slot_rules(rarity: String) -> Dictionary:
@@ -930,6 +1255,45 @@ func get_skill_mana_cost(skill: Dictionary) -> int:
 	return infer_skill_mana_cost(skill)
 
 
+func normalize_obtain_types(raw_val: Variant) -> Array[String]:
+	var out: Array[String] = []
+	if typeof(raw_val) == TYPE_STRING:
+		var s: String = str(raw_val).strip_edges().to_upper()
+		if OBTAIN_TYPES.has(s):
+			out.append(s)
+	elif typeof(raw_val) == TYPE_ARRAY:
+		for item in (raw_val as Array):
+			var s: String = str(item).strip_edges().to_upper()
+			if OBTAIN_TYPES.has(s) and not out.has(s):
+				out.append(s)
+	# 모딩 친화 기본값: 필드가 누락되었거나 비어 있으면 자동으로 ["GACHA"] 적용
+	if out.is_empty():
+		out.append("GACHA")
+	return out
+
+
+func get_hero_obtain_types(hero_or_tpl: Dictionary) -> Array[String]:
+	if hero_or_tpl.is_empty():
+		return ["GACHA"]
+	return normalize_obtain_types(hero_or_tpl.get("obtain_type", null))
+
+
+func hero_has_obtain_type(hero_or_tpl: Dictionary, obtain_type: String) -> bool:
+	var target: String = obtain_type.strip_edges().to_upper()
+	if target.is_empty():
+		return false
+	return get_hero_obtain_types(hero_or_tpl).has(target)
+
+
+func format_obtain_types_korean(hero_or_tpl: Dictionary, detailed: bool = true) -> String:
+	var types: Array[String] = get_hero_obtain_types(hero_or_tpl)
+	var parts: PackedStringArray = []
+	var table: Dictionary = OBTAIN_TYPE_GUIDE_TEXTS if detailed else OBTAIN_TYPE_SHORT_LABELS
+	for ot in types:
+		parts.append(str(table.get(ot, ot)))
+	return " · ".join(parts)
+
+
 func _normalize_hero(raw: Dictionary, file_path: String) -> Dictionary:
 	var fallback_id: String = file_path.get_file().get_basename()
 	var raw_sub: String = str(raw.get("sub_class", raw.get("job_class", ""))).strip_edges()
@@ -976,11 +1340,16 @@ func _normalize_hero(raw: Dictionary, file_path: String) -> Dictionary:
 		atk_type_str = get_default_basic_attack_type(class_group, sub_class)
 
 	var race_id: String = normalize_race_id(raw.get("race", "human"))
+	var obtain_types: Array[String] = normalize_obtain_types(raw.get("obtain_type", null))
+	var deploy_cost_val: int = normalize_deploy_cost(raw.get("deploy_cost", null), rarity)
 
 	return {
 		"id": str(raw.get("id", fallback_id)),
 		"name": str(raw.get("name", "이름 없는 영웅")),
 		"race": race_id,
+		"obtain_type": obtain_types,
+		"deploy_cost": deploy_cost_val,
+		"origin_rarity": rarity,
 		"is_named": is_named_hero,
 		"named_source": named_source,
 		"named_title": str(raw.get("named_title", "")).strip_edges(),
@@ -1089,6 +1458,18 @@ func _normalize_event_option(raw_opt: Variant, default_text: String) -> Dictiona
 	}
 
 
+func _normalize_story_trigger_type(raw_trigger: Variant) -> String:
+	var t_up: String = str(raw_trigger).strip_edges().to_upper()
+	match t_up:
+		"AUTO_DATE":
+			return "DAY_PHASE"
+		"HERO_JOIN":
+			return "HERO_RECRUITED"
+	if STORY_TRIGGER_TYPES.has(t_up):
+		return t_up
+	return "MANUAL"
+
+
 func _normalize_story(raw: Dictionary, file_path: String) -> Dictionary:
 	var fallback_id: String = file_path.get_file().get_basename()
 	var steps_out: Array[Dictionary] = []
@@ -1101,12 +1482,16 @@ func _normalize_story(raw: Dictionary, file_path: String) -> Dictionary:
 		"id": str(raw.get("id", fallback_id)).strip_edges(),
 		"title": str(raw.get("title", "스토리 컷신")),
 		"description": str(raw.get("description", "")),
-		"trigger_type": str(raw.get("trigger_type", "MANUAL")).strip_edges().to_upper(),
+		"trigger_type": _normalize_story_trigger_type(raw.get("trigger_type", "MANUAL")),
 		"trigger_year": int(raw.get("trigger_year", 0)),
 		"trigger_season": str(raw.get("trigger_season", "")).strip_edges().to_upper(),
 		"trigger_day": int(raw.get("trigger_day", 0)),
 		"trigger_phase": str(raw.get("trigger_phase", "")).strip_edges().to_upper(),
 		"trigger_hero_id": str(raw.get("trigger_hero_id", "")).strip_edges(),
+		"trigger_wave": maxi(0, int(raw.get("trigger_wave", 0))),
+		"trigger_dungeon_id": str(raw.get("trigger_dungeon_id", "")).strip_edges(),
+		"trigger_boss_count": maxi(0, int(raw.get("trigger_boss_count", 0))),
+		"require_flag": str(raw.get("require_flag", "")).strip_edges(),
 		"play_once": bool(raw.get("play_once", true)),
 		"priority": int(raw.get("priority", 0)),
 		"steps": steps_out,
@@ -1118,21 +1503,52 @@ func get_story(story_id: String) -> Dictionary:
 	return story_map.get(story_id, {})
 
 
+func extract_story_recruit_hero_ids(story: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var raw_steps: Variant = story.get("steps", [])
+	if typeof(raw_steps) != TYPE_ARRAY:
+		return out
+	for st in (raw_steps as Array):
+		if typeof(st) != TYPE_DICTIONARY:
+			continue
+		var st_d: Dictionary = st
+		var hid: String = str(st_d.get("recruit_hero_id", "")).strip_edges()
+		if not hid.is_empty() and not out.has(hid):
+			out.append(hid)
+		var raw_opts: Variant = st_d.get("options", [])
+		if typeof(raw_opts) == TYPE_ARRAY:
+			for opt in (raw_opts as Array):
+				if typeof(opt) != TYPE_DICTIONARY:
+					continue
+				var ohid: String = str((opt as Dictionary).get("recruit_hero_id", "")).strip_edges()
+				if not ohid.is_empty() and not out.has(ohid):
+					out.append(ohid)
+	return out
+
+
 func get_matching_stories(
 	trigger_type: String,
 	year: int = 0,
 	season_key: String = "",
 	day_of_month: int = 0,
 	phase_name: String = "",
-	hero_id: String = ""
+	hero_id: String = "",
+	wave_num: int = 0,
+	dungeon_id: String = "",
+	boss_count: int = 0
 ) -> Array[Dictionary]:
-	var t_up: String = trigger_type.strip_edges().to_upper()
+	var t_up: String = _normalize_story_trigger_type(trigger_type)
 	var s_up: String = season_key.strip_edges().to_upper()
 	var p_up: String = phase_name.strip_edges().to_upper()
+	var d_clean: String = dungeon_id.strip_edges()
 	var out: Array[Dictionary] = []
 	for st in stories:
 		if str(st.get("trigger_type", "")) != t_up:
 			continue
+		var req_flag: String = str(st.get("require_flag", "")).strip_edges()
+		if not req_flag.is_empty():
+			if GlobalData == null or not bool(GlobalData.get_story_flag(req_flag, false)):
+				continue
 		var ty: int = int(st.get("trigger_year", 0))
 		if ty > 0 and year > 0 and ty != year:
 			continue
@@ -1148,6 +1564,15 @@ func get_matching_stories(
 		var th: String = str(st.get("trigger_hero_id", ""))
 		if not th.is_empty() and th != hero_id:
 			continue
+		var tw: int = int(st.get("trigger_wave", 0))
+		if tw > 0 and wave_num != tw:
+			continue
+		var tdun: String = str(st.get("trigger_dungeon_id", "")).strip_edges()
+		if not tdun.is_empty() and tdun != d_clean:
+			continue
+		var tbc: int = int(st.get("trigger_boss_count", 0))
+		if tbc > 0 and boss_count < tbc:
+			continue
 		out.append(st)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return int(a.get("priority", 0)) > int(b.get("priority", 0))
@@ -1157,19 +1582,26 @@ func get_matching_stories(
 
 func save_story(story_data: Dictionary, existing_file_path: String = "") -> String:
 	ensure_data_directories()
-	var target_path: String = existing_file_path
+	var target_path: String = _resolve_writable_entry_path(existing_file_path, SUBDIR_STORIES)
 	if target_path.is_empty():
 		target_path = _generate_unique_json_path(get_stories_dir_path(), "story", str(story_data.get("title", "")))
+	var sid: String = str(story_data.get("id", "")).strip_edges()
+	if sid.is_empty():
+		sid = target_path.get_file().get_basename()
 	var payload: Dictionary = {
-		"id": str(story_data.get("id", target_path.get_file().get_basename())).strip_edges(),
+		"id": sid,
 		"title": str(story_data.get("title", "스토리")),
 		"description": str(story_data.get("description", "")),
-		"trigger_type": str(story_data.get("trigger_type", "MANUAL")).strip_edges().to_upper(),
+		"trigger_type": _normalize_story_trigger_type(story_data.get("trigger_type", "MANUAL")),
 		"trigger_year": int(story_data.get("trigger_year", 0)),
 		"trigger_season": str(story_data.get("trigger_season", "")).strip_edges().to_upper(),
 		"trigger_day": int(story_data.get("trigger_day", 0)),
 		"trigger_phase": str(story_data.get("trigger_phase", "")).strip_edges().to_upper(),
 		"trigger_hero_id": str(story_data.get("trigger_hero_id", "")).strip_edges(),
+		"trigger_wave": maxi(0, int(story_data.get("trigger_wave", 0))),
+		"trigger_dungeon_id": str(story_data.get("trigger_dungeon_id", "")).strip_edges(),
+		"trigger_boss_count": maxi(0, int(story_data.get("trigger_boss_count", 0))),
+		"require_flag": str(story_data.get("require_flag", "")).strip_edges(),
 		"play_once": bool(story_data.get("play_once", true)),
 		"priority": int(story_data.get("priority", 0)),
 		"steps": story_data.get("steps", []),
@@ -1196,7 +1628,7 @@ func _normalize_deltas(raw_deltas: Variant) -> Dictionary:
 ## 영웅 데이터를 지정된 JSON 파일(없으면 새 파일 생성)로 저장합니다.
 func save_hero(hero_data: Dictionary, existing_file_path: String = "") -> String:
 	ensure_data_directories()
-	var target_path: String = existing_file_path
+	var target_path: String = _resolve_writable_entry_path(existing_file_path, SUBDIR_HEROES)
 	if target_path.is_empty():
 		target_path = _generate_unique_json_path(get_heroes_dir_path(), "hero", str(hero_data.get("name", "")))
 
@@ -1238,9 +1670,14 @@ func save_hero(hero_data: Dictionary, existing_file_path: String = "") -> String
 	if not (atk_type_save in ["AD", "AP"]):
 		atk_type_save = get_default_basic_attack_type(cg_save, sub_save)
 
+	var deploy_cost_save: int = normalize_deploy_cost(hero_data.get("deploy_cost", null), rarity)
+
 	var payload: Dictionary = {
 		"id": target_path.get_file().get_basename(),
 		"name": str(hero_data.get("name", "")),
+		"race": normalize_race_id(hero_data.get("race", "human")),
+		"obtain_type": normalize_obtain_types(hero_data.get("obtain_type", null)),
+		"deploy_cost": deploy_cost_save,
 		"is_named": is_named_hero,
 		"named_source": named_source,
 		"named_title": str(hero_data.get("named_title", "")).strip_edges(),
@@ -1306,7 +1743,7 @@ func _serialize_event_option(raw_opt: Dictionary) -> Dictionary:
 ## 정책 이벤트 데이터를 지정된 JSON 파일(없으면 새 파일 생성)로 저장합니다.
 func save_event(event_data: Dictionary, existing_file_path: String = "") -> String:
 	ensure_data_directories()
-	var target_path: String = existing_file_path
+	var target_path: String = _resolve_writable_entry_path(existing_file_path, SUBDIR_EVENTS)
 	if target_path.is_empty():
 		target_path = _generate_unique_json_path(get_events_dir_path(), "event", str(event_data.get("title", "")))
 
@@ -1319,8 +1756,16 @@ func save_event(event_data: Dictionary, existing_file_path: String = "") -> Stri
 	var min_s: int = clampi(int(event_data.get("min_stage", 1)), 1, 6)
 	var max_s: int = clampi(int(event_data.get("max_stage", 6)), min_s, 6)
 
+	var ev_id: String = target_path.get_file().get_basename()
+	var illus_path: String = str(event_data.get("illustration_path", "")).strip_edges()
+	if not event_data.has("illustration_path") and not existing_file_path.is_empty():
+		for ex_ev in events:
+			if str(ex_ev.get("_file_path", "")) == existing_file_path or str(ex_ev.get("id", "")) == ev_id:
+				illus_path = str(ex_ev.get("illustration_path", "")).strip_edges()
+				break
+
 	var payload: Dictionary = {
-		"id": target_path.get_file().get_basename(),
+		"id": ev_id,
 		"title": str(event_data.get("title", "")),
 		"description": str(event_data.get("description", "")),
 		"event_category": cat,
@@ -1328,6 +1773,7 @@ func save_event(event_data: Dictionary, existing_file_path: String = "") -> Stri
 		"max_stage": max_s,
 		"once": bool(event_data.get("once", false)),
 		"story_id": str(event_data.get("story_id", "")).strip_edges(),
+		"illustration_path": illus_path,
 		"option_a": _serialize_event_option(opt_a),
 		"option_b": _serialize_event_option(opt_b),
 	}
@@ -1341,7 +1787,12 @@ func save_event(event_data: Dictionary, existing_file_path: String = "") -> Stri
 
 
 func delete_data_file(file_path: String) -> bool:
-	if file_path.is_empty() or not FileAccess.file_exists(file_path):
+	if file_path.is_empty():
+		return false
+	if file_path.begins_with("res://") and not OS.has_feature("editor"):
+		push_warning("DataManager: 내장 PCK 폴백 파일은 삭제할 수 없습니다 -> %s" % file_path)
+		return false
+	if not FileAccess.file_exists(file_path):
 		return false
 	var err: Error = DirAccess.remove_absolute(file_path)
 	if err == OK:
@@ -1395,20 +1846,10 @@ func load_skills() -> void:
 	skills.clear()
 	skill_map.clear()
 
-	var path: String = get_skills_file_path()
-	if not FileAccess.file_exists(path):
+	var data: Dictionary = _load_json_dict_with_fallback(SKILLS_FILE, "skills")
+	if data.is_empty():
 		return
 
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return
-
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		push_warning("DataManager: skills.json 파싱 실패 -> %s" % path)
-		return
-
-	var data: Dictionary = parsed
 	var raw_skills: Variant = data.get("skills", [])
 	if typeof(raw_skills) != TYPE_ARRAY:
 		return
@@ -1444,6 +1885,7 @@ func _normalize_skill(raw: Dictionary) -> Dictionary:
 	var dmg_type: String = infer_skill_damage_type(raw)
 	var m_cost: int = infer_skill_mana_cost(raw)
 	var req_apt: Dictionary = normalize_required_aptitudes(raw.get("required_aptitudes", {}))
+	var is_pas: bool = bool(raw.get("is_passive", false))
 	return {
 		"id": s_id,
 		"name": str(raw.get("name", "이름 없는 스킬")),
@@ -1451,6 +1893,7 @@ func _normalize_skill(raw: Dictionary) -> Dictionary:
 		"cooldown": maxi(0, int(raw.get("cooldown", 1))),
 		"damage_type": dmg_type,
 		"mana_cost": m_cost,
+		"is_passive": is_pas,
 		"required_aptitudes": req_apt,
 		"effects": clean_effects,
 	}
@@ -1472,6 +1915,8 @@ func save_skill(skill_data: Dictionary, existing_skill_id: String = "") -> Strin
 			target_id = "%s_%d" % [base_id, suffix]
 			suffix += 1
 
+	var prev_sk: Dictionary = skill_map.get(target_id, {})
+	var is_pas_save: bool = bool(skill_data.get("is_passive", prev_sk.get("is_passive", false)))
 	var clean_skill: Dictionary = _normalize_skill({
 		"id": target_id,
 		"name": skill_data.get("name", ""),
@@ -1479,6 +1924,7 @@ func save_skill(skill_data: Dictionary, existing_skill_id: String = "") -> Strin
 		"cooldown": skill_data.get("cooldown", 1),
 		"damage_type": skill_data.get("damage_type", "AD"),
 		"mana_cost": skill_data.get("mana_cost", 20),
+		"is_passive": is_pas_save,
 		"required_aptitudes": skill_data.get("required_aptitudes", {}),
 		"effects": skill_data.get("effects", []),
 	})
@@ -1516,16 +1962,18 @@ func delete_skill(skill_id: String) -> bool:
 func _write_skills_file() -> bool:
 	var serialized_skills: Array = []
 	for s in skills:
-		serialized_skills.append({
-			"id": s["id"],
-			"name": s["name"],
-			"description": s["description"],
-			"cooldown": s["cooldown"],
-			"damage_type": s.get("damage_type", "AD"),
+		var row: Dictionary = {
+			"id": str(s.get("id", "")),
+			"name": str(s.get("name", "")),
+			"description": str(s.get("description", "")),
+			"cooldown": int(s.get("cooldown", 0)),
+			"damage_type": str(s.get("damage_type", "AD")),
 			"mana_cost": int(s.get("mana_cost", 0)),
+			"is_passive": bool(s.get("is_passive", false)),
 			"required_aptitudes": s.get("required_aptitudes", {}),
-			"effects": s["effects"],
-		})
+			"effects": s.get("effects", []),
+		}
+		serialized_skills.append(row)
 	var payload: Dictionary = {
 		"version": 1,
 		"skills": serialized_skills,
@@ -1544,20 +1992,10 @@ func load_equipments() -> void:
 	equipments.clear()
 	equipment_map.clear()
 
-	var path: String = get_equipments_file_path()
-	if not FileAccess.file_exists(path):
+	var data: Dictionary = _load_json_dict_with_fallback(EQUIPMENTS_FILE, "equipments")
+	if data.is_empty():
 		return
 
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return
-
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		push_warning("DataManager: equipments.json 파싱 실패 -> %s" % path)
-		return
-
-	var data: Dictionary = parsed
 	var raw_list: Variant = data.get("equipments", [])
 	if typeof(raw_list) != TYPE_ARRAY:
 		return
@@ -1651,6 +2089,115 @@ func get_hero_template(hero_id: String) -> Dictionary:
 	return {}
 
 
+## N/R 병종 원형(archetype_id)으로부터 절차적 랜덤 용병 개체 템플릿을 생성합니다.
+## - 무작위 이름/수식어 + 종족(races.json 가중치) + 기질(N: 0~1, R: 1~2) + 초기 스킬 + 스탯 편차(-8% ~ +12%)
+func generate_random_mercenary(archetype_id: String, exclude_names: Array[String] = []) -> Dictionary:
+	var base_tpl: Dictionary = get_hero_template(archetype_id.strip_edges())
+	if base_tpl.is_empty():
+		return {}
+
+	var rarity: String = normalize_rarity(base_tpl.get("rarity", "N"))
+	if bool(base_tpl.get("is_named", false)) or not is_archetype_rarity(rarity):
+		return base_tpl.duplicate(true)
+
+	var out: Dictionary = base_tpl.duplicate(true)
+	var hier: Dictionary = normalize_class_hierarchy(
+		str(out.get("class_group", "")),
+		str(out.get("sub_class", out.get("job_class", ""))),
+		str(out.get("role_category", ""))
+	)
+	var role_category: String = str(hier["role_category"])
+	var class_group: String = str(hier["class_group"])
+	var sub_class: String = str(hier["sub_class"])
+	out["role_category"] = role_category
+	out["class_group"] = class_group
+	out["sub_class"] = sub_class
+	out["job_class"] = sub_class
+	out["origin_rarity"] = rarity
+	out["deploy_cost"] = normalize_deploy_cost(out.get("deploy_cost", null), rarity)
+	out["is_procedural_mercenary"] = true
+	out["archetype_id"] = str(base_tpl.get("id", archetype_id))
+	out["archetype_name"] = str(base_tpl.get("name", sub_class))
+
+	# 1) 무작위 이름 + 수식어 생성
+	var given: String = GlobalData.roll_non_named_hero_name(exclude_names) if GlobalData != null else "용병"
+	var full_name: String = given
+	if rarity == "N":
+		if randf() < 0.60 and not MERCENARY_N_PREFIXES.is_empty():
+			var pfx_n: String = MERCENARY_N_PREFIXES[randi() % MERCENARY_N_PREFIXES.size()]
+			full_name = "%s %s" % [pfx_n, given]
+	else:
+		var r_pfxs: Array = MERCENARY_R_PREFIXES_BY_GROUP.get(class_group, MERCENARY_N_PREFIXES)
+		if not r_pfxs.is_empty():
+			var pfx_r: String = str(r_pfxs[randi() % r_pfxs.size()])
+			full_name = "%s %s" % [pfx_r, given]
+	out["given_name"] = full_name
+	out["name"] = full_name
+
+	# 2) 종족 (races.json class_group_weights 기반 가중치 추첨)
+	out["race"] = roll_random_race_for_class_group(class_group, str(base_tpl.get("race", "human")))
+
+	# 3) 기질 추첨 (N: 0~1개 / R: 1~2개)
+	var rolled_temps: Array[String] = []
+	var temp_count: int = (1 if randf() < 0.60 else 0) if rarity == "N" else (2 if randf() < 0.45 else 1)
+	var pos_chance: float = 0.05 if rarity == "N" else 0.12
+	if GlobalData != null:
+		for _i in range(temp_count):
+			var cat_pick: String = "POSITIVE" if randf() < pos_chance else "MIXED"
+			var tid: String = GlobalData.roll_random_temperament_id(cat_pick, rolled_temps)
+			if not tid.is_empty() and not rolled_temps.has(tid):
+				rolled_temps.append(tid)
+	out["temperaments"] = rolled_temps
+	out["lock_general_temperaments"] = false
+	out["fixed_temperaments"] = []
+
+	# 4) 초기 스킬 (N/R 액티브1 슬롯 규칙 기반)
+	var slots: Dictionary = get_skill_slot_rules(rarity)
+	if bool(slots.get("active1", true)):
+		var base_s1: String = str(base_tpl.get("skill_id", "")).strip_edges()
+		var keep_base: bool = (rarity == "R" and not base_s1.is_empty() and randf() < 0.50)
+		if keep_base:
+			out["skill_id"] = base_s1
+		elif GlobalData != null:
+			var rolled_s1: String = GlobalData.roll_random_active1_skill(class_group, role_category)
+			out["skill_id"] = rolled_s1 if not rolled_s1.is_empty() else base_s1
+		out["skill1_locked"] = true
+	else:
+		out["skill_id"] = ""
+
+	# 5) 개체 스탯 편차 (-8% ~ +12%)
+	var stat_mults: Array[float] = []
+	var roll_stat := func(base_v: int, min_v: int) -> int:
+		var m: float = randf_range(0.92, 1.12)
+		stat_mults.append(m)
+		return maxi(min_v, roundi(float(base_v) * m))
+
+	out["max_hp"] = roll_stat.call(int(base_tpl.get("max_hp", 50)), 10)
+	out["ad"] = roll_stat.call(int(base_tpl.get("ad", 12)), 1)
+	out["ap"] = roll_stat.call(int(base_tpl.get("ap", 8)), 1)
+	out["atk"] = maxi(int(out["ad"]), int(out["ap"]))
+	out["def"] = roll_stat.call(int(base_tpl.get("def", 8)), 1)
+	out["max_mana"] = roll_stat.call(int(base_tpl.get("max_mana", 80)), 20)
+	var base_heal: int = int(base_tpl.get("heal_power", 0))
+	if base_heal > 0:
+		out["heal_power"] = roll_stat.call(base_heal, 1)
+	var base_spd: int = int(base_tpl.get("speed", 10))
+	out["speed"] = clampi(base_spd + randi_range(-1, 1), 4, 20)
+
+	# 적성치 소폭 개체 편차 (-4 ~ +7)
+	var apt_map: Dictionary = normalize_aptitudes_dict(base_tpl.get("aptitudes", {}), class_group, sub_class, rarity)
+	for ak in APTITUDE_KEYS:
+		apt_map[ak] = clampi(int(apt_map.get(ak, 25)) + randi_range(-4, 7), 0, 100)
+	out["aptitudes"] = apt_map
+
+	var mult_sum: float = 0.0
+	for m in stat_mults:
+		mult_sum += m
+	var avg_mult: float = mult_sum / float(maxi(1, stat_mults.size()))
+	out["stat_variance_pct"] = roundi((avg_mult - 1.0) * 100.0)
+	return out
+
+
 func get_equipment(equip_id: String) -> Dictionary:
 	return equipment_map.get(equip_id, {})
 
@@ -1667,6 +2214,8 @@ func save_equipment(equip_data: Dictionary, existing_equip_id: String = "") -> S
 			target_id = "%s_%d" % [base_id, suffix]
 			suffix += 1
 
+	var prev_eq: Dictionary = equipment_map.get(target_id, {})
+	var eq_icon_path: String = str(equip_data.get("icon_path", prev_eq.get("icon_path", ""))).strip_edges()
 	var clean_eq: Dictionary = _normalize_equipment({
 		"id": target_id,
 		"name": equip_data.get("name", ""),
@@ -1681,6 +2230,7 @@ func save_equipment(equip_data: Dictionary, existing_equip_id: String = "") -> S
 		"stat_bonuses": equip_data.get("stat_bonuses", {}),
 		"passive_skill_id": equip_data.get("passive_skill_id", ""),
 		"resonance_skill_id": equip_data.get("resonance_skill_id", ""),
+		"icon_path": eq_icon_path,
 	})
 
 	var replaced: bool = false
@@ -1716,21 +2266,25 @@ func delete_equipment(equip_id: String) -> bool:
 func _write_equipments_file() -> bool:
 	var serialized: Array = []
 	for eq in equipments:
-		serialized.append({
-			"id": eq["id"],
-			"name": eq["name"],
-			"description": eq["description"],
-			"rarity": eq["rarity"],
-			"slot_type": eq["slot_type"],
-			"is_named": eq["is_named"],
+		var row: Dictionary = {
+			"id": str(eq.get("id", "")),
+			"name": str(eq.get("name", "")),
+			"description": str(eq.get("description", "")),
+			"rarity": str(eq.get("rarity", "N")),
+			"slot_type": str(eq.get("slot_type", "WEAPON")),
+			"is_named": bool(eq.get("is_named", false)),
 			"craftable_in_blacksmith": bool(eq.get("craftable_in_blacksmith", not bool(eq.get("is_named", false)))),
-			"named_title": eq["named_title"],
-			"allowed_classes": eq["allowed_classes"],
-			"exclusive_hero_id": eq["exclusive_hero_id"],
-			"stat_bonuses": eq["stat_bonuses"],
-			"passive_skill_id": eq["passive_skill_id"],
-			"resonance_skill_id": eq["resonance_skill_id"],
-		})
+			"named_title": str(eq.get("named_title", "")),
+			"allowed_classes": eq.get("allowed_classes", ["ALL"]),
+			"exclusive_hero_id": str(eq.get("exclusive_hero_id", "")),
+			"stat_bonuses": eq.get("stat_bonuses", {}),
+			"passive_skill_id": str(eq.get("passive_skill_id", "")),
+			"resonance_skill_id": str(eq.get("resonance_skill_id", "")),
+		}
+		var icp: String = str(eq.get("icon_path", "")).strip_edges()
+		if not icp.is_empty():
+			row["icon_path"] = icp
+		serialized.append(row)
 	var payload: Dictionary = {
 		"version": 1,
 		"equipments": serialized,
@@ -1754,25 +2308,17 @@ func load_classes() -> void:
 		class_groups.append(def_g)
 		class_group_map[cg_id] = def_g
 
-	var path: String = get_classes_file_path()
-	if not FileAccess.file_exists(path):
+	var data: Dictionary = _load_json_dict_with_fallback(CLASSES_FILE, "classes")
+	if data.is_empty():
 		return
 
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return
-
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-
-	var raw_prom: Variant = (parsed as Dictionary).get("promotion_min_levels", {})
+	var raw_prom: Variant = data.get("promotion_min_levels", {})
 	if typeof(raw_prom) == TYPE_DICTIONARY:
 		for rk in ["N", "R", "SR"]:
 			if (raw_prom as Dictionary).has(rk):
 				promotion_min_levels[rk] = clampi(int((raw_prom as Dictionary)[rk]), 1, 99)
 
-	var raw_groups: Variant = (parsed as Dictionary).get("class_groups", [])
+	var raw_groups: Variant = data.get("class_groups", [])
 	if typeof(raw_groups) == TYPE_ARRAY and not (raw_groups as Array).is_empty():
 		class_groups.clear()
 		class_group_map.clear()
@@ -1792,7 +2338,7 @@ func load_classes() -> void:
 			class_groups.append(norm_g)
 			class_group_map[gid] = norm_g
 
-	var raw_list: Variant = (parsed as Dictionary).get("classes", [])
+	var raw_list: Variant = data.get("classes", [])
 	if typeof(raw_list) != TYPE_ARRAY:
 		return
 
@@ -1962,19 +2508,11 @@ func load_dungeons() -> void:
 	dungeons.clear()
 	dungeon_map.clear()
 
-	var path: String = get_dungeons_file_path()
-	if not FileAccess.file_exists(path):
+	var data: Dictionary = _load_json_dict_with_fallback(DUNGEONS_FILE, "dungeons")
+	if data.is_empty():
 		return
 
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return
-
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-
-	var raw_list: Variant = (parsed as Dictionary).get("dungeons", [])
+	var raw_list: Variant = data.get("dungeons", [])
 	if typeof(raw_list) != TYPE_ARRAY:
 		return
 
@@ -2002,14 +2540,31 @@ func _normalize_dungeon(raw: Dictionary) -> Dictionary:
 			if not s_id.is_empty() and not drops.has(s_id):
 				drops.append(s_id)
 
+	var seasons: Array[String] = []
+	var raw_seasons: Variant = raw.get("preferred_seasons", [])
+	if typeof(raw_seasons) == TYPE_ARRAY:
+		for sk in raw_seasons:
+			var s_up: String = str(sk).strip_edges().to_upper()
+			if s_up in ["SPRING", "SUMMER", "AUTUMN", "WINTER"] and not seasons.has(s_up):
+				seasons.append(s_up)
+	if seasons.is_empty():
+		seasons = ["SPRING", "SUMMER", "AUTUMN", "WINTER"]
+
+	var min_s: int = clampi(int(raw.get("min_stage", 1)), 1, 99)
+	var max_s: int = clampi(int(raw.get("max_stage", 99)), min_s, 99)
+
 	return {
 		"id": d_id,
 		"name": str(raw.get("name", "이름 없는 던전")),
 		"description": str(raw.get("description", "")),
 		"dungeon_type": d_type,
+		"min_stage": min_s,
+		"max_stage": max_s,
+		"preferred_seasons": seasons,
+		"feature_tag": str(raw.get("feature_tag", "")).strip_edges(),
 		"grid_width": clampi(int(raw.get("grid_width", 19)), 5, 29),
 		"grid_height": clampi(int(raw.get("grid_height", 13)), 4, 21),
-		"depth": clampi(int(raw.get("depth", 5)), 3, 8),
+		"depth": clampi(int(raw.get("depth", 5)), 1, 8),
 		"difficulty_bonus": maxf(0.0, float(raw.get("difficulty_bonus", 0.0))),
 		"drop_equipment_ids": drops,
 	}
@@ -2044,8 +2599,12 @@ func save_dungeon(dungeon_data: Dictionary, existing_id: String = "") -> String:
 		"name": dungeon_data.get("name", ""),
 		"description": dungeon_data.get("description", ""),
 		"dungeon_type": dungeon_data.get("dungeon_type", "FIELD_GRID"),
-		"grid_width": dungeon_data.get("grid_width", 7),
-		"grid_height": dungeon_data.get("grid_height", 5),
+		"min_stage": dungeon_data.get("min_stage", 1),
+		"max_stage": dungeon_data.get("max_stage", 99),
+		"preferred_seasons": dungeon_data.get("preferred_seasons", ["SPRING", "SUMMER", "AUTUMN", "WINTER"]),
+		"feature_tag": dungeon_data.get("feature_tag", ""),
+		"grid_width": dungeon_data.get("grid_width", 19),
+		"grid_height": dungeon_data.get("grid_height", 13),
 		"depth": dungeon_data.get("depth", 5),
 		"difficulty_bonus": dungeon_data.get("difficulty_bonus", 0.0),
 		"drop_equipment_ids": dungeon_data.get("drop_equipment_ids", []),
@@ -2089,6 +2648,10 @@ func _write_dungeons_file() -> bool:
 			"name": d["name"],
 			"description": d["description"],
 			"dungeon_type": d["dungeon_type"],
+			"min_stage": int(d.get("min_stage", 1)),
+			"max_stage": int(d.get("max_stage", 99)),
+			"preferred_seasons": d.get("preferred_seasons", ["SPRING", "SUMMER", "AUTUMN", "WINTER"]),
+			"feature_tag": str(d.get("feature_tag", "")),
 			"grid_width": d["grid_width"],
 			"grid_height": d["grid_height"],
 			"depth": d["depth"],
@@ -2104,19 +2667,11 @@ func _write_dungeons_file() -> bool:
 func load_dungeon_events() -> void:
 	dungeon_events.clear()
 
-	var path: String = get_dungeon_events_file_path()
-	if not FileAccess.file_exists(path):
+	var data: Dictionary = _load_json_dict_with_fallback(DUNGEON_EVENTS_FILE, "events")
+	if data.is_empty():
 		return
 
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return
-
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-
-	var raw_list: Variant = (parsed as Dictionary).get("events", [])
+	var raw_list: Variant = data.get("events", [])
 	if typeof(raw_list) != TYPE_ARRAY:
 		return
 
@@ -2265,19 +2820,11 @@ func load_enemies() -> void:
 	enemies.clear()
 	enemy_map.clear()
 
-	var path: String = get_enemies_file_path()
-	if not FileAccess.file_exists(path):
+	var data: Dictionary = _load_json_dict_with_fallback(ENEMIES_FILE, "enemies")
+	if data.is_empty():
 		return
 
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return
-
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-
-	var raw_list: Variant = (parsed as Dictionary).get("enemies", [])
+	var raw_list: Variant = data.get("enemies", [])
 	if typeof(raw_list) != TYPE_ARRAY:
 		return
 
@@ -2378,6 +2925,7 @@ func _normalize_enemy(raw: Dictionary) -> Dictionary:
 		"active_skill_ids": a_skills,
 		"allowed_seasons": seasons_out,
 		"sprite_path": str(raw.get("sprite_path", "")).strip_edges(),
+		"base_enemy_id": str(raw.get("base_enemy_id", "")).strip_edges(),
 		"tint_color": str(raw.get("tint_color", "")).strip_edges(),
 		"palette_swapped": bool(raw.get("palette_swapped", false)),
 		"min_difficulty": min_d,
@@ -2581,6 +3129,9 @@ func save_enemy(enemy_data: Dictionary, existing_id: String = "") -> String:
 			target_id = "%s_%d" % [base_id, suffix]
 			suffix += 1
 
+	var prev_en: Dictionary = enemy_map.get(target_id, {})
+	var en_sprite_path: String = str(enemy_data.get("sprite_path", prev_en.get("sprite_path", ""))).strip_edges()
+	var en_base_id: String = str(enemy_data.get("base_enemy_id", prev_en.get("base_enemy_id", ""))).strip_edges()
 	var clean := _normalize_enemy({
 		"id": target_id,
 		"name": enemy_data.get("name", ""),
@@ -2601,6 +3152,8 @@ func save_enemy(enemy_data: Dictionary, existing_id: String = "") -> String:
 		"passive_skill_ids": enemy_data.get("passive_skill_ids", []),
 		"active_skill_ids": enemy_data.get("active_skill_ids", []),
 		"allowed_seasons": enemy_data.get("allowed_seasons", ["ALL"]),
+		"sprite_path": en_sprite_path,
+		"base_enemy_id": en_base_id,
 		"tint_color": enemy_data.get("tint_color", ""),
 		"palette_swapped": bool(enemy_data.get("palette_swapped", false)),
 		"min_difficulty": float(enemy_data.get("min_difficulty", 1.0)),
@@ -2640,31 +3193,38 @@ func delete_enemy(enemy_id: String) -> bool:
 func _write_enemies_file() -> bool:
 	var serialized: Array = []
 	for e in enemies:
-		serialized.append({
-			"id": e["id"],
-			"name": e["name"],
-			"description": e["description"],
-			"category": e.get("category", "MONSTER"),
-			"archetype": e.get("archetype", "SWARMER"),
-			"faction_group": e.get("faction_group", "MONSTER"),
-			"element": e["element"],
-			"enemy_type": e["enemy_type"],
-			"max_hp": e["max_hp"],
-			"ad": e.get("ad", e["atk"]),
-			"ap": e.get("ap", e["atk"]),
-			"atk": e["atk"],
-			"damage_type": e.get("damage_type", "AD"),
-			"def": e["def"],
-			"speed": e["speed"],
-			"attack_interval": e["attack_interval"],
-			"passive_skill_ids": e["passive_skill_ids"],
-			"active_skill_ids": e["active_skill_ids"],
-			"allowed_seasons": e["allowed_seasons"],
-			"tint_color": e.get("tint_color", ""),
+		var row: Dictionary = {
+			"id": str(e.get("id", "")),
+			"name": str(e.get("name", "")),
+			"description": str(e.get("description", "")),
+			"category": str(e.get("category", "MONSTER")),
+			"archetype": str(e.get("archetype", "SWARMER")),
+			"faction_group": str(e.get("faction_group", "MONSTER")),
+			"element": str(e.get("element", "FIRE")),
+			"enemy_type": str(e.get("enemy_type", "NORMAL")),
+			"max_hp": int(e.get("max_hp", 50)),
+			"ad": int(e.get("ad", e.get("atk", 12))),
+			"ap": int(e.get("ap", e.get("atk", 12))),
+			"atk": int(e.get("atk", 12)),
+			"damage_type": str(e.get("damage_type", "AD")),
+			"def": int(e.get("def", 6)),
+			"speed": int(e.get("speed", 12)),
+			"attack_interval": float(e.get("attack_interval", 1.0)),
+			"passive_skill_ids": e.get("passive_skill_ids", []),
+			"active_skill_ids": e.get("active_skill_ids", []),
+			"allowed_seasons": e.get("allowed_seasons", ["ALL"]),
+			"tint_color": str(e.get("tint_color", "")),
 			"palette_swapped": bool(e.get("palette_swapped", false)),
 			"min_difficulty": float(e.get("min_difficulty", 1.0)),
 			"max_difficulty": float(e.get("max_difficulty", 99.0)),
-		})
+		}
+		var sp: String = str(e.get("sprite_path", "")).strip_edges()
+		if not sp.is_empty():
+			row["sprite_path"] = sp
+		var bid: String = str(e.get("base_enemy_id", "")).strip_edges()
+		if not bid.is_empty():
+			row["base_enemy_id"] = bid
+		serialized.append(row)
 	return _write_json_file(get_enemies_file_path(), {"version": 2, "enemies": serialized})
 
 
@@ -2736,19 +3296,11 @@ func load_towers() -> void:
 	towers.clear()
 	tower_map.clear()
 
-	var path: String = get_towers_file_path()
-	if not FileAccess.file_exists(path):
+	var data: Dictionary = _load_json_dict_with_fallback(TOWERS_FILE, "towers")
+	if data.is_empty():
 		return
 
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return
-
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-
-	var raw_list: Variant = (parsed as Dictionary).get("towers", [])
+	var raw_list: Variant = data.get("towers", [])
 	if typeof(raw_list) != TYPE_ARRAY:
 		return
 
@@ -2811,6 +3363,8 @@ func save_tower(tower_data: Dictionary, existing_id: String = "") -> String:
 			target_id = "%s_%d" % [base_id, suffix]
 			suffix += 1
 
+	var prev_tw: Dictionary = tower_map.get(target_id, {})
+	var tw_sprite_path: String = str(tower_data.get("sprite_path", prev_tw.get("sprite_path", ""))).strip_edges()
 	var clean := _normalize_tower({
 		"id": target_id,
 		"name": tower_data.get("name", ""),
@@ -2825,6 +3379,7 @@ func save_tower(tower_data: Dictionary, existing_id: String = "") -> String:
 		"support_shield": tower_data.get("support_shield", 0),
 		"wall_repair": tower_data.get("wall_repair", 0),
 		"build_cost": tower_data.get("build_cost", {"wood": 0, "stone": 0, "materials": 20, "gold": 30}),
+		"sprite_path": tw_sprite_path,
 	})
 
 	var replaced: bool = false
@@ -2861,17 +3416,20 @@ func _write_towers_file() -> bool:
 	var serialized: Array = []
 	for t in towers:
 		var row: Dictionary = {
-			"id": t["id"],
-			"name": t["name"],
-			"description": t["description"],
-			"element": t["element"],
-			"tower_role": t.get("tower_role", "ATTACK"),
-			"atk": t["atk"],
-			"attack_interval": t["attack_interval"],
-			"target_scope": t["target_scope"],
-			"on_hit_effect_id": t["on_hit_effect_id"],
-			"build_cost": t["build_cost"],
+			"id": str(t.get("id", "")),
+			"name": str(t.get("name", "")),
+			"description": str(t.get("description", "")),
+			"element": str(t.get("element", "FIRE")),
+			"tower_role": str(t.get("tower_role", "ATTACK")),
+			"atk": int(t.get("atk", 20)),
+			"attack_interval": float(t.get("attack_interval", 1.5)),
+			"target_scope": str(t.get("target_scope", "SINGLE_FRONT")),
+			"on_hit_effect_id": str(t.get("on_hit_effect_id", "")),
+			"build_cost": t.get("build_cost", {}),
 		}
+		var tsp: String = str(t.get("sprite_path", "")).strip_edges()
+		if not tsp.is_empty():
+			row["sprite_path"] = tsp
 		if int(t.get("support_heal", 0)) > 0:
 			row["support_heal"] = int(t["support_heal"])
 		if int(t.get("support_shield", 0)) > 0:
@@ -2893,16 +3451,10 @@ func load_researches() -> void:
 	researches.clear()
 	research_map.clear()
 
-	var path: String = get_research_file_path()
-	if not FileAccess.file_exists(path):
+	var data: Dictionary = _load_json_dict_with_fallback(RESEARCH_FILE, "researches")
+	if data.is_empty():
 		return
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-	var raw_list: Variant = (parsed as Dictionary).get("researches", [])
+	var raw_list: Variant = data.get("researches", [])
 	if typeof(raw_list) != TYPE_ARRAY:
 		return
 	for item in raw_list:
@@ -2932,7 +3484,7 @@ func _normalize_research(raw: Dictionary) -> Dictionary:
 	var raw_pb: Variant = raw.get("passive_bonuses", {})
 	var pb_in: Dictionary = raw_pb if typeof(raw_pb) == TYPE_DICTIONARY else {}
 	var clean_pb: Dictionary = {}
-	for k in ["farm_yield_bonus", "mill_yield_bonus", "tower_atk_bonus", "tower_haste_bonus", "wall_auto_repair", "dungeon_vision_bonus", "fatigue_reduce_bonus", "max_mana_pct_bonus", "mana_regen_bonus"]:
+	for k in ["farm_yield_bonus", "mill_yield_bonus", "tower_atk_bonus", "tower_haste_bonus", "wall_auto_repair", "dungeon_vision_bonus", "fatigue_reduce_bonus", "max_mana_pct_bonus", "mana_regen_bonus", "deploy_cost_bonus"]:
 		if pb_in.has(k):
 			var v: float = float(pb_in[k])
 			if not is_zero_approx(v):
@@ -2941,7 +3493,7 @@ func _normalize_research(raw: Dictionary) -> Dictionary:
 		"id": r_id,
 		"name": str(raw.get("name", "이름 없는 연구")),
 		"description": str(raw.get("description", "")),
-		"duration_days": clampi(int(raw.get("duration_days", 1)), 1, 7),
+		"duration_days": clampi(int(raw.get("duration_days", 1)), 1, 14),
 		"cost": {
 			"gold": maxi(0, int(cost_dict.get("gold", 25))),
 			"materials": maxi(0, int(cost_dict.get("materials", 15))),
@@ -2950,6 +3502,8 @@ func _normalize_research(raw: Dictionary) -> Dictionary:
 		"unlock_tower_ids": tower_ids,
 		"unlock_equip_ids": equip_ids,
 		"passive_bonuses": clean_pb,
+		"repeatable": bool(raw.get("repeatable", false)),
+		"max_level": clampi(int(raw.get("max_level", 1)), 1, 20),
 	}
 
 
@@ -2979,6 +3533,8 @@ func save_research(res_data: Dictionary, existing_id: String = "") -> String:
 		"unlock_tower_ids": res_data.get("unlock_tower_ids", []),
 		"unlock_equip_ids": res_data.get("unlock_equip_ids", []),
 		"passive_bonuses": res_data.get("passive_bonuses", {}),
+		"repeatable": bool(res_data.get("repeatable", false)),
+		"max_level": int(res_data.get("max_level", 1)),
 	})
 	var replaced: bool = false
 	for i in range(researches.size()):
@@ -3025,6 +3581,9 @@ func _write_researches_file() -> bool:
 		var pb: Dictionary = r.get("passive_bonuses", {})
 		if not pb.is_empty():
 			item["passive_bonuses"] = pb
+		if bool(r.get("repeatable", false)):
+			item["repeatable"] = true
+			item["max_level"] = int(r.get("max_level", 5))
 		serialized.append(item)
 	return _write_json_file(get_research_file_path(), {"version": 1, "researches": serialized})
 
@@ -3054,16 +3613,10 @@ func load_items() -> void:
 	items.clear()
 	item_map.clear()
 
-	var path: String = get_items_file_path()
-	if not FileAccess.file_exists(path):
+	var data: Dictionary = _load_json_dict_with_fallback(ITEMS_FILE, "items")
+	if data.is_empty():
 		return
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-	var raw_list: Variant = (parsed as Dictionary).get("items", [])
+	var raw_list: Variant = data.get("items", [])
 	if typeof(raw_list) != TYPE_ARRAY:
 		return
 	for raw_item in raw_list:
@@ -3120,6 +3673,8 @@ func save_item(item_data: Dictionary, existing_id: String = "") -> String:
 			target_id = "%s_%d" % [base_id, suffix]
 			suffix += 1
 
+	var prev_it: Dictionary = item_map.get(target_id, {})
+	var it_icon_path: String = str(item_data.get("icon_path", prev_it.get("icon_path", ""))).strip_edges()
 	var clean := _normalize_item({
 		"id": target_id,
 		"name": item_data.get("name", ""),
@@ -3132,6 +3687,7 @@ func save_item(item_data: Dictionary, existing_id: String = "") -> String:
 		"usable_in_combat": bool(item_data.get("usable_in_combat", true)),
 		"usable_in_dungeon": bool(item_data.get("usable_in_dungeon", false)),
 		"buy_cost": item_data.get("buy_cost", {"gold": 15}),
+		"icon_path": it_icon_path,
 	})
 
 	var replaced: bool = false
@@ -3167,19 +3723,23 @@ func delete_item(item_id: String) -> bool:
 func _write_items_file() -> bool:
 	var serialized: Array = []
 	for it in items:
-		serialized.append({
-			"id": it["id"],
-			"name": it["name"],
-			"description": it["description"],
-			"rarity": it["rarity"],
-			"item_type": it["item_type"],
-			"target_scope": it["target_scope"],
-			"power": it["power"],
-			"duration": it["duration"],
-			"usable_in_combat": it["usable_in_combat"],
-			"usable_in_dungeon": it["usable_in_dungeon"],
-			"buy_cost": it["buy_cost"],
-		})
+		var row: Dictionary = {
+			"id": str(it.get("id", "")),
+			"name": str(it.get("name", "")),
+			"description": str(it.get("description", "")),
+			"rarity": str(it.get("rarity", "N")),
+			"item_type": str(it.get("item_type", "HEAL_HP")),
+			"target_scope": str(it.get("target_scope", "SINGLE_ALLY")),
+			"power": float(it.get("power", 30.0)),
+			"duration": int(it.get("duration", 1)),
+			"usable_in_combat": bool(it.get("usable_in_combat", true)),
+			"usable_in_dungeon": bool(it.get("usable_in_dungeon", false)),
+			"buy_cost": it.get("buy_cost", {}),
+		}
+		var iic: String = str(it.get("icon_path", "")).strip_edges()
+		if not iic.is_empty():
+			row["icon_path"] = iic
+		serialized.append(row)
 	return _write_json_file(get_items_file_path(), {"version": 1, "items": serialized})
 
 
@@ -3264,17 +3824,13 @@ func _normalize_race(raw: Dictionary) -> Dictionary:
 func load_races() -> void:
 	races.clear()
 	race_map.clear()
-	var path: String = get_races_file_path()
-	if FileAccess.file_exists(path):
-		var file := FileAccess.open(path, FileAccess.READ)
-		if file != null:
-			var parsed: Variant = JSON.parse_string(file.get_as_text())
-			if typeof(parsed) == TYPE_DICTIONARY:
-				for raw_r in (parsed as Dictionary).get("races", []):
-					if typeof(raw_r) == TYPE_DICTIONARY:
-						var norm: Dictionary = _normalize_race(raw_r as Dictionary)
-						races.append(norm)
-						race_map[str(norm["id"])] = norm
+	var data: Dictionary = _load_json_dict_with_fallback(RACES_FILE, "races")
+	if not data.is_empty():
+		for raw_r in data.get("races", []):
+			if typeof(raw_r) == TYPE_DICTIONARY:
+				var norm: Dictionary = _normalize_race(raw_r as Dictionary)
+				races.append(norm)
+				race_map[str(norm["id"])] = norm
 	if not race_map.has("human"):
 		var def_h: Dictionary = _make_default_human_race()
 		races.insert(0, def_h)
@@ -3322,3 +3878,71 @@ func roll_random_race_for_class_group(class_group: String, fallback_race: String
 		if roll <= acc:
 			return str(races[i]["id"])
 	return str(races[races.size() - 1]["id"])
+
+
+func save_race(race_data: Dictionary, existing_id: String = "") -> String:
+	ensure_data_directories()
+	var target_id: String = existing_id.strip_edges().to_lower()
+	if target_id.is_empty():
+		var raw_id: String = str(race_data.get("id", "")).strip_edges().to_lower()
+		target_id = _sanitize_filename(raw_id) if not raw_id.is_empty() else _sanitize_filename(str(race_data.get("name", "")))
+		if target_id.is_empty():
+			target_id = "race_%d" % Time.get_unix_time_from_system()
+		var base_id: String = target_id
+		var suffix: int = 2
+		while race_map.has(target_id):
+			target_id = "%s_%d" % [base_id, suffix]
+			suffix += 1
+
+	var merged: Dictionary = race_data.duplicate(true)
+	merged["id"] = target_id
+	var clean: Dictionary = _normalize_race(merged)
+
+	var replaced: bool = false
+	for i in range(races.size()):
+		if str(races[i].get("id", "")) == target_id:
+			races[i] = clean
+			replaced = true
+			break
+	if not replaced:
+		races.append(clean)
+
+	if _write_races_file():
+		reload_all_data()
+		return target_id
+	return ""
+
+
+func delete_race(race_id: String) -> bool:
+	var rid: String = race_id.strip_edges().to_lower()
+	if rid.is_empty() or rid == "human":
+		return false
+	var idx: int = -1
+	for i in range(races.size()):
+		if str(races[i].get("id", "")) == rid:
+			idx = i
+			break
+	if idx == -1:
+		return false
+	races.remove_at(idx)
+	if _write_races_file():
+		reload_all_data()
+		return true
+	return false
+
+
+func _write_races_file() -> bool:
+	var serialized: Array = []
+	for r in races:
+		serialized.append({
+			"id": r["id"],
+			"name": r["name"],
+			"badge_color": r["badge_color"],
+			"description": r["description"],
+			"pros_text": r["pros_text"],
+			"cons_text": r["cons_text"],
+			"stat_modifiers": r["stat_modifiers"],
+			"conditional_modifiers": r["conditional_modifiers"],
+			"class_group_weights": r["class_group_weights"],
+		})
+	return _write_json_file(get_races_file_path(), {"races": serialized})

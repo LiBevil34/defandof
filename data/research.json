@@ -2,11 +2,11 @@
 	"researches": [
 		{
 			"cost": {
-				"gold": 25.0,
-				"materials": 15.0
+				"gold": 45.0,
+				"materials": 22.0
 			},
 			"description": "고관통·방어력 파쇄 탄두를 발사하는 [철갑 파쇄 발리스타] 커스텀 타워의 제작 설계를 해금합니다.",
-			"duration_days": 1.0,
+			"duration_days": 2.0,
 			"id": "res_precision_ballista",
 			"name": "성벽 정밀 발리스타 공학",
 			"prerequisite_id": "",
@@ -17,11 +17,11 @@
 		},
 		{
 			"cost": {
-				"gold": 35.0,
-				"materials": 20.0
+				"gold": 55.0,
+				"materials": 28.0
 			},
 			"description": "냉기 소형 광역 타격과 적 감속 효과를 지닌 [서리 결빙 오벨리스크] 타워의 제작을 해금합니다.",
-			"duration_days": 2.0,
+			"duration_days": 3.0,
 			"id": "res_frost_arcane_tower",
 			"name": "서리 결빙 오벨리스크 공학",
 			"prerequisite_id": "",
@@ -32,11 +32,11 @@
 		},
 		{
 			"cost": {
-				"gold": 30.0,
-				"materials": 18.0
+				"gold": 50.0,
+				"materials": 26.0
 			},
-			"description": "대장간에서 SR 등급 전투 장비 [성벽 수호 흉갑], [광전사의 혈도끼]를 제작할 수 있도록 해금합니다.",
-			"duration_days": 1.0,
+			"description": "대장간에서 SR 등급 전투 장비 [성벽 수호 흉갑], [광전사의 혈도끼]를 제작·획득할 수 있도록 해금합니다.",
+			"duration_days": 2.0,
 			"id": "res_forging_steel_craft",
 			"name": "강철 중장비 단조술",
 			"prerequisite_id": "",
@@ -48,11 +48,11 @@
 		},
 		{
 			"cost": {
-				"gold": 25.0,
-				"materials": 12.0
+				"gold": 45.0,
+				"materials": 20.0
 			},
 			"description": "농장 수확 효율을 영구적으로 +15% 향상시켜 성내 식량 생산량을 안정화합니다.",
-			"duration_days": 1.0,
+			"duration_days": 2.0,
 			"id": "res_crop_rotation",
 			"name": "윤작·온실 농법 개량",
 			"passive_bonuses": {
@@ -64,11 +64,11 @@
 		},
 		{
 			"cost": {
-				"gold": 25.0,
-				"materials": 15.0
+				"gold": 45.0,
+				"materials": 22.0
 			},
-			"description": "채집공의 벌목 및 채석 효율을 영구적으로 +15% 증가시킵니다.",
-			"duration_days": 1.0,
+			"description": "채집공의 벌목·채석 및 공방 효율을 영구적으로 +15% 증가시킵니다.",
+			"duration_days": 2.0,
 			"id": "res_deep_quarry",
 			"name": "심층 채석·제재 도르래",
 			"passive_bonuses": {
@@ -80,11 +80,11 @@
 		},
 		{
 			"cost": {
-				"gold": 40.0,
-				"materials": 20.0
+				"gold": 65.0,
+				"materials": 30.0
 			},
 			"description": "던전 탐색 시야 반경 +1 및 파티 원정 피로도 누적 -15% 패시브를 영구 부여합니다.",
-			"duration_days": 2.0,
+			"duration_days": 3.0,
 			"id": "res_expedition_compass",
 			"name": "원정대 방위 나침반 · 경량 군장",
 			"passive_bonuses": {
@@ -97,11 +97,11 @@
 		},
 		{
 			"cost": {
-				"gold": 50.0,
-				"materials": 30.0
+				"gold": 95.0,
+				"materials": 44.0
 			},
 			"description": "대형 광역 화상 포격을 가하는 상위 커스텀 타워 [작렬 화염 박격포]의 제작 설계를 해금합니다.",
-			"duration_days": 2.0,
+			"duration_days": 4.0,
 			"id": "res_siege_flame_mortar",
 			"name": "고화력 화염 박격포 공학",
 			"prerequisite_id": "res_precision_ballista",
@@ -112,11 +112,11 @@
 		},
 		{
 			"cost": {
-				"gold": 48.0,
-				"materials": 26.0
+				"gold": 95.0,
+				"materials": 42.0
 			},
 			"description": "전선 영웅을 치유·보호하고 성벽을 보수하는 지원형 타워 [성역 수호 토템] 제작을 해금합니다.",
-			"duration_days": 2.0,
+			"duration_days": 4.0,
 			"id": "res_sanctuary_tower",
 			"name": "성역 수호 토템 결계학",
 			"prerequisite_id": "res_frost_arcane_tower",
@@ -127,11 +127,11 @@
 		},
 		{
 			"cost": {
-				"gold": 52.0,
-				"materials": 28.0
+				"gold": 105.0,
+				"materials": 46.0
 			},
 			"description": "아군 전원의 공격력과 공격 속도를 높이는 지휘 타워 [전술 공명 첨탑] 제작을 해금합니다.",
-			"duration_days": 2.0,
+			"duration_days": 4.0,
 			"id": "res_war_horn_spire",
 			"name": "전술 공명 마도 음향학",
 			"prerequisite_id": "res_precision_ballista",
@@ -142,14 +142,31 @@
 		},
 		{
 			"cost": {
-				"gold": 70.0,
-				"materials": 40.0
+				"gold": 110.0,
+				"materials": 44.0
 			},
-			"description": "전장 전체 적을 타격하는 최상위 방어 타워 [천둥 폭풍 첨탑]의 제작 설계를 해금합니다.",
-			"duration_days": 3.0,
+			"description": "모든 영웅의 최대 마나(MP)를 +15%, 전투 중 매 턴 마나 재생량을 +4 영구 향상시킵니다.",
+			"duration_days": 4.0,
+			"id": "res_mana_circulation",
+			"name": "영지 마나 순환 결계학",
+			"passive_bonuses": {
+				"mana_regen_bonus": 4.0,
+				"max_mana_pct_bonus": 0.15
+			},
+			"prerequisite_id": "res_expedition_compass",
+			"unlock_equip_ids": [],
+			"unlock_tower_ids": []
+		},
+		{
+			"cost": {
+				"gold": 165.0,
+				"materials": 68.0
+			},
+			"description": "전장 전체 적을 타격하고 감전시키는 최상위 방어 타워 [천둥 폭풍 첨탑]의 제작 설계를 해금합니다.",
+			"duration_days": 6.0,
 			"id": "res_storm_beacon_tech",
 			"name": "천공 폭풍 첨탑 마도공학",
-			"prerequisite_id": "res_frost_arcane_tower",
+			"prerequisite_id": "res_sanctuary_tower",
 			"unlock_equip_ids": [],
 			"unlock_tower_ids": [
 				"tower_storm_beacon"
@@ -157,11 +174,11 @@
 		},
 		{
 			"cost": {
-				"gold": 68.0,
-				"materials": 38.0
+				"gold": 160.0,
+				"materials": 64.0
 			},
-			"description": "방어력 붕괴와 화상을 입히는 중화력 광역 타워 [유황 맹화 투석기] 제작을 해금합니다.",
-			"duration_days": 3.0,
+			"description": "방어력 붕괴와 화상을 입히는 광역 디버프 타워 [유황 맹화 투석기] 제작을 해금합니다.",
+			"duration_days": 6.0,
 			"id": "res_oil_catapult",
 			"name": "유황 맹화 공성 투척학",
 			"prerequisite_id": "res_siege_flame_mortar",
@@ -172,27 +189,28 @@
 		},
 		{
 			"cost": {
-				"gold": 60.0,
-				"materials": 35.0
+				"gold": 180.0,
+				"materials": 72.0
 			},
-			"description": "대장간에서 고급 마법·강철 무구 [룬 강철 대검], [대현자의 마력 서클릿]을 제작할 수 있도록 해금합니다.",
-			"duration_days": 3.0,
+			"description": "대장간에서 최상위 SSR 무구 [룬 강철 대검], [대현자의 마력 서클릿], [성채 수호자의 룬 판금갑]을 해금합니다.",
+			"duration_days": 7.0,
 			"id": "res_masterwork_arms",
 			"name": "명장 룬 무구 주조술",
 			"prerequisite_id": "res_forging_steel_craft",
 			"unlock_equip_ids": [
 				"eq_rune_greatsword",
-				"eq_archmage_circlet"
+				"eq_archmage_circlet",
+				"eq_aegis_plate"
 			],
 			"unlock_tower_ids": []
 		},
 		{
 			"cost": {
-				"gold": 75.0,
-				"materials": 42.0
+				"gold": 190.0,
+				"materials": 76.0
 			},
 			"description": "매일 야간 정산 시 성벽 내구도를 자동으로 +8 수리하고 농장/제재소 효율을 +10%씩 보강합니다.",
-			"duration_days": 3.0,
+			"duration_days": 7.0,
 			"id": "res_auto_wall_golem",
 			"name": "성벽 자동 보수 공병단",
 			"passive_bonuses": {
@@ -206,35 +224,125 @@
 		},
 		{
 			"cost": {
-				"gold": 85.0,
-				"materials": 45.0
+				"gold": 220.0,
+				"materials": 85.0
 			},
-			"description": "성벽 기본 포탑 기본 공격력 +10 및 디펜스 전 포탑 발사 속도 +20% 패시브를 영구 부여합니다.",
-			"duration_days": 3.0,
+			"description": "성벽 기본 포탑 기본 공격력 +6 및 디펜스 전 포탑 발사 속도 +15% 패시브를 영구 부여합니다.",
+			"duration_days": 8.0,
 			"id": "res_rapid_reloading",
 			"name": "성벽 포탑 연사 자동 장전 장치",
 			"passive_bonuses": {
-				"tower_atk_bonus": 10.0,
-				"tower_haste_bonus": 0.2
+				"tower_atk_bonus": 6.0,
+				"tower_haste_bonus": 0.15
 			},
-			"prerequisite_id": "res_siege_flame_mortar",
+			"prerequisite_id": "res_oil_catapult",
 			"unlock_equip_ids": [],
 			"unlock_tower_ids": []
 		},
 		{
 			"cost": {
-				"gold": 45,
-				"materials": 22
+				"gold": 180.0,
+				"materials": 65.0
 			},
-			"description": "모든 영웅의 최대 마나(MP)를 +15%, 전투 중 매 턴 마나 재생량을 +4 영구 향상시킵니다.",
-			"duration_days": 2,
-			"id": "res_mana_circulation",
-			"name": "영지 마나 순환 결계학",
+			"description": "후반 반복 심화 연구(최대 Lv.5): 레벨당 농장·제재소 효율 +6%, 야간 성벽 자동 보수 +3 누적 부여.",
+			"duration_days": 5.0,
+			"id": "res_grand_citadel_logistics",
+			"max_level": 5,
+			"name": "대성채 병참·공병 심화 교범",
 			"passive_bonuses": {
-				"mana_regen_bonus": 4.0,
-				"max_mana_pct_bonus": 0.15
+				"farm_yield_bonus": 0.06,
+				"mill_yield_bonus": 0.06,
+				"wall_auto_repair": 3.0
+			},
+			"prerequisite_id": "res_auto_wall_golem",
+			"repeatable": true,
+			"unlock_equip_ids": [],
+			"unlock_tower_ids": []
+		},
+		{
+			"cost": {
+				"gold": 190.0,
+				"materials": 70.0
+			},
+			"description": "후반 반복 심화 연구(최대 Lv.5): 레벨당 영웅 최대 MP +5%, 마나 재생 +1, 원정 피로 누적 -4% 누적 경감.",
+			"duration_days": 5.0,
+			"id": "res_grand_arcane_doctrine",
+			"max_level": 5,
+			"name": "비전 원정 교리 심화",
+			"passive_bonuses": {
+				"fatigue_reduce_bonus": 0.04,
+				"mana_regen_bonus": 1.0,
+				"max_mana_pct_bonus": 0.05
+			},
+			"prerequisite_id": "res_mana_circulation",
+			"repeatable": true,
+			"unlock_equip_ids": [],
+			"unlock_tower_ids": []
+		},
+		{
+			"cost": {
+				"gold": 200.0,
+				"materials": 75.0
+			},
+			"description": "후반 반복 심화 연구(최대 Lv.5): 레벨당 성벽 기본 포탑 공격력 +3, 전 포탑 발사 속도 +4% 누적 강화.",
+			"duration_days": 5.0,
+			"id": "res_grand_bastion_ordnance",
+			"max_level": 5,
+			"name": "대성채 포격·무구 심화 교범",
+			"passive_bonuses": {
+				"tower_atk_bonus": 3.0,
+				"tower_haste_bonus": 0.04
+			},
+			"prerequisite_id": "res_rapid_reloading",
+			"repeatable": true,
+			"unlock_equip_ids": [],
+			"unlock_tower_ids": []
+		},
+		{
+			"cost": {
+				"gold": 70.0,
+				"materials": 25.0
+			},
+			"description": "정예 영웅은 전용 보급선과 지휘 부담이 커서 체계적인 병참 없이는 다수를 동시에 통솔할 수 없습니다. 전술 보급망을 정비해 원정대 최대 지휘 코스트를 +2 확장합니다 (10 → 12).",
+			"duration_days": 3.0,
+			"id": "res_tactical_command_1",
+			"name": "전술 지휘 체계 확장 I",
+			"passive_bonuses": {
+				"deploy_cost_bonus": 2.0
 			},
 			"prerequisite_id": "",
+			"unlock_equip_ids": [],
+			"unlock_tower_ids": []
+		},
+		{
+			"cost": {
+				"gold": 135.0,
+				"materials": 50.0
+			},
+			"description": "중급 야전 지휘부와 연락 장교를 편제해 정예 영웅 합동 작전 역량을 높입니다. 원정대 최대 지휘 코스트를 +2 추가 확장합니다 (12 → 14).",
+			"duration_days": 5.0,
+			"id": "res_tactical_command_2",
+			"name": "전술 지휘 체계 확장 II",
+			"passive_bonuses": {
+				"deploy_cost_bonus": 2.0
+			},
+			"prerequisite_id": "res_tactical_command_1",
+			"unlock_equip_ids": [],
+			"unlock_tower_ids": []
+		},
+		{
+			"cost": {
+				"gold": 220.0,
+				"materials": 80.0
+			},
+			"description": "대성채 통합 참모 본부를 완비해 다수의 정예 영웅이 편성된 최정예 원정대를 지휘합니다. 원정대 최대 지휘 코스트를 +2 최종 확장합니다 (14 → 16).",
+			"duration_days": 7.0,
+			"id": "res_tactical_command_3",
+			"name": "전술 지휘 체계 확장 III",
+			"passive_bonuses": {
+				"deploy_cost_bonus": 2.0
+			},
+			"prerequisite_id": "res_tactical_command_2",
 			"unlock_equip_ids": [],
 			"unlock_tower_ids": []
 		}

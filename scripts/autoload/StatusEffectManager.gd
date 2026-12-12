@@ -32,6 +32,7 @@ const DEBUFF_TYPES: PackedStringArray = [
 	"STUN",
 	"SLOW",
 	"DEF_DOWN",
+	"SHOCK",
 	"SILENCE",
 	"ATK_DOWN",
 	"AD_DOWN",
@@ -58,6 +59,7 @@ const EFFECT_LABELS: Dictionary = {
 	"STUN": "기절(CC)",
 	"SLOW": "감속(CC)",
 	"DEF_DOWN": "방어력 감소",
+	"SHOCK": "감전(피해 증가)",
 	"REFLECT": "피격 반사",
 	"EXPLODE_ON_DEATH": "사망 자폭",
 	"PUSH_BACK": "강제 후퇴(밀어내기)",
@@ -189,7 +191,7 @@ func get_effective_stat(unit: Dictionary, stat_name: String) -> float:
 					total_pen += float(eff.get("value", 0.0))
 			return clampf(total_pen, 0.0, 1.0)
 		"final_dmg_mult":
-			var total_mult: float = float(unit.get("final_dmg_mult", 1.0)) * float(passives.get("final_dmg_mult", 1.0))
+			var total_mult: float = float(unit.get("final_dmg_mult", 1.0)) + float(passives.get("final_dmg_mult", 0.0))
 			for eff in effects:
 				if str(eff.get("id", "")) == "BUFF_FINAL_DMG":
 					total_mult *= maxf(0.1, 1.0 + float(eff.get("value", 0.0)))
@@ -220,9 +222,15 @@ func get_damage_taken_multiplier(unit: Dictionary) -> float:
 	if unit.is_empty():
 		return 1.0
 	var reduce_sum: float = 0.0
+	var vuln_sum: float = 0.0
 	for eff in unit.get("status_effects", []):
-		if str(eff.get("id", "")) == "DMG_REDUCE" and float(eff.get("duration", 0.0)) > 0.0:
+		if float(eff.get("duration", 0.0)) <= 0.0:
+			continue
+		var eid: String = str(eff.get("id", ""))
+		if eid == "DMG_REDUCE":
 			reduce_sum += float(eff.get("value", 0.0))
+		elif eid == "SHOCK":
+			vuln_sum += float(eff.get("value", 0.0))
 	var cg: String = str(unit.get("class_group", ""))
 	var is_front_or_outside: bool = (unit.has("rank") and int(unit.get("rank", -1)) == 0) or (unit.has("zone") and int(unit.get("zone", -1)) == 1)
 	if cg == "중장" and is_front_or_outside:
@@ -233,7 +241,7 @@ func get_damage_taken_multiplier(unit: Dictionary) -> float:
 		reduce_sum += 0.12
 	if bool(unit.get("is_guard_stance", false)):
 		reduce_sum += 0.40
-	return maxf(0.25, 1.0 - reduce_sum)
+	return maxf(0.25, 1.0 - reduce_sum + vuln_sum)
 
 
 func is_stunned(unit: Dictionary) -> bool:

@@ -3,9 +3,11 @@ extends Node
 
 const MAX_SLOTS: int = 3
 const SAVE_PATH_TEMPLATE: String = "user://save_slot_%d.json"
+const ROGUELIKE_RUN_PATH: String = "user://roguelike_run.json"
 const SETTINGS_PATH: String = "user://settings.json"
 
 signal save_slots_updated()
+signal roguelike_run_updated()
 signal settings_updated()
 
 var active_slot: int = 1
@@ -30,9 +32,11 @@ func has_save(slot_index: int) -> bool:
 	return FileAccess.file_exists(get_slot_path(slot_index))
 
 
-## 슬롯 요약 정보를 반환합니다. ({exists, slot, year, season, month, day_of_month, total_day, phase, gold, food, materials, wall_hp, wall_max_hp, saved_at})
-func get_slot_summary(slot_index: int) -> Dictionary:
-	var path: String = get_slot_path(slot_index)
+func has_roguelike_run() -> bool:
+	return FileAccess.file_exists(ROGUELIKE_RUN_PATH)
+
+
+func _read_summary_from_path(path: String, slot_index: int) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {"exists": false, "slot": slot_index}
 
@@ -48,10 +52,13 @@ func get_slot_summary(slot_index: int) -> Dictionary:
 	var gd: Dictionary = data.get("global_data", {})
 	var tm: Dictionary = data.get("time_manager", {})
 	var res: Dictionary = gd.get("resources", {})
+	var roster: Variant = gd.get("hero_roster", [])
+	var r_stats: Dictionary = gd.get("run_stats", {}) if typeof(gd.get("run_stats", {})) == TYPE_DICTIONARY else {}
 
 	return {
 		"exists": true,
 		"slot": slot_index,
+		"game_mode": str(gd.get("game_mode", GlobalData.GAME_MODE_SCENARIO)),
 		"year": int(tm.get("current_year", 1)),
 		"season": int(tm.get("current_season", TimeManager.Season.SPRING)),
 		"month": int(tm.get("current_month", 1)),
@@ -64,8 +71,20 @@ func get_slot_summary(slot_index: int) -> Dictionary:
 		"materials": int(res.get("materials", 0)),
 		"wall_hp": int(gd.get("wall_hp", 100)),
 		"wall_max_hp": int(gd.get("wall_max_hp", 100)),
+		"roster_count": (roster as Array).size() if typeof(roster) == TYPE_ARRAY else 0,
+		"defenses_won": int(r_stats.get("defenses_won", 0)),
 		"saved_at": str(data.get("saved_at", "")),
 	}
+
+
+## 3년차 시나리오 슬롯 요약 정보를 반환합니다.
+func get_slot_summary(slot_index: int) -> Dictionary:
+	return _read_summary_from_path(get_slot_path(slot_index), slot_index)
+
+
+## 1년차 로그라이크 전용 단일 런 슬롯(user://roguelike_run.json) 요약 정보를 반환합니다.
+func get_roguelike_run_summary() -> Dictionary:
+	return _read_summary_from_path(ROGUELIKE_RUN_PATH, 0)
 
 
 func build_save_payload(slot_index: int) -> Dictionary:
@@ -75,12 +94,21 @@ func build_save_payload(slot_index: int) -> Dictionary:
 		"slot": idx,
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"global_data": {
+			"game_mode": GlobalData.game_mode,
+			"roguelike_meta_settled": GlobalData.roguelike_meta_settled,
+			"roguelike_boss_rescue_used": GlobalData.roguelike_boss_rescue_used,
+			"scenario_claimed_monthly_boss_days": GlobalData.scenario_claimed_monthly_boss_days.duplicate(),
+			"scenario_ending_meta_claimed": GlobalData.scenario_ending_meta_claimed,
 			"current_phase": int(GlobalData.current_phase),
 			"current_day": GlobalData.current_day,
 			"last_management_day": GlobalData.last_management_day,
+			"last_policy_event_resolved_day": GlobalData.last_policy_event_resolved_day,
 			"last_settled_day": GlobalData.last_settled_day,
 			"daily_train_count": GlobalData.daily_train_count,
+			"daily_fine_food_expedition_buff": GlobalData.daily_fine_food_expedition_buff,
+			"daily_food_trade_used": GlobalData.daily_food_trade_used,
 			"skipped_expedition_today": GlobalData.skipped_expedition_today,
+			"dungeon_expedition_failed_today": GlobalData.dungeon_expedition_failed_today,
 			"miracle_survival_rate_override": GlobalData.miracle_survival_rate_override,
 			"resources": GlobalData.resources.duplicate(true),
 			"citizen_morale": GlobalData.citizen_morale,
@@ -122,6 +150,7 @@ func build_save_payload(slot_index: int) -> Dictionary:
 			"owned_towers": GlobalData.owned_towers.duplicate(),
 			"equipped_tower_slots": GlobalData.equipped_tower_slots.duplicate(),
 			"completed_research_ids": GlobalData.completed_research_ids.duplicate(),
+			"repeatable_research_levels": GlobalData.repeatable_research_levels.duplicate(true),
 			"active_research_id": GlobalData.active_research_id,
 			"active_research_days_left": GlobalData.active_research_days_left,
 			"territory_debuff_name": GlobalData.territory_debuff_name,
@@ -172,6 +201,51 @@ func build_save_payload(slot_index: int) -> Dictionary:
 	}
 
 
+## 현재 진행 중인 모드에 따라 시나리오 슬롯 또는 로그라이크 단일 런 파일에 자동 저장합니다.
+func save_current_run() -> bool:
+	if GlobalData.is_roguelike_mode():
+		return save_roguelike_run()
+	return save_to_slot(active_slot)
+
+
+func save_roguelike_run() -> bool:
+	var payload: Dictionary = build_save_payload(0)
+	payload["slot"] = 0
+	var file := FileAccess.open(ROGUELIKE_RUN_PATH, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(payload, "\t"))
+	roguelike_run_updated.emit()
+	return true
+
+
+func load_roguelike_run() -> bool:
+	if not FileAccess.file_exists(ROGUELIKE_RUN_PATH):
+		return false
+	var file := FileAccess.open(ROGUELIKE_RUN_PATH, FileAccess.READ)
+	if file == null:
+		return false
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var ok: bool = apply_save_payload(parsed as Dictionary, -1)
+	if ok:
+		GlobalData.set_game_mode(GlobalData.GAME_MODE_ROGUELIKE)
+	return ok
+
+
+func start_new_roguelike_run() -> void:
+	GlobalData.set_game_mode(GlobalData.GAME_MODE_ROGUELIKE)
+	TimeManager.reset_time()
+	save_roguelike_run()
+
+
+func delete_roguelike_run() -> void:
+	if FileAccess.file_exists(ROGUELIKE_RUN_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ROGUELIKE_RUN_PATH))
+		roguelike_run_updated.emit()
+
+
 func save_to_slot(slot_index: int) -> bool:
 	var idx: int = clampi(slot_index, 1, MAX_SLOTS)
 	active_slot = idx
@@ -214,11 +288,22 @@ func apply_save_payload(data: Dictionary, slot_index: int = -1) -> bool:
 	TimeManager.current_season = int(tm.get("current_season", 0)) as TimeManager.Season
 	TimeManager.current_day_of_month = int(tm.get("current_day_of_month", 1))
 
+	GlobalData.set_game_mode(str(gd.get("game_mode", GlobalData.GAME_MODE_SCENARIO)))
+	GlobalData.roguelike_meta_settled = bool(gd.get("roguelike_meta_settled", false))
+	GlobalData.roguelike_boss_rescue_used = bool(gd.get("roguelike_boss_rescue_used", false))
+	GlobalData.scenario_claimed_monthly_boss_days.clear()
+	for mb_day in gd.get("scenario_claimed_monthly_boss_days", []):
+		GlobalData.scenario_claimed_monthly_boss_days.append(int(mb_day))
+	GlobalData.scenario_ending_meta_claimed = bool(gd.get("scenario_ending_meta_claimed", false))
 	GlobalData.current_day = int(gd.get("current_day", 1))
 	GlobalData.last_management_day = int(gd.get("last_management_day", -1))
+	GlobalData.last_policy_event_resolved_day = int(gd.get("last_policy_event_resolved_day", -1))
 	GlobalData.last_settled_day = int(gd.get("last_settled_day", -1))
 	GlobalData.daily_train_count = maxi(0, int(gd.get("daily_train_count", 0)))
+	GlobalData.daily_fine_food_expedition_buff = bool(gd.get("daily_fine_food_expedition_buff", false))
+	GlobalData.daily_food_trade_used = bool(gd.get("daily_food_trade_used", false))
 	GlobalData.skipped_expedition_today = bool(gd.get("skipped_expedition_today", false))
+	GlobalData.dungeon_expedition_failed_today = bool(gd.get("dungeon_expedition_failed_today", false))
 	GlobalData.miracle_survival_rate_override = float(gd.get("miracle_survival_rate_override", -1.0))
 	GlobalData.resources = gd.get("resources", GlobalData.resources).duplicate(true)
 	if not GlobalData.resources.has("fine_food"):
@@ -237,7 +322,7 @@ func apply_save_payload(data: Dictionary, slot_index: int = -1) -> bool:
 			"guards": maxi(0, int(jd.get("guards", 0))),
 		}
 	else:
-		GlobalData.pop_jobs = {"farmers": 3, "gatherers": 3, "artisans": 2, "guards": 1}
+		GlobalData.pop_jobs = {"farmers": 4, "gatherers": 3, "artisans": 2, "guards": 1}
 	GlobalData.normalize_pop_jobs()
 	GlobalData.prev_night_guards = maxi(0, int(gd.get("prev_night_guards", int(GlobalData.pop_jobs.get("guards", 0)))))
 	GlobalData.selected_field_dungeon_id = str(gd.get("selected_field_dungeon_id", ""))
@@ -277,7 +362,7 @@ func apply_save_payload(data: Dictionary, slot_index: int = -1) -> bool:
 			if typeof(mo) == TYPE_DICTIONARY:
 				GlobalData.merchant_offers.append((mo as Dictionary).duplicate(true))
 	GlobalData.last_supply_caravan_day = int(gd.get("last_supply_caravan_day", -10))
-	GlobalData.town_ap = clampi(int(gd.get("town_ap", GlobalData.MAX_TOWN_AP)), 0, GlobalData.MAX_TOWN_AP)
+	GlobalData.town_ap = clampi(int(gd.get("town_ap", GlobalData.MAX_TOWN_AP)), 0, GlobalData.MAX_TOWN_AP + 2)
 	GlobalData.farm_level = maxi(1, int(gd.get("farm_level", 1)))
 	GlobalData.lumber_mill_level = maxi(1, int(gd.get("lumber_mill_level", 1)))
 	GlobalData.wall_max_hp = int(gd.get("wall_max_hp", 100))
@@ -302,6 +387,11 @@ func apply_save_payload(data: Dictionary, slot_index: int = -1) -> bool:
 	GlobalData.completed_research_ids.clear()
 	for rid in gd.get("completed_research_ids", []):
 		GlobalData.completed_research_ids.append(str(rid))
+	GlobalData.repeatable_research_levels.clear()
+	var raw_rep_res: Variant = gd.get("repeatable_research_levels", {})
+	if typeof(raw_rep_res) == TYPE_DICTIONARY:
+		for rrk in (raw_rep_res as Dictionary):
+			GlobalData.repeatable_research_levels[str(rrk)] = maxi(0, int((raw_rep_res as Dictionary)[rrk]))
 	GlobalData.active_research_id = str(gd.get("active_research_id", ""))
 	GlobalData.active_research_days_left = maxi(0, int(gd.get("active_research_days_left", 0)))
 
@@ -438,9 +528,13 @@ func apply_save_payload(data: Dictionary, slot_index: int = -1) -> bool:
 	return true
 
 
-func start_new_game_in_slot(slot_index: int) -> void:
+func start_new_game_in_slot(slot_index: int, mode: String = "") -> void:
+	if mode.strip_edges().to_upper() == GlobalData.GAME_MODE_ROGUELIKE:
+		start_new_roguelike_run()
+		return
 	var idx: int = clampi(slot_index, 1, MAX_SLOTS)
 	active_slot = idx
+	GlobalData.set_game_mode(GlobalData.GAME_MODE_SCENARIO)
 	TimeManager.reset_time()
 	save_to_slot(idx)
 

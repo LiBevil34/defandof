@@ -84,6 +84,16 @@ var _base_tower_cd: float = 0.0
 var _custom_tower_cds: Array[float] = [0.0, 0.0, 0.0]
 var _tower_overdrive_timer: float = 0.0
 var _tower_visual_nodes: Array[Node] = []
+var _tower_mounts_layer: Control = null
+var _range_preview_overlay: Control = null
+var _range_preview_active: bool = false
+var _range_preview_center: Vector2 = Vector2.ZERO
+var _range_preview_radius: float = 0.0
+var _range_preview_color: Color = Color(0.45, 0.85, 1.0, 0.9)
+var _range_preview_label: String = ""
+var _lane_click_buttons: Array[Button] = []
+var _wave_preview_panel: PanelContainer = null
+var _wave_preview_label: Label = null
 var _element_chart_overlay: ColorRect = null
 const MAX_TACTICAL_SWAPS: int = 2
 const TACTICAL_SWAP_COOLDOWN: float = 8.0
@@ -107,6 +117,7 @@ func _ready() -> void:
 	GlobalData.wall_hp_changed.connect(_on_wall_hp_changed)
 	GlobalData.roster_changed.connect(_on_global_roster_changed)
 	GlobalData.towers_changed.connect(_rebuild_tower_mounts)
+	GlobalData.game_reset.connect(_on_game_reset)
 	wall_area.area_entered.connect(_on_wall_area_entered)
 
 	auto_deploy_button.pressed.connect(_on_auto_deploy_pressed)
@@ -121,6 +132,7 @@ func _ready() -> void:
 	GlobalData.battle_settings_changed.connect(_sync_battle_control_buttons)
 	GlobalData.inventory_changed.connect(_sync_defense_item_button)
 	reset_button.pressed.connect(_on_reset_pressed)
+	reset_button.visible = (get_tree().current_scene == self)
 	finish_phase_button.pressed.connect(_on_finish_phase_pressed)
 
 	_element_chart_overlay = CombatFeedbackUI.create_element_chart_overlay(self)
@@ -131,6 +143,9 @@ func _ready() -> void:
 	_build_slots()
 	_rebuild_tower_mounts()
 	_init_monster_pool()
+	if not battlefield.resized.is_connected(_relayout_battlefield):
+		battlefield.resized.connect(_relayout_battlefield)
+	call_deferred("_relayout_battlefield")
 	_sync_battle_control_buttons()
 	_sync_defense_item_button()
 	defense_item_overlay.visible = false
@@ -203,10 +218,20 @@ func _on_cast_ultimates_pressed() -> void:
 		_set_status("발동 가능한 궁극기/스킬 쿨타임이 남아 있습니다.")
 
 
+func _on_game_reset() -> void:
+	_init_roster()
+	_reset_battle_state(false)
+
+
 func _on_phase_changed(new_phase: GlobalData.GamePhase) -> void:
 	if new_phase == GlobalData.GamePhase.DEFENSE:
 		_init_roster()
 		_reset_battle_state(false)
+	else:
+		if _battle_state == BattleState.FIGHTING:
+			stop_battle()
+		for monster in _active_monsters.duplicate():
+			_release_monster(monster)
 
 
 func _on_global_roster_changed() -> void:
@@ -239,6 +264,8 @@ func _init_roster() -> void:
 			var is_wall_pref: bool = (def_zone == "성벽위")
 			var slot_passives: Dictionary = eq_bonuses.duplicate(true)
 			slot_passives["max_hp"] = 0.0
+			slot_passives["speed"] = 0.0
+			slot_passives["heal_power"] = 0.0
 			var temp_spd: float = GlobalData.get_hero_base_with_temperament(hero, "speed")
 			var eff_spd_val: float = temp_spd + float(eq_bonuses.get("speed", 0.0))
 			var hier: Dictionary = DataManager.normalize_class_hierarchy(
@@ -279,7 +306,7 @@ func _init_roster() -> void:
 				"atk": maxi(m_ad, m_ap),
 				"basic_attack_type": b_atk_type,
 				"def": maxi(0, roundi(GlobalData.get_hero_base_with_temperament(hero, "def"))),
-				"heal_power": maxi(0, roundi(GlobalData.get_hero_base_with_temperament(hero, "heal_power"))),
+				"heal_power": maxi(0, roundi(GlobalData.get_hero_base_with_temperament(hero, "heal_power") + float(eq_bonuses.get("heal_power", 0.0)))),
 				"dmg_bonus": GlobalData.get_hero_base_with_temperament(hero, "dmg_bonus"),
 				"crit_rate": GlobalData.get_hero_base_with_temperament(hero, "crit_rate"),
 				"crit_dmg": GlobalData.get_hero_base_with_temperament(hero, "crit_dmg"),
@@ -311,14 +338,21 @@ func _init_roster() -> void:
 
 	for member in _roster:
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(204, 84)
+		btn.custom_minimum_size = Vector2(224, 86)
 		btn.add_theme_font_size_override("font_size", 12)
 		btn.expand_icon = true
 		btn.add_theme_constant_override("icon_max_width", 40)
 		btn.icon = AssetManager.get_hero_portrait(member)
-		btn.pressed.connect(_on_roster_button_pressed.bind(int(member["id"])))
+		var m_id: int = int(member["id"])
+		var m_uid: int = int(member.get("uid", -1))
+		btn.tooltip_text = "좌클릭: 배치 선택 | 우클릭·길게 누르기: 영웅 상세 정보"
+		GlobalData.bind_inspect_interaction(
+			btn,
+			func() -> void: _inspect_defense_hero(m_uid, member),
+			_on_roster_button_pressed.bind(m_id)
+		)
 		roster_hbox.add_child(btn)
-		_roster_buttons[int(member["id"])] = btn
+		_roster_buttons[m_id] = btn
 
 
 func _style_battlefield() -> void:
@@ -350,30 +384,33 @@ func _style_battlefield() -> void:
 	AssetManager.style_cta_button(defense_victory_next_button, "gold", 8)
 	AssetManager.style_cta_button(defense_victory_stay_button, "slate", 7)
 
-	# 5개 진격 레인 가이드 스트라이프 + 클릭형 집중 사격 지정 오버레이
+	# 5개 진격 레인 가이드 스트라이프 + 클릭형 집중 사격 지정 오버레이 (battlefield.size 반응형)
 	_lane_strips.clear()
 	_lane_focus_labels.clear()
+	_lane_click_buttons.clear()
 	for lane in range(LANE_COUNT):
-		var cy: float = LANE_Y_START + lane * LANE_Y_STEP
+		var cy: float = _get_lane_y(lane)
+		var lh: float = _get_lane_height()
 		var lane_strip := ColorRect.new()
-		lane_strip.position = Vector2(296.0, cy - 46.0)
-		lane_strip.size = Vector2(1580.0, 92.0)
+		lane_strip.position = Vector2(296.0, cy - lh * 0.5)
+		lane_strip.size = Vector2(maxf(640.0, _get_field_size().x - 320.0), lh)
 		lane_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lane_strip.color = Color(0.18, 0.21, 0.26, 0.22) if (lane % 2 == 0) else Color(0.12, 0.14, 0.18, 0.16)
 		field_bg.add_child(lane_strip)
 		_lane_strips.append(lane_strip)
 
 		var lane_click_btn := Button.new()
-		lane_click_btn.position = Vector2(835.0, cy - 44.0)
-		lane_click_btn.size = Vector2(1020.0, 88.0)
+		lane_click_btn.position = Vector2(835.0, cy - lh * 0.48)
+		lane_click_btn.size = Vector2(maxf(320.0, _get_field_size().x - 860.0), lh * 0.96)
 		lane_click_btn.flat = true
 		lane_click_btn.tooltip_text = "%d번 레인 집중 사격 지정/해제 (포탑·성벽 원거리 영웅 최우선 타격 + 피해 +15%%)" % (lane + 1)
 		lane_click_btn.pressed.connect(_on_focus_lane_pressed.bind(lane))
 		field_bg.add_child(lane_click_btn)
+		_lane_click_buttons.append(lane_click_btn)
 
 		var focus_lbl := Label.new()
-		focus_lbl.position = Vector2(855.0, cy - 40.0)
-		focus_lbl.size = Vector2(260.0, 24.0)
+		focus_lbl.position = Vector2(855.0, cy - lh * 0.44)
+		focus_lbl.size = Vector2(280.0, 24.0)
 		focus_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		focus_lbl.add_theme_font_size_override("font_size", 12)
 		focus_lbl.modulate = Color(1.0, 0.86, 0.36, 0.96)
@@ -381,6 +418,33 @@ func _style_battlefield() -> void:
 		focus_lbl.visible = false
 		field_bg.add_child(focus_lbl)
 		_lane_focus_labels.append(focus_lbl)
+
+	if _range_preview_overlay == null:
+		_range_preview_overlay = Control.new()
+		_range_preview_overlay.name = "RangePreviewOverlay"
+		_range_preview_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_range_preview_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_range_preview_overlay.z_index = 15
+		_range_preview_overlay.draw.connect(_draw_range_preview)
+		battlefield.add_child(_range_preview_overlay)
+
+	# HUD 내 준비 단계 웨이브/레인 프리뷰 배너
+	var hud_vbox_ref: Node = get_node_or_null("MainVBox/HudPanel/HudMargin/HudVBox")
+	if hud_vbox_ref != null and hud_vbox_ref is VBoxContainer and _wave_preview_panel == null:
+		_wave_preview_panel = PanelContainer.new()
+		_wave_preview_panel.name = "WavePreviewPanel"
+		_wave_preview_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_wave_preview_panel.add_theme_stylebox_override(
+			"panel",
+			AssetManager.make_panel_style(Color(0.12, 0.14, 0.22, 0.94), Color(0.92, 0.66, 0.34, 0.85), 6, 1, 6)
+		)
+		_wave_preview_label = Label.new()
+		_wave_preview_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_wave_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_wave_preview_label.add_theme_font_size_override("font_size", 12)
+		_wave_preview_label.modulate = Color(0.98, 0.90, 0.72)
+		_wave_preview_panel.add_child(_wave_preview_label)
+		hud_vbox_ref.add_child(_wave_preview_panel)
 
 	# HUD 내 실시간 지휘 바 (레인 집중 사격 버튼 + 전위 긴급 교대/후퇴 현황)
 	var hud_vbox: Node = get_node_or_null("MainVBox/HudPanel/HudMargin/HudVBox")
@@ -483,28 +547,185 @@ func _apply_focus_lane_damage_bonus(base_dmg: int, victim: DefenseMonster, eligi
 	return base_dmg
 
 
+func _get_field_size() -> Vector2:
+	if battlefield != null and battlefield.size.x >= 400.0 and battlefield.size.y >= 300.0:
+		return battlefield.size
+	return Vector2(1920.0, 680.0)
+
+
+func _get_lane_step() -> float:
+	var fh: float = _get_field_size().y
+	return clampf((fh - 28.0) / float(LANE_COUNT), 68.0, LANE_Y_STEP)
+
+
+func _get_lane_height() -> float:
+	return clampf(_get_lane_step() * 0.72, 54.0, 92.0)
+
+
+func _get_lane_y(lane: int) -> float:
+	var fh: float = _get_field_size().y
+	var step: float = _get_lane_step()
+	var total_span: float = step * float(LANE_COUNT - 1)
+	var start_y: float = (fh - total_span) * 0.5
+	return start_y + float(lane) * step
+
+
+func _get_spawn_x() -> float:
+	return maxf(960.0, _get_field_size().x - 80.0)
+
+
+func _get_slot_x_for_col(col_idx: int) -> float:
+	match col_idx:
+		0:
+			return WALL_X
+		1:
+			return 485.0
+		_:
+			return 755.0
+
+
+func _relayout_battlefield() -> void:
+	var fsize: Vector2 = _get_field_size()
+	var lh: float = _get_lane_height()
+	var slot_h: float = clampf(_get_lane_step() * 0.78, 60.0, 78.0)
+	var slot_size := Vector2(142.0, slot_h)
+
+	for lane in range(LANE_COUNT):
+		var cy: float = _get_lane_y(lane)
+		if lane < _lane_strips.size() and is_instance_valid(_lane_strips[lane]):
+			_lane_strips[lane].position = Vector2(296.0, cy - lh * 0.5)
+			_lane_strips[lane].size = Vector2(maxf(520.0, fsize.x - 310.0), lh)
+		if lane < _lane_click_buttons.size() and is_instance_valid(_lane_click_buttons[lane]):
+			_lane_click_buttons[lane].position = Vector2(835.0, cy - lh * 0.48)
+			_lane_click_buttons[lane].size = Vector2(maxf(280.0, fsize.x - 850.0), lh * 0.96)
+		if lane < _lane_focus_labels.size() and is_instance_valid(_lane_focus_labels[lane]):
+			_lane_focus_labels[lane].position = Vector2(855.0, cy - lh * 0.44)
+
+	for slot in _slots:
+		var lane: int = int(slot.get("lane", 0))
+		var col_idx: int = int(slot.get("col_idx", 0))
+		var center_pos := Vector2(_get_slot_x_for_col(col_idx), _get_lane_y(lane))
+		slot["world_pos"] = center_pos
+		var root_ctrl: Control = slot.get("root", null) as Control
+		if root_ctrl != null and is_instance_valid(root_ctrl):
+			root_ctrl.size = slot_size
+			root_ctrl.position = center_pos - slot_size * 0.5
+		var r_area: Area2D = slot.get("range_area", null) as Area2D
+		if r_area != null and is_instance_valid(r_area):
+			r_area.position = slot_size * 0.5
+		var b_area: Area2D = slot.get("block_area", null) as Area2D
+		if b_area != null and is_instance_valid(b_area):
+			b_area.position = slot_size * 0.5
+
+	_rebuild_tower_mounts()
+	if _range_preview_overlay != null and is_instance_valid(_range_preview_overlay):
+		_range_preview_overlay.queue_redraw()
+
+
+func _set_range_preview(active: bool, center: Vector2 = Vector2.ZERO, radius: float = 0.0, col: Color = Color(0.45, 0.85, 1.0, 0.9), label_txt: String = "") -> void:
+	_range_preview_active = active
+	_range_preview_center = center
+	_range_preview_radius = radius
+	_range_preview_color = col
+	_range_preview_label = label_txt
+	if _range_preview_overlay != null and is_instance_valid(_range_preview_overlay):
+		_range_preview_overlay.queue_redraw()
+
+
+func _draw_range_preview() -> void:
+	if not _range_preview_active or _range_preview_radius <= 1.0 or _range_preview_overlay == null:
+		return
+	var fill_col := Color(_range_preview_color.r, _range_preview_color.g, _range_preview_color.b, 0.14)
+	var line_col := Color(_range_preview_color.r, _range_preview_color.g, _range_preview_color.b, 0.88)
+	_range_preview_overlay.draw_circle(_range_preview_center, _range_preview_radius, fill_col)
+	_range_preview_overlay.draw_arc(_range_preview_center, _range_preview_radius, 0.0, TAU, 64, line_col, 2.2, true)
+
+
+func _inspect_defense_hero(uid: int, fallback_member: Dictionary) -> void:
+	var h: Dictionary = GlobalData.get_hero_by_uid(uid) if uid > 0 else {}
+	if h.is_empty():
+		h = fallback_member
+	if not h.is_empty():
+		GlobalData.show_hero_detail_popup(h, false)
+
+
+func _on_slot_hovered(slot: Dictionary) -> void:
+	var center: Vector2 = slot.get("world_pos", Vector2.ZERO)
+	if not (slot["unit"] as Dictionary).is_empty():
+		var rc: CircleShape2D = slot.get("range_circle", null) as CircleShape2D
+		var rad: float = rc.radius if rc != null else 165.0
+		var col: Color = DataManager.get_element_color(str(slot.get("element", "FIRE")))
+		_set_range_preview(true, center, rad, col, str(slot.get("name", "")))
+	elif _selected_roster_id != -1 and _battle_state == BattleState.PREPARING:
+		var member: Dictionary = _find_roster_member(_selected_roster_id)
+		if not member.is_empty():
+			var base_r: float = float(member.get("range", 165.0))
+			var eff_r: float = base_r * ON_WALL_RANGE_MULT if slot["zone"] == ZoneType.ON_WALL else base_r
+			if slot["zone"] == ZoneType.ON_WALL and str(member.get("class_group", "")) == "저격":
+				eff_r *= 1.15
+			var col2: Color = DataManager.get_element_color(str(member.get("element", "FIRE")))
+			_set_range_preview(true, center, eff_r, col2, str(member.get("name", "")))
+
+
+func _on_slot_unhovered() -> void:
+	_set_range_preview(false)
+
+
+func _refresh_wave_preview_banner() -> void:
+	if _wave_preview_panel == null or _wave_preview_label == null:
+		return
+	_wave_preview_panel.visible = (_battle_state == BattleState.PREPARING)
+	if not _wave_preview_panel.visible:
+		return
+	var wave_total: int = _get_wave_total_monsters()
+	var boss_lane: int = ((wave_total - 1) % LANE_COUNT) + 1
+	var is_boss_wave: bool = _is_monthly_siege_boss_day() or TimeManager.is_final_battle_day()
+	var elite_cnt: int = int(wave_total / 5)
+	var siege_cnt: int = int(wave_total / 20) + (0 if is_boss_wave else 1)
+	var elem_txt: String = GlobalData.get_upcoming_defense_elements_text()
+	var season_trait: String = str(TimeManager.get_season_enemy_multipliers().get("trait_label", ""))
+	var boss_tag: String = "🔥 [보스 출현: %d번 레인 말미]" % boss_lane if is_boss_wave else "🛡 [최종 공성병기: %d번 레인]" % boss_lane
+	var lane_dist: int = int(wave_total / LANE_COUNT)
+	_wave_preview_label.text = "📋 웨이브 예고 (제%d차 · 총 %d마리 | 전 5레인 균등 ~%d마리/레인 · 정예 %d · 공성 %d)  |  %s  |  예상 속성: [%s]  |  %s  (슬롯·포탑 호버 시 사거리 표시 · 우클릭 상세조회)" % [
+		GlobalData.defense_wave,
+		wave_total,
+		lane_dist,
+		elite_cnt,
+		siege_cnt,
+		boss_tag,
+		elem_txt,
+		season_trait,
+	]
+
+
 func _build_slots() -> void:
 	GlobalData.clear_children(slots_container)
 	_slots.clear()
 
-	# 성벽 위 슬롯 5개 (각 레인 1개씩, x = 215)
+	# 성벽 위 슬롯 5개 (각 레인 1개씩)
 	for lane in range(LANE_COUNT):
-		var pos := Vector2(WALL_X, LANE_Y_START + lane * LANE_Y_STEP)
-		_create_slot(ZoneType.ON_WALL, lane, pos)
+		var pos := Vector2(_get_slot_x_for_col(0), _get_lane_y(lane))
+		_create_slot(ZoneType.ON_WALL, lane, 0, pos)
 
-	# 성벽 밖 1차 저지선 5개 (x = 485)
+	# 성벽 밖 1차 저지선 5개
 	for lane in range(LANE_COUNT):
-		var pos := Vector2(485.0, LANE_Y_START + lane * LANE_Y_STEP)
-		_create_slot(ZoneType.OUTSIDE_WALL, lane, pos)
+		var pos := Vector2(_get_slot_x_for_col(1), _get_lane_y(lane))
+		_create_slot(ZoneType.OUTSIDE_WALL, lane, 1, pos)
 
-	# 성벽 밖 2차 전진 저지선 5개 (x = 755)
+	# 성벽 밖 2차 전진 저지선 5개
 	for lane in range(LANE_COUNT):
-		var pos := Vector2(755.0, LANE_Y_START + lane * LANE_Y_STEP)
-		_create_slot(ZoneType.OUTSIDE_WALL, lane, pos)
+		var pos := Vector2(_get_slot_x_for_col(2), _get_lane_y(lane))
+		_create_slot(ZoneType.OUTSIDE_WALL, lane, 2, pos)
+
+	_tower_mounts_layer = Control.new()
+	_tower_mounts_layer.name = "TowerMountsLayer"
+	_tower_mounts_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tower_mounts_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slots_container.add_child(_tower_mounts_layer)
 
 
-func _create_slot(zone: ZoneType, lane: int, center_pos: Vector2) -> void:
-	var slot_size := Vector2(142, 78)
+func _create_slot(zone: ZoneType, lane: int, col_idx: int, center_pos: Vector2) -> void:
+	var slot_size := Vector2(142, clampf(_get_lane_step() * 0.78, 60.0, 78.0))
 	var root := Control.new()
 	root.position = center_pos - slot_size * 0.5
 	root.size = slot_size
@@ -567,6 +788,8 @@ func _create_slot(zone: ZoneType, lane: int, center_pos: Vector2) -> void:
 		"index": _slots.size(),
 		"zone": zone,
 		"lane": lane,
+		"col_idx": col_idx,
+		"root": root,
 		"world_pos": center_pos,
 		"button": btn,
 		"bg": bg,
@@ -582,7 +805,13 @@ func _create_slot(zone: ZoneType, lane: int, center_pos: Vector2) -> void:
 		"blocked_monsters": [],
 	}
 
-	btn.pressed.connect(_on_slot_pressed.bind(slot_data))
+	btn.mouse_entered.connect(_on_slot_hovered.bind(slot_data))
+	btn.mouse_exited.connect(_on_slot_unhovered)
+	var slot_inspect_cb := func() -> void:
+		var u: Dictionary = slot_data.get("unit", {})
+		if not u.is_empty():
+			_inspect_defense_hero(int(u.get("uid", -1)), u)
+	GlobalData.bind_inspect_interaction(btn, slot_inspect_cb, _on_slot_pressed.bind(slot_data))
 	_slots.append(slot_data)
 
 
@@ -654,7 +883,10 @@ func _reset_battle_state(restore_wall: bool) -> void:
 	finish_phase_button.disabled = true
 	var note_parts: PackedStringArray = []
 	if TimeManager.is_final_battle_day():
-		note_parts.append("★ [3년차 최종 결전] 최후의 대공세! 이 방어전을 막아내면 영지 수호 최종 승리!")
+		if GlobalData.is_roguelike_mode():
+			note_parts.append("★ [1년차 로그라이크 최종 결전 · D-Day 120일] 겨울 최후의 보스 대공세! 이 방어전을 막아내면 원정 최종 승리!")
+		else:
+			note_parts.append("★ [3년차 최종 결전] 최후의 대공세! 이 방어전을 막아내면 영지 수호 최종 승리!")
 	elif _is_monthly_siege_boss_day():
 		note_parts.append("🔥 [월말 대공성전 · %d일차 챕터 보스] 웨이브 말미에 거대 공성 보스 출현!" % GlobalData.current_day)
 	if GlobalData.outpost_weakened_stacks > 0:
@@ -666,11 +898,16 @@ func _reset_battle_state(restore_wall: bool) -> void:
 	note_parts.append(str(TimeManager.get_season_enemy_multipliers().get("trait_label", "")))
 	var extra_note: String = "  |  " + ", ".join(note_parts) if not note_parts.is_empty() else ""
 	_set_status("로스터에서 유닛을 선택 후 성벽 위(사거리↑·근접면역) 또는 성벽 밖(3저지)에 최대 10명 배치하세요." + extra_note)
+	_refresh_wave_preview_banner()
 	_refresh_all_ui()
 
 
 func _get_wave_total_monsters() -> int:
-	return maxi(40, TOTAL_MONSTERS - GlobalData.outpost_weakened_stacks * 15)
+	var wave_idx: int = maxi(1, GlobalData.defense_wave)
+	var step_per_wave: int = 5 if GlobalData.is_roguelike_mode() else 4
+	var base_total: int = clampi(55 + (wave_idx - 1) * step_per_wave, 55, 135)
+	var count_red: float = minf(0.28, float(mini(4, GlobalData.outpost_weakened_stacks)) * 0.08)
+	return maxi(38, roundi(float(base_total) * (1.0 - count_red)))
 
 
 func _get_deployed_count() -> int:
@@ -759,8 +996,11 @@ func _on_slot_pressed(slot: Dictionary) -> void:
 		_refresh_tactical_command_ui()
 		return
 
-	# 이미 배치된 슬롯 클릭 시 회수 (준비 페이즈 또는 성벽 위 재배치)
+	# 이미 배치된 슬롯 클릭 시 회수 (준비 페이즈에서만 허용 - 전투 중 성벽 위 쿨다운/기적 리셋 방지)
 	if not slot["unit"].is_empty():
+		if _battle_state == BattleState.FIGHTING:
+			_set_status("전투 중에는 성벽 위 영웅을 회수할 수 없습니다.")
+			return
 		var removed_name: String = slot["unit"]["name"]
 		_clear_slot(slot)
 		_set_status("[%s] 배치 해제되었습니다." % removed_name)
@@ -777,6 +1017,9 @@ func _on_slot_pressed(slot: Dictionary) -> void:
 
 	var member := _find_roster_member(_selected_roster_id)
 	if member.is_empty() or _is_roster_member_deployed(_selected_roster_id):
+		return
+	if int(member.get("current_hp", 1)) <= 0 or bool(member.get("is_critically_injured", false)) or bool(member.get("is_exhausted", false)):
+		_set_status("[%s]은(는) 전투 불능/탈진 상태라 배치할 수 없습니다." % str(member.get("name", "영웅")))
 		return
 
 	_deploy_unit_to_slot(member, slot)
@@ -943,6 +1186,8 @@ func _on_start_wave_pressed() -> void:
 				GlobalData.apply_equipment_passives_to_combat_unit(h_data, s, deployed_slots)
 
 	var wave_total: int = _get_wave_total_monsters()
+	_refresh_wave_preview_banner()
+	_set_range_preview(false)
 	_set_status("웨이브 시작! 몬스터 %d마리가 우측에서 진격합니다!" % wave_total)
 	_refresh_all_ui()
 
@@ -952,6 +1197,8 @@ func _on_speed_pressed() -> void:
 
 
 func _on_reset_pressed() -> void:
+	if get_tree().current_scene != self:
+		return
 	_reset_battle_state(true)
 
 
@@ -963,7 +1210,9 @@ func _on_finish_phase_pressed() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _battle_state != BattleState.FIGHTING:
+	if not visible or _battle_state != BattleState.FIGHTING:
+		return
+	if get_tree().current_scene != self and GlobalData.current_phase != GlobalData.GamePhase.DEFENSE:
 		return
 
 	var sim_dt: float = delta * _speed_scale
@@ -982,71 +1231,102 @@ func _physics_process(delta: float) -> void:
 	_refresh_tactical_command_ui()
 
 
+func _get_custom_tower_mount_ys() -> Array[float]:
+	return [_get_lane_y(0), _get_lane_y(3), _get_lane_y(4)]
+
+
 func _rebuild_tower_mounts() -> void:
-	for n in _tower_visual_nodes:
-		if is_instance_valid(n):
-			if n.get_parent() != null:
-				n.get_parent().remove_child(n)
-			n.queue_free()
+	if _tower_mounts_layer == null or not is_instance_valid(_tower_mounts_layer):
+		return
+	GlobalData.clear_children(_tower_mounts_layer)
 	_tower_visual_nodes.clear()
 
 	var base_stats: Dictionary = GlobalData.get_base_tower_stats()
+	var base_y: float = _get_lane_y(2) - 44.0
 	var base_panel := Panel.new()
-	base_panel.position = Vector2(18, 285)
-	base_panel.size = Vector2(84, 92)
-	base_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base_panel.position = Vector2(14, base_y)
+	base_panel.size = Vector2(96, 88)
+	base_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	base_panel.tooltip_text = "성벽 기본 포탑 (사거리 540 | 호버: 사거리 표시)"
 	base_panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.20, 0.30, 0.42, 0.96), AssetManager.COL_BORDER_GOLD, 8, 2, 4))
 	var base_vb := VBoxContainer.new()
 	base_vb.set_anchors_preset(Control.PRESET_FULL_RECT)
 	base_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	base_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	base_panel.add_child(base_vb)
 	var base_icon := TextureRect.new()
-	base_icon.custom_minimum_size = Vector2(34, 34)
+	base_icon.custom_minimum_size = Vector2(32, 32)
 	base_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	base_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	base_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	base_icon.texture = AssetManager.get_tower_sprite("base_tower")
 	base_icon.modulate = Color(0.85, 0.92, 1.0)
 	base_vb.add_child(base_icon)
 	var base_lbl := Label.new()
 	base_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	base_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	base_lbl.add_theme_font_size_override("font_size", 11)
 	var guard_bonus_pct: int = roundi((GlobalData.get_guard_tower_damage_mult() - 1.0) * 100.0)
 	base_lbl.text = "기본포탑\nATK %d (+%d%%)" % [int(base_stats["atk"]), guard_bonus_pct] if guard_bonus_pct > 0 else "기본포탑\nATK %d" % int(base_stats["atk"])
 	base_vb.add_child(base_lbl)
-	slots_container.add_child(base_panel)
+	var base_center := Vector2(WALL_X, _get_lane_y(2))
+	base_panel.mouse_entered.connect(func() -> void: _set_range_preview(true, base_center, 540.0, Color(0.65, 0.85, 1.0), "기본포탑"))
+	base_panel.mouse_exited.connect(_on_slot_unhovered)
+	_tower_mounts_layer.add_child(base_panel)
 	_tower_visual_nodes.append(base_panel)
 
-	var mount_ys: Array[float] = [100.0, 420.0, 580.0]
+	var mount_ys: Array[float] = _get_custom_tower_mount_ys()
+	var mh: float = clampf(_get_lane_step() * 0.78, 62.0, 82.0)
 	for idx in range(GlobalData.MAX_TOWER_SLOTS):
 		var tid: String = GlobalData.equipped_tower_slots[idx] if idx < GlobalData.equipped_tower_slots.size() else ""
 		var t_tpl: Dictionary = DataManager.get_tower(tid) if not tid.is_empty() else {}
+		var my_center: float = mount_ys[idx]
 		var mount_rect := Panel.new()
-		mount_rect.position = Vector2(18, mount_ys[idx])
-		mount_rect.size = Vector2(84, 78)
-		mount_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mount_rect.position = Vector2(14, my_center - mh * 0.5)
+		mount_rect.size = Vector2(96, mh)
+		mount_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 		var vb := VBoxContainer.new()
 		vb.set_anchors_preset(Control.PRESET_FULL_RECT)
 		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mount_rect.add_child(vb)
 		var lbl := Label.new()
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_size_override("font_size", 11)
 		if t_tpl.is_empty():
 			mount_rect.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.14, 0.16, 0.21, 0.88), AssetManager.COL_BORDER, 8, 1, 4))
-			lbl.text = "타워%d\n(빈슬롯)" % (idx + 1)
+			lbl.text = "포탑 %d\n(빈 슬롯)" % (idx + 1)
+			mount_rect.tooltip_text = "커스텀 포탑 슬롯 %d (마을 [성벽] 탭에서 장착)" % (idx + 1)
 		else:
 			var t_col: Color = DataManager.get_element_color(str(t_tpl.get("element", "FIRE")))
+			var t_scope_kr: String = DataManager.format_target_scope_korean(str(t_tpl.get("target_scope", "SINGLE_FRONT")), true)
 			mount_rect.add_theme_stylebox_override("panel", AssetManager.make_panel_style(t_col.darkened(0.55), t_col, 8, 2, 4))
 			var t_icon := TextureRect.new()
-			t_icon.custom_minimum_size = Vector2(28, 28)
+			t_icon.custom_minimum_size = Vector2(24, 24)
 			t_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			t_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			t_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			t_icon.texture = AssetManager.get_tower_sprite(tid, str(t_tpl.get("sprite_path", "")))
 			t_icon.modulate = t_col.lightened(0.35)
 			vb.add_child(t_icon)
-			lbl.text = "%s\n(%s)" % [str(t_tpl.get("name", "타워")).left(4), str(t_tpl.get("target_scope", "SINGLE_FRONT")).left(4)]
+			var t_name_full: String = str(t_tpl.get("name", "포탑"))
+			lbl.text = "%s\n[%s]" % [t_name_full.left(6), t_scope_kr]
+			mount_rect.tooltip_text = "%s (%s · %s)\n호버: 사거리 표시 | 우클릭·더블클릭: 상세 정보" % [
+				t_name_full,
+				DataManager.get_element_name(str(t_tpl.get("element", "FIRE"))),
+				DataManager.format_target_scope_korean(str(t_tpl.get("target_scope", "SINGLE_FRONT"))),
+			]
+			var t_tpl_copy: Dictionary = t_tpl
+			var t_center := Vector2(WALL_X, my_center)
+			var t_rad: float = 420.0 if (str(t_tpl.get("tower_role", "ATTACK")) == "SUPPORT" or str(t_tpl.get("target_scope", "")) == "ALL_ALLIES") else 960.0
+			mount_rect.mouse_entered.connect(func() -> void: _set_range_preview(true, t_center, t_rad, t_col, t_name_full))
+			mount_rect.mouse_exited.connect(_on_slot_unhovered)
+			GlobalData.bind_inspect_interaction(mount_rect, func() -> void: GlobalData.show_tower_detail_popup(t_tpl_copy))
 		vb.add_child(lbl)
-		slots_container.add_child(mount_rect)
+		_tower_mounts_layer.add_child(mount_rect)
 		_tower_visual_nodes.append(mount_rect)
 
 
@@ -1068,7 +1348,7 @@ func _process_towers(sim_dt: float) -> void:
 	_base_tower_cd -= sim_dt
 	if _base_tower_cd <= 0.0:
 		var base_stats: Dictionary = GlobalData.get_base_tower_stats()
-		var target := _find_closest_monster_in_range(Vector2(WALL_X, 376.0), 540.0)
+		var target := _find_closest_monster_in_range(Vector2(WALL_X, _get_lane_y(2)), 540.0)
 		if target != null:
 			_base_tower_cd = float(base_stats["attack_interval"]) * tower_cd_mult
 			var guard_dmg_mult: float = GlobalData.get_guard_tower_damage_mult()
@@ -1086,11 +1366,12 @@ func _process_towers(sim_dt: float) -> void:
 			}
 			var calc: Dictionary = CombatCalculator.calculate_skill_damage(dummy_caster, target.combat_state, {"multiplier": 1.0})
 			var base_dmg: int = _apply_focus_lane_damage_bonus(int(calc["damage"]), target, true)
+			var base_hit_pos: Vector2 = target.position
 			target.take_damage(base_dmg)
-			_spawn_defense_damage_float(target.position, base_dmg, bool(calc.get("is_crit", false)), float(calc.get("element_multiplier", 1.0)))
+			_spawn_defense_damage_float(base_hit_pos, base_dmg, bool(calc.get("is_crit", false)), float(calc.get("element_multiplier", 1.0)))
 
 	# 2) 커스텀 타워 3슬롯 자동 공격 (단일/광역 + on_hit_effect_id)
-	var mount_ys: Array[float] = [140.0, 460.0, 620.0]
+	var mount_ys: Array[float] = _get_custom_tower_mount_ys()
 	for idx in range(GlobalData.MAX_TOWER_SLOTS):
 		var tid: String = GlobalData.equipped_tower_slots[idx] if idx < GlobalData.equipped_tower_slots.size() else ""
 		if tid.is_empty():
@@ -1133,7 +1414,7 @@ func _process_towers(sim_dt: float) -> void:
 							s,
 							str(eff.get("effect_type", "BUFF_ATK")),
 							float(eff.get("multiplier", 0.2)),
-							float(eff.get("duration", 3.0)) * 2.5,
+							float(eff.get("duration", 2.5)),
 							tower_support_caster
 						)
 			continue
@@ -1156,13 +1437,18 @@ func _process_towers(sim_dt: float) -> void:
 			"status_effects": [],
 			"passive_bonuses": {},
 		}
+		var boss_siege_bonus: float = float(t_tpl.get("boss_siege_bonus", 0.0))
 		for m in targets:
 			if not m.is_active or m.hp <= 0:
 				continue
 			var calc: Dictionary = CombatCalculator.calculate_skill_damage(tower_caster, m.combat_state, {"multiplier": 1.0})
-			var t_dmg: int = _apply_focus_lane_damage_bonus(int(calc["damage"]), m, true)
+			var raw_t_dmg: int = int(calc["damage"])
+			if boss_siege_bonus > 0.001 and (m.enemy_type == "BOSS" or m.enemy_type == "SIEGE"):
+				raw_t_dmg = roundi(float(raw_t_dmg) * (1.0 + boss_siege_bonus))
+			var t_dmg: int = _apply_focus_lane_damage_bonus(raw_t_dmg, m, true)
+			var t_hit_pos: Vector2 = m.position
 			m.take_damage(t_dmg)
-			_spawn_defense_damage_float(m.position, t_dmg, bool(calc.get("is_crit", false)), float(calc.get("element_multiplier", 1.0)))
+			_spawn_defense_damage_float(t_hit_pos, t_dmg, bool(calc.get("is_crit", false)), float(calc.get("element_multiplier", 1.0)))
 			if m.is_active and m.hp > 0 and not on_hit_skill.is_empty():
 				for eff in on_hit_skill.get("effects", []):
 					StatusEffectManager.apply_effect(
@@ -1229,7 +1515,7 @@ func _process_spawning(sim_dt: float) -> void:
 	if _spawned_count >= wave_total:
 		return
 
-	var weaken_mult: float = maxf(0.55, 1.0 - float(GlobalData.outpost_weakened_stacks) * 0.12)
+	var weaken_mult: float = maxf(0.75, 1.0 - float(mini(4, GlobalData.outpost_weakened_stacks)) * 0.07)
 	var season_key: String = TimeManager.get_season_key()
 	var s_mults: Dictionary = TimeManager.get_season_enemy_multipliers()
 	var cal_mult: float = GlobalData.get_calendar_difficulty_mult(0.0)
@@ -1249,13 +1535,16 @@ func _process_spawning(sim_dt: float) -> void:
 			break
 
 		var lane: int = _spawned_count % LANE_COUNT
-		var spawn_pos := Vector2(SPAWN_X, LANE_Y_START + lane * LANE_Y_STEP)
+		var spawn_pos := Vector2(_get_spawn_x(), _get_lane_y(lane))
 
 		var idx_1: int = _spawned_count + 1
-		var is_monthly_boss_spawn: bool = (_is_monthly_siege_boss_day() or TimeManager.is_final_battle_day()) and (idx_1 == wave_total)
+		var is_final_day: bool = TimeManager.is_final_battle_day()
+		var is_monthly_boss_spawn: bool = (_is_monthly_siege_boss_day() or is_final_day) and (idx_1 == wave_total)
 		var target_type: String = "NORMAL"
 		if is_monthly_boss_spawn:
 			target_type = "BOSS"
+		elif is_final_day and (idx_1 == wave_total - 1 or idx_1 == wave_total - 2):
+			target_type = "ELITE"
 		elif idx_1 == wave_total:
 			target_type = "SIEGE"
 		elif idx_1 % 20 == 0:
@@ -1315,12 +1604,15 @@ func _process_spawning(sim_dt: float) -> void:
 
 		var m_color: Color = DataManager.get_element_color(m_elem)
 		if is_monthly_boss_spawn:
-			m_hp = maxi(80, roundi(float(m_hp) * 2.15))
-			m_atk = maxi(8, roundi(float(m_atk) * 1.30))
+			var boss_hp_m: float = 3.20 if is_final_day else 2.30
+			var boss_atk_m: float = 1.40 if is_final_day else 1.25
+			m_hp = maxi(80, roundi(float(m_hp) * boss_hp_m))
+			m_atk = maxi(8, roundi(float(m_atk) * boss_atk_m))
 			m_spd = minf(m_spd, 72.0)
 			m_color = Color(0.95, 0.24, 0.28, 1.0)
-			_spawn_defense_text(Vector2(1480.0, spawn_pos.y), "🔥 월말 공성 보스 출현!", "CRIT")
-			_set_status("🔥 [월말 공성 보스 출현!] %d번 레인으로 거대 공성 보스가 진격합니다! 집중 사격을 활용하세요!" % (lane + 1))
+			var boss_banner: String = "🔥 최종 결전 공성 보스 출현!" if is_final_day else "🔥 월말 공성 보스 출현!"
+			_spawn_defense_text(Vector2(1480.0, spawn_pos.y), boss_banner, "CRIT")
+			_set_status("%s %d번 레인으로 거대 공성 보스가 진격합니다! 집중 사격을 활용하세요!" % [boss_banner, lane + 1])
 		elif target_type != "NORMAL":
 			m_color = m_color.darkened(0.25)
 
@@ -1354,11 +1646,12 @@ func _process_monsters(sim_dt: float) -> void:
 
 		# 실시간 1초 DoT(화상/독) 및 상태이상 지속시간 틱 처리
 		var prev_dot_hp: int = monster.hp
+		var dot_pos: Vector2 = monster.position
 		StatusEffectManager.tick_realtime_effects(monster.combat_state, sim_dt)
 		monster.sync_hp_from_combat_state()
 		var dot_delta: int = prev_dot_hp - monster.hp
 		if dot_delta > 0:
-			_spawn_defense_damage_float(monster.position, dot_delta, false, 1.0, true)
+			_spawn_defense_damage_float(dot_pos, dot_delta, false, 1.0, true)
 		if not monster.is_active or monster.hp <= 0:
 			continue
 
@@ -1405,9 +1698,10 @@ func _process_monsters(sim_dt: float) -> void:
 				monster.attack_cooldown = monster.attack_interval
 				_damage_deployed_unit(blocker_slot, monster)
 		elif monster.reached_wall:
+			var reserve_dr_mult: float = GlobalData.get_reserve_wall_damage_reduction_mult()
 			if monster.archetype == "VOLATILE":
 				# VOLATILE 성벽 접촉 즉시 자폭
-				var wall_boom: int = maxi(8, roundi(float(monster.atk) * 1.6))
+				var wall_boom: int = maxi(8, roundi(float(monster.atk) * 1.6 * reserve_dr_mult))
 				GlobalData.damage_wall(wall_boom)
 				_spawn_defense_text(Vector2(WALL_X + 12.0, monster.position.y), "자폭! -%d" % wall_boom, "CRIT")
 				monster.take_damage(monster.max_hp + 999)
@@ -1416,7 +1710,8 @@ func _process_monsters(sim_dt: float) -> void:
 			monster.attack_cooldown -= sim_dt * spd_factor
 			if monster.attack_cooldown <= 0.0:
 				monster.attack_cooldown = monster.attack_interval
-				var wall_dmg: int = roundi(float(monster.atk) * 2.5) if monster.archetype == "SIEGE_CREW" else monster.atk
+				var raw_wall_dmg: float = float(monster.atk) * 2.5 if monster.archetype == "SIEGE_CREW" else float(monster.atk)
+				var wall_dmg: int = maxi(1, roundi(raw_wall_dmg * reserve_dr_mult))
 				GlobalData.damage_wall(wall_dmg)
 				if monster.archetype == "SIEGE_CREW":
 					_spawn_defense_text(Vector2(WALL_X + 12.0, monster.position.y), "공성2.5x -%d" % wall_dmg, "CRIT")
@@ -1572,6 +1867,8 @@ func _process_units(sim_dt: float) -> void:
 			if max_mp_hit > 0:
 				slot["mana"] = mini(max_mp_hit, int(slot.get("mana", 0)) + 4)
 			var hit_dmg: int = _apply_focus_lane_damage_bonus(int(calc["damage"]), target, slot["zone"] == ZoneType.ON_WALL)
+			var hit_pos: Vector2 = target.position
+			var hit_reflect: float = StatusEffectManager.get_effect_value(target.combat_state, "REFLECT")
 			target.take_damage(hit_dmg)
 			if target.hp <= 0:
 				var k_uid: int = int(unit.get("uid", -1))
@@ -1579,8 +1876,8 @@ func _process_units(sim_dt: float) -> void:
 					_defense_kills_by_uid[k_uid] = int(_defense_kills_by_uid.get(k_uid, 0)) + 1
 				if str(slot.get("class_group", "")) == "근위":
 					StatusEffectManager.apply_effect(slot, "BUFF_SPEED", 0.15, 3.0, slot)
-			_spawn_defense_damage_float(target.position, hit_dmg, bool(calc.get("is_crit", false)), float(calc.get("element_multiplier", 1.0)))
-			_apply_monster_reflect_to_slot(slot, target, hit_dmg)
+			_spawn_defense_damage_float(hit_pos, hit_dmg, bool(calc.get("is_crit", false)), float(calc.get("element_multiplier", 1.0)))
+			_apply_monster_reflect_to_slot(slot, target, hit_dmg, hit_reflect)
 
 
 func _maybe_cast_realtime_skill(slot: Dictionary, primary_target: DefenseMonster) -> bool:
@@ -1698,7 +1995,7 @@ func _execute_realtime_skill(slot: Dictionary, skill: Dictionary, primary_target
 			)
 			for ally_slot in ally_candidates:
 				if eff_type == "HEAL":
-					var h_base: float = float(ally_slot["unit"].get("heal_power", 0))
+					var h_base: float = float(slot["unit"].get("heal_power", 0))
 					var amt: int = maxi(10, roundi((h_base if h_base > 0.0 else StatusEffectManager.get_effective_stat(slot, "atk")) * mult))
 					if str(slot.get("sub_trait", "")) == "EMERGENCY_HEAL" and float(ally_slot["hp"]) / maxf(1.0, float(ally_slot["max_hp"])) <= 0.40:
 						amt = roundi(float(amt) * 1.40)
@@ -1720,6 +2017,8 @@ func _execute_realtime_skill(slot: Dictionary, skill: Dictionary, primary_target
 			var targets: Array[DefenseMonster] = _get_monsters_in_defense_scope(scope, primary_target, slot["range_area"])
 
 			for m in targets:
+				if slot["unit"].is_empty() or int(slot["hp"]) <= 0:
+					break
 				if not m.is_active or m.hp <= 0:
 					continue
 				if eff_type == "DAMAGE":
@@ -1727,23 +2026,27 @@ func _execute_realtime_skill(slot: Dictionary, skill: Dictionary, primary_target
 					eff_calc["damage_type"] = sk_dmg_type
 					var calc: Dictionary = CombatCalculator.calculate_skill_damage(slot, m.combat_state, eff_calc)
 					var hit_dmg: int = _apply_focus_lane_damage_bonus(int(calc["damage"]), m, slot["zone"] == ZoneType.ON_WALL)
+					var m_hit_pos: Vector2 = m.position
+					var m_reflect: float = StatusEffectManager.get_effect_value(m.combat_state, "REFLECT")
 					m.take_damage(hit_dmg)
 					if m.hp <= 0:
 						var sk_uid: int = int(slot["unit"].get("uid", -1))
 						if sk_uid > 0:
 							_defense_kills_by_uid[sk_uid] = int(_defense_kills_by_uid.get(sk_uid, 0)) + 1
-					_spawn_defense_damage_float(m.position, hit_dmg, bool(calc.get("is_crit", false)), float(calc.get("element_multiplier", 1.0)))
-					_apply_monster_reflect_to_slot(slot, m, hit_dmg)
+					_spawn_defense_damage_float(m_hit_pos, hit_dmg, bool(calc.get("is_crit", false)), float(calc.get("element_multiplier", 1.0)))
+					_apply_monster_reflect_to_slot(slot, m, hit_dmg, m_reflect)
 					dealt_skill_damage = true
 				else:
 					StatusEffectManager.apply_effect(m.combat_state, eff_type, mult, dur, slot)
+			if slot["unit"].is_empty() or int(slot["hp"]) <= 0:
+				break
 	return dealt_skill_damage
 
 
-func _apply_monster_reflect_to_slot(attacker_slot: Dictionary, victim: DefenseMonster, hit_dmg: int) -> void:
+func _apply_monster_reflect_to_slot(attacker_slot: Dictionary, victim: DefenseMonster, hit_dmg: int, cached_reflect_ratio: float = -1.0) -> void:
 	if attacker_slot["zone"] == ZoneType.ON_WALL or attacker_slot["unit"].is_empty() or int(attacker_slot["hp"]) <= 0:
 		return
-	var reflect_ratio: float = StatusEffectManager.get_effect_value(victim.combat_state, "REFLECT")
+	var reflect_ratio: float = cached_reflect_ratio if cached_reflect_ratio >= 0.0 else StatusEffectManager.get_effect_value(victim.combat_state, "REFLECT")
 	if reflect_ratio > 0.0 and hit_dmg > 0:
 		var ref_dmg: int = maxi(1, roundi(float(hit_dmg) * reflect_ratio))
 		StatusEffectManager.apply_damage_with_shield(attacker_slot, ref_dmg)
@@ -1880,9 +2183,10 @@ func _on_monster_died(monster: DefenseMonster) -> void:
 					StatusEffectManager.apply_damage_with_shield(s, exp_dmg)
 					_spawn_defense_damage_float(s["world_pos"], exp_dmg, true, 1.0)
 					if int(s["hp"]) <= 0:
-						_sync_slot_hp_to_global(s, 0)
-						_clear_slot(s)
-						_refresh_roster_ui()
+						if not _try_slot_miracle_survival(s):
+							_sync_slot_hp_to_global(s, 0)
+							_clear_slot(s)
+							_refresh_roster_ui()
 
 	# BROODMOTHER 아키타입: 사망 시 소형 군집 유충 2기 분열 소환
 	if monster.archetype == "BROODMOTHER" and not monster.is_summoned_spawn:
@@ -1894,7 +2198,7 @@ func _on_monster_died(monster: DefenseMonster) -> void:
 			var spawn_m: DefenseMonster = _acquire_monster()
 			if spawn_m == null:
 				break
-			var sp_pos := Vector2(monster.position.x + 18.0, clampf(monster.position.y + offset_y, 80.0, 680.0))
+			var sp_pos := Vector2(monster.position.x + 18.0, clampf(monster.position.y + offset_y, _get_lane_y(0) - 24.0, _get_lane_y(LANE_COUNT - 1) + 24.0))
 			spawn_m.activate(_next_monster_id, sp_pos, monster.lane_index, m_hp_sub, m_spd_sub, m_atk_sub, m_col_sub, 3, monster.element, "enemy_feral_swarmer", "NORMAL", "", "MONSTER", "SWARMER", "", false, true)
 			_next_monster_id += 1
 		_spawn_defense_text(monster.position, "군체 분열!", "CRIT")
@@ -2001,8 +2305,8 @@ func _check_battle_end() -> void:
 		var reward_mult: float = maxf(1.0, GlobalData.get_calendar_difficulty_mult(0.0))
 		var base_def_exp: int = 80 + mini(120, maxi(0, GlobalData.defense_wave - 1) * 10)
 		var def_exp: int = maxi(1, roundi(float(base_def_exp) * reward_mult))
-		var def_gold: int = maxi(1, roundi((200.0 if is_monthly_boss else 160.0) * reward_mult))
-		var def_mat: int = 80 if is_monthly_boss else 60
+		var def_gold: int = maxi(1, roundi((160.0 if is_monthly_boss else 110.0) * (1.0 + (reward_mult - 1.0) * 0.65)))
+		var def_mat: int = 75 if is_monthly_boss else 55
 		var def_fine_food: int = 2 if is_monthly_boss else 1
 		var eq_box: Dictionary = GlobalData.roll_defense_victory_equipment(is_monthly_boss)
 		var exp_reps: Array[Dictionary] = GlobalData.grant_party_exp(def_surviving_uids, def_exp)
@@ -2019,11 +2323,25 @@ func _check_battle_end() -> void:
 			GlobalData.grant_territory_unity_buff("성벽 무피해(100%) 완벽 수호", 3)
 		GlobalData.record_defense_won()
 		var is_final_victory: bool = TimeManager.is_final_battle_day()
+		if is_monthly_boss or is_final_victory:
+			GlobalData.record_boss_defeated()
+		var scenario_meta_note: String = ""
+		if not GlobalData.is_roguelike_mode() and (is_monthly_boss or is_final_victory):
+			var meta_res: Dictionary = GlobalData.claim_scenario_monthly_boss_meta_reward(GlobalData.current_day)
+			if bool(meta_res.get("granted", false)):
+				SaveManager.save_current_run()
+				scenario_meta_note = "★ [계정 메타 보상] 월말 공성 보스 격파 기념: 💎 소환석 +%d · 🧩 조각 +%d 지급! (보유: 💎 %d / 🧩 %d)" % [
+					int(meta_res.get("currency", 0)),
+					int(meta_res.get("shards", 0)),
+					int(meta_res.get("new_gacha_currency", 0)),
+					int(meta_res.get("new_upgrade_shards", 0)),
+				]
+		var display_def_exp: int = maxi(1, roundi(float(def_exp) * GlobalData.get_mode_exp_mult()))
 		var eq_tag: String = "[%s] %s" % [str(eq_box.get("rarity", "R")), str(eq_box.get("name", "장비"))] if not eq_box.is_empty() else "없음"
 		var lv_tag: String = (" | " + ", ".join(lv_notes)) if not lv_notes.is_empty() else ""
 		var flawless_tag: String = " | ★ 무피해 승리(3일 영지 결속!)" if wall_flawless else ""
 		var status_str: String = "디펜스 승리! 몬스터 %d마리 격퇴! (골드 +%d · 자재 +%d · 고급식량 +%d · 사기 +8 · 확정장비: %s · EXP +%d%s%s)" % [
-			wave_total, def_gold, def_mat, def_fine_food, eq_tag, def_exp, flawless_tag, lv_tag
+			wave_total, def_gold, def_mat, def_fine_food, eq_tag, display_def_exp, flawless_tag, lv_tag
 		]
 		if not win_svc.is_empty():
 			status_str += "  |  " + " / ".join(win_svc)
@@ -2039,6 +2357,8 @@ func _check_battle_end() -> void:
 			else "★ 제%d차 성벽 디펜스 승리!" % cleared_wave
 		)
 		var extra_notes: PackedStringArray = []
+		if not scenario_meta_note.is_empty():
+			extra_notes.append(scenario_meta_note)
 		if wall_flawless:
 			extra_notes.append("★ [성벽 무피해 100% 완벽 수호!] 3일간 영지 결속 발동 (생산 +10% · 피로도 누적 -15%)")
 		if not lv_notes.is_empty():
@@ -2061,7 +2381,7 @@ func _check_battle_end() -> void:
 			def_mat,
 			def_fine_food,
 			eq_tag,
-			def_exp,
+			display_def_exp,
 			svc_note,
 		]
 		defense_victory_overlay.visible = not is_final_victory
@@ -2076,6 +2396,10 @@ func _sync_all_slots_hp_to_global() -> void:
 
 func _sync_slot_hp_to_global(slot: Dictionary, slot_hp: int) -> void:
 	var unit: Dictionary = slot.get("unit", {})
+	if not unit.is_empty():
+		unit["current_hp"] = maxi(0, slot_hp)
+		if slot_hp <= 0:
+			unit["is_critically_injured"] = true
 	var uid: int = int(unit.get("uid", -1))
 	if uid <= 0:
 		return
@@ -2149,14 +2473,16 @@ func _refresh_slots_ui() -> void:
 		var shield_val: int = StatusEffectManager.get_total_shield(slot)
 		var shield_txt: String = " (+%d)" % shield_val if shield_val > 0 else ""
 		var mp_tag: String = " | MP %d/%d" % [slot_mp, slot_max_mp] if slot_max_mp > 0 else ""
+		var elem_short: String = DataManager.get_element_name(str(unit.get("element", "FIRE"))).left(2)
 		if is_wall:
 			var is_med: bool = (str(slot.get("class_group", "")) == "의료" or str(unit.get("role", "")) == "힐러")
 			var stat_str: String = "HEAL %d · AP %d" % [heal_power, eff_ap] if is_med else "AD %d · AP %d" % [eff_ad, eff_ap]
-			btn.text = "%s\n%s\n[면역]%s" % [unit["name"], stat_str, mp_tag]
+			btn.text = "[%s] %s\n%s\n[성벽위·면역]%s" % [elem_short, unit["name"], stat_str, mp_tag]
 		else:
 			var blocked_cnt: int = (slot["blocked_monsters"] as Array).size()
 			var max_blk: int = int(slot.get("max_block", MAX_BLOCK_COUNT))
-			btn.text = "%s\nHP %d/%d%s\n저지 %d/%d%s" % [
+			btn.text = "[%s] %s\nHP %d/%d%s\n저지 %d/%d%s" % [
+				elem_short,
 				unit["name"],
 				slot["hp"],
 				slot["max_hp"],
@@ -2195,13 +2521,16 @@ func _refresh_roster_ui() -> void:
 		var stat_text: String = "HEAL %d · AP %d" % [int(member["heal_power"]), int(member.get("ap", member.get("atk", 15)))] if str(member.get("role", "")) == "힐러" or str(member.get("class_group", "")) == "의료" else "AD %d · AP %d" % [int(member.get("ad", member.get("atk", 15))), int(member.get("ap", member.get("atk", 15)))]
 		var rarity: String = DataManager.normalize_rarity(member.get("rarity", "N"))
 		var lv_prefix: String = "Lv.%d " % int(member.get("level", 1)) if int(member.get("level", 1)) > 1 else ""
-		btn.text = "[%s] %s%s%s\n%s·%s %s" % [
+		var elem_name: String = DataManager.get_element_name(str(member.get("element", "FIRE")))
+		var zone_badge: String = str(member.get("defense_zone", "성벽밖"))
+		btn.text = "[%s] %s%s%s\n[%s·%s] %s %s" % [
 			rarity,
 			lv_prefix,
 			member["name"],
 			tag,
+			elem_name,
+			zone_badge,
 			member.get("role_category", "전위"),
-			member["role"],
 			stat_text,
 		]
 		btn.disabled = deployed or is_down or is_exhausted or is_crit_inj
@@ -2250,25 +2579,38 @@ func _refresh_defense_item_overlay() -> void:
 
 	for it in owned:
 		var iid: String = str(it.get("id", ""))
+		var it_copy: Dictionary = it
+		var r_col: Color = DataManager.get_rarity_color(DataManager.normalize_rarity(it.get("rarity", "N")))
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.11, 0.13, 0.19, 0.96), r_col.darkened(0.25), 8, 1, 8))
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 8)
+		card.add_child(row)
 		var lbl := Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lbl.add_theme_font_size_override("font_size", 13)
-		lbl.text = "[%s] %s (보유 %d개)\n%s" % [
+		lbl.text = "[%s] %s  |  보유 %d개  |  범위: %s" % [
 			str(it.get("rarity", "N")),
 			str(it.get("name", iid)),
 			int(it.get("count", 0)),
-			str(it.get("description", "")),
+			DataManager.format_target_scope_korean(str(it.get("target_scope", "ALL_ALLIES"))),
 		]
 		row.add_child(lbl)
+		var inspect_cb := func() -> void: GlobalData.show_item_detail_popup(it_copy, false)
+		GlobalData.bind_inspect_interaction(card, inspect_cb)
+		row.add_child(GlobalData.create_inspect_icon_button(inspect_cb))
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(120, 40)
+		btn.custom_minimum_size = Vector2(96, 36)
 		btn.text = "사용"
+		AssetManager.style_cta_button(btn, "emerald", 6)
 		btn.pressed.connect(_on_defense_use_item_pressed.bind(iid))
 		row.add_child(btn)
-		defense_items_vbox.add_child(row)
+		defense_items_vbox.add_child(card)
 
 
 func _on_defense_use_item_pressed(item_id: String) -> void:
@@ -2318,8 +2660,9 @@ func _on_defense_use_item_pressed(item_id: String) -> void:
 			return
 		var dmg_amt: int = maxi(1, int(round(pwr)))
 		for m in living_monsters:
+			var item_hit_pos: Vector2 = m.position
 			m.take_damage(dmg_amt)
-			_spawn_defense_damage_float(m.position, dmg_amt)
+			_spawn_defense_damage_float(item_hit_pos, dmg_amt)
 			if itype == "STUN_ENEMIES" and m.is_active and m.hp > 0:
 				StatusEffectManager.apply_effect(m.combat_state, "SLOW", 0.40, dur_sec, {"name": iname})
 				StatusEffectManager.apply_effect(m.combat_state, "STUN", 1.0, 2.5, {"name": iname})

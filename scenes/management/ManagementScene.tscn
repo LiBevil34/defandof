@@ -145,13 +145,13 @@ text = "이벤트 설명"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="ChoiceHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/CenterContainer/PolicyEventPanel/EventMargin/EventVBox"]
+[node name="ChoiceHBox" type="VBoxContainer" parent="MarginContainer/MainVBox/CenterContainer/PolicyEventPanel/EventMargin/EventVBox"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 10
 
 [node name="OptionAButton" type="Button" parent="MarginContainer/MainVBox/CenterContainer/PolicyEventPanel/EventMargin/EventVBox/ChoiceHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 72)
+custom_minimum_size = Vector2(0, 58)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
@@ -160,7 +160,7 @@ autowrap_mode = 3
 
 [node name="OptionBButton" type="Button" parent="MarginContainer/MainVBox/CenterContainer/PolicyEventPanel/EventMargin/EventVBox/ChoiceHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 72)
+custom_minimum_size = Vector2(0, 58)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15

@@ -33,16 +33,24 @@
 				},
 				{
 					"cost": {},
-					"fatigue_delta": -5.0,
-					"rewards": {
-						"drop_random_equip": false,
-						"food": 0.0,
-						"gold": 0.0,
-						"materials": 0.0,
-						"morale": 0.0,
-						"wall_hp": 0.0
+					"fatigue_delta": 0.0,
+					"gamble": {
+						"fail_fatigue_delta": 10,
+						"fail_rewards": {},
+						"fail_text": "이중 바닥의 녹슨 경보 장치가 울리며 잠복하던 약탈자들이 튀어나왔습니다! (파티 피로 +10, 위협도 +10 · 매복 교전!)",
+						"fail_threat_delta": 10,
+						"fail_trigger_ambush": true,
+						"success_chance": 0.55,
+						"success_fatigue_delta": 4,
+						"success_rewards": {
+							"drop_random_equip": true,
+							"fine_food": 1,
+							"gold": 45
+						},
+						"success_text": "이중 바닥을 교묘히 해체해 숨겨둔 군자금과 고급 장비 상자를 통째로 건졌습니다! (골드 +45, 고급 식량 +1, 장비 1개)"
 					},
-					"text": "함정일 수 있으니 그대로 지나간다 (피로 -5 회복)"
+					"rewards": {},
+					"text": "🎲 [도박 55%] 마차 밑 이중 바닥을 강제 분해해 밀수품을 노린다 (성공: 골드+45·장비 / 실패: 피로+10·매복)"
 				}
 			],
 			"description": "무너진 성벽 길목에서 몬스터의 습격을 피한 보급 마차를 발견했습니다. 짐칸을 수색해 볼까요?",
@@ -83,12 +91,15 @@
 				},
 				{
 					"cost": {},
-					"fatigue_delta": 1,
-					"result_text": "위험을 피해 안전하게 우회하며 떨어져 있던 금화를 주웠습니다.",
+					"fatigue_delta": -25,
+					"require_race": "elf",
+					"result_text": "엘프 동료의 청명한 마력 공명으로 샘물과 결계석이 동시에 각성했습니다! (파티 피로 -25, 성벽 내구도 +35, 사기 +12, 원정 ATK +3)",
 					"rewards": {
-						"gold": 8
+						"atk_bonus": 3,
+						"morale": 12,
+						"wall_hp": 35
 					},
-					"text": "주변 지형만 정찰하고 신중히 우회한다 (피로 +1)"
+					"text": "엘프의 마력 공명으로 고대 결계석을 정화한다 (피로 -25, 성벽 +35, 원정 ATK +3)"
 				}
 			],
 			"description": "맑은 마력이 흐르는 샘물 옆에 낡은 성벽 결계석이 놓여 있습니다.",
@@ -129,12 +140,16 @@
 				},
 				{
 					"cost": {},
-					"fatigue_delta": 1,
-					"result_text": "위험을 피해 안전하게 우회하며 떨어져 있던 금화를 주웠습니다.",
+					"fatigue_delta": 3,
+					"require_race": "dwarf",
+					"result_text": "드워프 동료가 대장장이와 합을 맞춰 순식간에 명품을 벼려냈습니다! (무료 장비 1개, 자재 +18, 성벽화력 +4)",
 					"rewards": {
-						"gold": 8
+						"drop_random_equip": true,
+						"materials": 18,
+						"morale": 6,
+						"wall_atk_bonus": 4
 					},
-					"text": "주변 지형만 정찰하고 신중히 우회한다 (피로 +1)"
+					"text": "드워프의 대장술로 무료 공동 단조를 진행한다 (장비 1개, 자재 +18, 성벽화력 +4)"
 				}
 			],
 			"description": "폐허 속 안전지대에서 땀을 흘리며 무기를 다듬는 대장장이를 만났습니다.",
@@ -177,12 +192,25 @@
 				},
 				{
 					"cost": {},
-					"fatigue_delta": 1,
-					"result_text": "위험을 피해 안전하게 우회하며 떨어져 있던 금화를 주웠습니다.",
-					"rewards": {
-						"gold": 8
+					"fatigue_delta": 0,
+					"gamble": {
+						"fail_fatigue_delta": 12,
+						"fail_hp_loss_pct": 0.08,
+						"fail_rewards": {},
+						"fail_text": "불안정한 화약통이 역화하며 공방이 굉음에 휩싸였습니다! (파티 HP -8%, 피로 +12, 위협도 +14)",
+						"fail_threat_delta": 14,
+						"fail_trigger_ambush": false,
+						"success_chance": 0.60,
+						"success_fatigue_delta": 5,
+						"success_rewards": {
+							"gold": 30,
+							"materials": 15,
+							"wall_atk_bonus": 10
+						},
+						"success_text": "고농축 포탄 탄두를 손상 없이 회수했습니다! 다음 방어전 성벽 화력이 크게 강화됩니다! (성벽화력 +10, 골드 +30, 자재 +15)"
 					},
-					"text": "주변 지형만 정찰하고 신중히 우회한다 (피로 +1)"
+					"rewards": {},
+					"text": "🎲 [도박 60%] 낡은 화약통에서 고농축 탄두 추출을 시도한다 (성공: 성벽화력+10·골드+30 / 실패: 폭발 피해·위협+14)"
 				}
 			],
 			"description": "옛 수비대가 사용하던 화약과 포탄 부품이 보존된 공방을 발견했습니다.",
@@ -223,12 +251,14 @@
 				},
 				{
 					"cost": {},
-					"fatigue_delta": 1,
-					"result_text": "위험을 피해 안전하게 우회하며 떨어져 있던 금화를 주웠습니다.",
+					"fatigue_delta": 4,
+					"require_class_group": "중장",
+					"result_text": "중장 동료가 방패와 버팀목으로 무너진 갱도를 지탱해 심층 광맥을 안전하게 채굴했습니다! (자재 +38, 골드 +45, 피로 +4)",
 					"rewards": {
-						"gold": 8
+						"gold": 45,
+						"materials": 38
 					},
-					"text": "주변 지형만 정찰하고 신중히 우회한다 (피로 +1)"
+					"text": "중장 병과가 갱도를 지탱하며 심층 광맥을 채굴한다 (자재 +38, 골드 +45, 피로 +4)"
 				}
 			],
 			"description": "반쯤 무너진 갱도 안쪽에 고순도 철광석과 금괴가 반짝이고 있습니다.",
@@ -271,12 +301,14 @@
 				},
 				{
 					"cost": {},
-					"fatigue_delta": 1,
-					"result_text": "위험을 피해 안전하게 우회하며 떨어져 있던 금화를 주웠습니다.",
+					"fatigue_delta": -30,
+					"require_class_group": "의료",
+					"result_text": "의료 병과 동료의 정화 기도로 성소의 성수가 축성되었습니다! (파티 피로 -30, 사기 +10, [성소 영약] 획득)",
 					"rewards": {
-						"gold": 8
+						"grant_item_id": "item_party_elixir",
+						"morale": 10
 					},
-					"text": "주변 지형만 정찰하고 신중히 우회한다 (피로 +1)"
+					"text": "의료 병과의 정화 의식으로 성수를 축성한다 (피로 -30, 사기 +10, 파티 영약 획득)"
 				}
 			],
 			"description": "마물의 손길이 닿지 않은 고요한 성소에서 은은한 치유의 빛이 흘러나옵니다.",
@@ -318,12 +350,24 @@
 				},
 				{
 					"cost": {},
-					"fatigue_delta": 1,
-					"result_text": "위험을 피해 안전하게 우회하며 떨어져 있던 금화를 주웠습니다.",
-					"rewards": {
-						"gold": 8
+					"fatigue_delta": 0,
+					"gamble": {
+						"fail_fatigue_delta": 8,
+						"fail_rewards": {},
+						"fail_text": "안쪽 금고를 열던 중 복귀한 적 척후대에게 발각되어 포위당했습니다! (파티 피로 +8, 위협도 +12 · 매복 교전!)",
+						"fail_threat_delta": 12,
+						"fail_trigger_ambush": true,
+						"success_chance": 0.55,
+						"success_fatigue_delta": 6,
+						"success_rewards": {
+							"drop_random_equip": true,
+							"fine_food": 2,
+							"gold": 60
+						},
+						"success_text": "적 지휘관의 비밀 금고를 완벽히 털어냈습니다! (골드 +60, 고급 식량 +2, 장비 1개)"
 					},
-					"text": "주변 지형만 정찰하고 신중히 우회한다 (피로 +1)"
+					"rewards": {},
+					"text": "🎲 [도박 55%] 창고 안쪽 지휘관 금고까지 과감히 침투한다 (성공: 골드+60·고급식량+2·장비 / 실패: 매복)"
 				}
 			],
 			"description": "적 척후들이 잠시 자리를 비운 틈을 타 전선 뒤편 비밀 창고를 발견했습니다.",
@@ -368,12 +412,16 @@
 				},
 				{
 					"cost": {},
-					"fatigue_delta": 1,
-					"result_text": "위험을 피해 안전하게 우회하며 떨어져 있던 금화를 주웠습니다.",
+					"fatigue_delta": 2,
+					"require_class_group": "술사",
+					"result_text": "술사 동료가 고대 문양을 즉시 해독해 학자와 전술서를 공동 복원했습니다! (성벽화력 +8, 골드 +30, 원정 ATK +4)",
 					"rewards": {
-						"gold": 8
+						"atk_bonus": 4,
+						"gold": 30,
+						"morale": 6,
+						"wall_atk_bonus": 8
 					},
-					"text": "주변 지형만 정찰하고 신중히 우회한다 (피로 +1)"
+					"text": "술사의 비전 해독으로 고대 전술서를 공동 복원한다 (성벽화력 +8, 골드 +30, 원정 ATK +4)"
 				}
 			],
 			"description": "고대 전술서를 연구하던 학자가 호위 보답으로 지식을 나누어 주겠다고 합니다.",

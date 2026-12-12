@@ -51,6 +51,12 @@ var _story_overlay: ColorRect = null
 var _story_queue: Array[String] = []
 var _resource_chips_hbox: HBoxContainer = null
 var _resource_chip_labels: Dictionary = {} # key -> {"panel": PanelContainer, "label": Label}
+var _roguelike_result_overlay: ColorRect = null
+var _roguelike_result_title_label: Label = null
+var _roguelike_result_reason_label: Label = null
+var _roguelike_result_body_vbox: VBoxContainer = null
+var _roguelike_result_confirm_button: Button = null
+var _abandon_confirm_dialog: ConfirmationDialog = null
 
 
 func _ready() -> void:
@@ -87,14 +93,25 @@ func _ready() -> void:
 	defense_scene.defense_finished.connect(_on_defense_finished)
 	GlobalData.story_requested.connect(_on_story_requested)
 	GlobalData.hero_recruited.connect(_on_hero_recruited)
+	GlobalData.boss_defeated_for_story.connect(_on_boss_defeated_for_story)
 
 	_setup_help_and_story_overlays()
+	_setup_roguelike_result_and_abandon_ui()
+	_setup_scenario_reset_confirm_dialog()
+	GlobalData.register_blocking_overlay(game_over_overlay)
+	GlobalData.register_blocking_overlay(game_victory_overlay)
+	if _story_overlay != null:
+		GlobalData.register_blocking_overlay(_story_overlay)
+	if _help_overlay != null:
+		GlobalData.register_blocking_overlay(_help_overlay)
+	if _roguelike_result_overlay != null:
+		GlobalData.register_blocking_overlay(_roguelike_result_overlay)
 
 	settlement_next_day_button.pressed.connect(_on_settlement_next_day_pressed)
 	save_button.pressed.connect(_on_save_pressed)
 	title_button.pressed.connect(_on_return_to_title_pressed)
 	reset_game_button.pressed.connect(_on_restart_pressed)
-	game_over_restart_button.pressed.connect(_on_restart_pressed)
+	game_over_restart_button.pressed.connect(_on_game_over_restart_pressed)
 	game_over_title_button.pressed.connect(_on_return_to_title_pressed)
 	victory_endless_button.pressed.connect(_on_victory_endless_pressed)
 	victory_title_button.pressed.connect(_on_return_to_title_pressed)
@@ -110,6 +127,10 @@ func _ready() -> void:
 	AssetManager.style_cta_button(victory_endless_button, "gold", 8)
 	AssetManager.style_cta_button(victory_title_button, "slate", 7)
 
+	if GlobalData.current_phase == GlobalData.GamePhase.DUNGEON and GlobalData.dungeon_expedition_failed_today:
+		if dungeon_map_scene.has_method("reset_expedition_runtime_state"):
+			dungeon_map_scene.reset_expedition_runtime_state()
+		GlobalData.set_phase(GlobalData.GamePhase.SETTLEMENT)
 	if GlobalData.current_phase == GlobalData.GamePhase.SETTLEMENT:
 		_run_daily_settlement()
 	_sync_all_views()
@@ -123,6 +144,11 @@ func _on_time_updated() -> void:
 
 func _on_phase_changed(new_phase: GlobalData.GamePhase) -> void:
 	_in_offense_combat = false
+	if new_phase == GlobalData.GamePhase.DUNGEON and GlobalData.dungeon_expedition_failed_today:
+		if dungeon_map_scene.has_method("reset_expedition_runtime_state"):
+			dungeon_map_scene.reset_expedition_runtime_state()
+		TimeManager.advance_phase()
+		return
 	if new_phase == GlobalData.GamePhase.SETTLEMENT:
 		_run_daily_settlement()
 	_sync_all_views()
@@ -139,9 +165,12 @@ func _on_game_reset() -> void:
 	_is_game_over = false
 	_story_queue.clear()
 	if _story_overlay != null:
-		_story_overlay.visible = false
+		_story_overlay.stop_story()
+	GlobalData.hide_detail_popup()
 	game_over_overlay.visible = false
 	game_victory_overlay.visible = false
+	if _roguelike_result_overlay != null:
+		_roguelike_result_overlay.visible = false
 	save_button.text = "저장"
 
 
@@ -180,6 +209,8 @@ func _on_offense_return_requested(victory: bool, is_boss: bool) -> void:
 		return
 	if not victory:
 		_in_offense_combat = false
+		if dungeon_map_scene.has_method("reset_expedition_runtime_state"):
+			dungeon_map_scene.reset_expedition_runtime_state()
 		if GlobalData.current_phase == GlobalData.GamePhase.DUNGEON:
 			TimeManager.advance_phase()
 		_sync_all_views()
@@ -191,21 +222,26 @@ func _on_offense_return_requested(victory: bool, is_boss: bool) -> void:
 	_sync_all_views()
 
 
-## 오펜스 전투 패배(전멸): 영구 게임오버 대신 긴급 퇴각 상태로 전환 (실제 마을 송환은 복귀 버튼에서 수행)
+## 오펜스 전투 패배(전멸): 영구 게임오버 대신 긴급 퇴각 상태로 전환 (전멸 직후 상태 확정 저장으로 당일 재탐험 어뷰징 차단)
 func _on_offense_battle_finished(victory: bool) -> void:
 	if not victory and not _is_game_over:
+		if dungeon_map_scene.has_method("reset_expedition_runtime_state"):
+			dungeon_map_scene.reset_expedition_runtime_state()
+		SaveManager.save_current_run()
 		_refresh_top_bar()
 
 
-## 디펜스 종료 처리 (성벽 파괴 시 게임 오버 / 3년차 최종 결전 승리 시 엔딩 화면)
+## 디펜스 종료 처리 (성벽 파괴 시 게임 오버 / 최종 결전 승리 시 엔딩 / 시나리오 DEFENSE_WON 스토리 체크)
 func _on_defense_finished(victory: bool) -> void:
 	if _is_game_over:
 		return
 	if not victory:
 		_trigger_game_over("성벽이 붕괴되어 몬스터 침공을 막지 못했습니다.")
 		return
+	_check_defense_won_stories()
 	if TimeManager.is_final_battle_day():
 		_trigger_victory_ending()
+		return
 
 
 func _on_wall_destroyed() -> void:
@@ -224,7 +260,8 @@ func _run_daily_settlement() -> void:
 		var tax_names := {"LOW": "저세율", "NORMAL": "표준 세율", "HIGH": "중과세"}
 		var ration_names := {"SPARSE": "절식", "NORMAL": "표준 배급", "GENEROUS": "특식"}
 
-		# 1) [직능별 생산량 × 작업 명령 배율] 및 [세율에 따른 세수] 일괄 지급
+		# 1) [직능별 생산량 × 작업 명령 배율] 및 [세율에 따른 세수] 일괄 지급 + [영웅 일일 고정 급여 정산]
+		var hero_upkeep_gold: int = int(s.get("hero_upkeep_gold", 0))
 		GlobalData.apply_deltas({
 			"food": int(s["food_prod"]),
 			"wood": int(s["wood_prod"]),
@@ -232,6 +269,20 @@ func _run_daily_settlement() -> void:
 			"materials": int(s["mat_prod"]),
 			"gold": int(s["tax_gold"]),
 		})
+		var upkeep_shortage: int = 0
+		var paid_upkeep: int = 0
+		if hero_upkeep_gold > 0:
+			var cur_g: int = GlobalData.get_resource("gold")
+			if cur_g >= hero_upkeep_gold:
+				paid_upkeep = hero_upkeep_gold
+				GlobalData.add_resource("gold", -paid_upkeep)
+			else:
+				paid_upkeep = cur_g
+				upkeep_shortage = hero_upkeep_gold - cur_g
+				if paid_upkeep > 0:
+					GlobalData.add_resource("gold", -paid_upkeep)
+				GlobalData.add_morale(GlobalData.HERO_UPKEEP_SHORTAGE_MORALE_PENALTY)
+				GlobalData.add_rebellion_risk_float(0.5)
 
 		var note_lines: PackedStringArray = []
 		var t_mult: float = float(s.get("territory_mult", 1.0))
@@ -242,6 +293,8 @@ func _run_daily_settlement() -> void:
 		mod_tags.append("%s 식량×%.0f%%/자재×%.0f%%" % [season_lbl, sf_mult * 100.0, sm_mult * 100.0])
 		if t_mult < 0.999:
 			mod_tags.append("⚠영지디버프 ×%.0f%%" % (t_mult * 100.0))
+		if str(s.get("tax_policy", "NORMAL")) == "HIGH":
+			mod_tags.append("⚠중과세 생산-10%")
 		note_lines.append("• [직능 생산 × %s(%.0f%%) · %s] 식량 +%d | 목재 +%d | 석재 +%d | 자재 +%d (농민%d·채집%d·장인%d)" % [
 			str(dir_names.get(str(s["work_directive"]), "표준")),
 			float(s["work_mult"]) * 100.0,
@@ -262,6 +315,37 @@ func _run_daily_settlement() -> void:
 			int(s["idle"]),
 			int(s["idle_gold"]),
 		])
+		if hero_upkeep_gold > 0:
+			if upkeep_shortage > 0:
+				note_lines.append("• ⚠ [영웅 급여 체불] 보유 %d명 일일 급여 %dG 중 %dG 부족! (사기 %d · 반란 +0.5)" % [
+					GlobalData.hero_roster.size(),
+					hero_upkeep_gold,
+					upkeep_shortage,
+					GlobalData.HERO_UPKEEP_SHORTAGE_MORALE_PENALTY,
+				])
+			else:
+				note_lines.append("• [영웅 급여 정산] 보유 %d명 급여 -%dG (순수 세수 %+dG)" % [
+					GlobalData.hero_roster.size(),
+					paid_upkeep,
+					int(s["tax_gold"]) - paid_upkeep,
+				])
+
+		# 1-B) [다중 파티(1~3군) 예비 주둔대 근교 파견 자동 조달]
+		var res_b: Dictionary = GlobalData.calculate_reserve_party_benefits()
+		var res_cnt: int = int(res_b.get("reserve_hero_count", 0))
+		if res_cnt > 0:
+			var p_food: int = int(res_b.get("patrol_food", 0))
+			var p_wood: int = int(res_b.get("patrol_wood", 0))
+			var p_gold: int = int(res_b.get("patrol_gold", 0))
+			GlobalData.apply_deltas({"food": p_food, "wood": p_wood, "gold": p_gold})
+			note_lines.append("• ★ [예비 파티 근교 파견 · %d명] 식량 +%d | 목재 +%d | 골드 +%dG (성벽 포탑 +%d%% · 방어 -%.1f%%)" % [
+				res_cnt,
+				p_food,
+				p_wood,
+				p_gold,
+				roundi(float(res_b.get("tower_bonus_pct", 0.0)) * 100.0),
+				float(res_b.get("wall_dr_pct", 0.0)) * 100.0,
+			])
 
 		# 2) [배급 방침에 따른 식량 소비] & 기근 시 고급 식량 자동 대체 안전장치
 		var upkeep: int = int(s["food_upkeep"])
@@ -292,8 +376,7 @@ func _run_daily_settlement() -> void:
 					covered_food = used_fine * sub_ratio
 			if covered_food >= deficit:
 				food_satisfied = true
-				GlobalData.grant_territory_unity_buff("비상 고급 식량 기근 방어", 3)
-				note_lines.append("• ★ [비상 대체 배급 · %s] 일반 식량 %d 부족 → 고급 식량 %d개 대체 소비로 기근 방어! (3일간 영지 결속 발동: 생산 +10%% · 피로도 -15%%)" % [
+				note_lines.append("• [비상 대체 배급 · %s] 일반 식량 %d 부족 → 고급 식량 %d개 대체 소비로 기근 방어 (특식 연회 시 영지 결속 버프 획득 가능)" % [
 					str(ration_names.get(str(s["ration_policy"]), "표준")),
 					deficit,
 					used_fine,
@@ -339,7 +422,7 @@ func _run_daily_settlement() -> void:
 			m_delta,
 			over_txt,
 			settled_guards,
-			settled_guards * 4,
+			mini(settled_guards * 3, 15),
 		])
 
 		if food_satisfied:
@@ -356,7 +439,11 @@ func _run_daily_settlement() -> void:
 		var res_prog: Dictionary = GlobalData.advance_active_research_day()
 		if not res_prog.is_empty():
 			if bool(res_prog.get("completed", false)):
-				note_lines.append("★ 연구소 프로젝트 완료: [%s] 해금 적용!" % str(res_prog.get("name", "")))
+				var res_max_lv: int = int(res_prog.get("max_level", 1))
+				if res_max_lv > 1:
+					note_lines.append("★ 연구소 심화 연구 완료: [%s] Lv.%d/%d 달성!" % [str(res_prog.get("name", "")), int(res_prog.get("level", 1)), res_max_lv])
+				else:
+					note_lines.append("★ 연구소 프로젝트 완료: [%s] 해금 적용!" % str(res_prog.get("name", "")))
 			else:
 				note_lines.append("🔬 연구 진행: [%s] (완료까지 %d일 남음)" % [str(res_prog.get("name", "")), int(res_prog.get("days_left", 0))])
 
@@ -376,6 +463,12 @@ func _run_daily_settlement() -> void:
 				int(rec.get("fatigue_rec", 25)),
 				int(rec.get("hp_ratio_pct", 15)),
 			])
+		if str(s["work_directive"]) == "OVERTIME":
+			var ot_party: Array[Dictionary] = GlobalData.get_active_party_heroes()
+			for ph in ot_party:
+				GlobalData.add_hero_fatigue(int(ph.get("uid", -1)), 8)
+			if not ot_party.is_empty():
+				note_lines.append("• ⚠ [비상 연장 교대 여파] 출격 파티 %d명 다음 날 시작 피로도 +8" % ot_party.size())
 		GlobalData.tick_territory_debuff_day()
 		upkeep_note = "\n".join(note_lines)
 
@@ -442,24 +535,30 @@ func _on_settlement_next_day_pressed() -> void:
 
 	if GlobalData.current_phase == GlobalData.GamePhase.SETTLEMENT:
 		TimeManager.advance_phase()
-		SaveManager.save_to_slot(SaveManager.active_slot)
+		SaveManager.save_current_run()
 
 
 func _on_save_pressed() -> void:
 	if _is_game_over:
 		return
-	if SaveManager.save_to_slot(SaveManager.active_slot):
-		save_button.text = "저장됨 (슬롯%d)" % SaveManager.active_slot
+	if SaveManager.save_current_run():
+		save_button.text = "저장됨 (로그라이크)" if GlobalData.is_roguelike_mode() else ("저장됨 (슬롯%d)" % SaveManager.active_slot)
 		await get_tree().create_timer(1.2).timeout
 		if is_inside_tree():
 			save_button.text = "저장"
 
 
 func _on_return_to_title_pressed() -> void:
+	GlobalData.hide_detail_popup()
 	get_tree().change_scene_to_file(TITLE_SCENE_PATH)
 
 
 func _trigger_game_over(reason: String) -> void:
+	if _is_game_over:
+		return
+	if GlobalData.is_roguelike_mode():
+		_trigger_roguelike_run_end("DEFEAT", reason)
+		return
 	_is_game_over = true
 	game_over_reason_label.text = reason
 	game_over_record_label.text = "생존 기록: %d년차 %s %d일 (총 %d일차)" % [
@@ -472,6 +571,12 @@ func _trigger_game_over(reason: String) -> void:
 
 
 func _trigger_victory_ending() -> void:
+	if GlobalData.is_roguelike_mode():
+		_trigger_roguelike_run_end(
+			"VICTORY",
+			"사계절 120일의 혹독한 원정과 겨울 최후의 공성 보스를 모두 돌파하고 영지를 지켜냈습니다!"
+		)
+		return
 	GlobalData.victory_achieved = true
 	var rank_info: Dictionary = GlobalData.evaluate_victory_rank()
 	victory_rank_label.text = "최종 평가: %s 랭크 — %s (종합 점수 %d점)" % [
@@ -526,6 +631,21 @@ func _trigger_victory_ending() -> void:
 	]
 
 	var st: Dictionary = GlobalData.run_stats
+	var end_meta: Dictionary = GlobalData.claim_scenario_ending_meta_reward(str(rank_info.get("rank", "C")))
+	var meta_reward_line: String = ""
+	if bool(end_meta.get("granted", false)):
+		SaveManager.save_current_run()
+		meta_reward_line = "\n\n★ [계정 메타 보상 지급!]\n• 3년차 캠페인 승리 보상: 💎 소환석 +%d (기본 +%d · %s랭크 +%d)  |  🧩 영웅 조각 +%d\n• 계정 보유: 💎 %d  |  🧩 %d" % [
+			int(end_meta.get("currency", 0)),
+			int(end_meta.get("base_currency", 0)),
+			str(rank_info.get("rank", "C")),
+			int(end_meta.get("rank_bonus", 0)),
+			int(end_meta.get("shards", 0)),
+			int(end_meta.get("new_gacha_currency", 0)),
+			int(end_meta.get("new_upgrade_shards", 0)),
+		]
+	elif bool(end_meta.get("already_claimed", false)):
+		meta_reward_line = "\n\n★ [계정 메타 보상]: 본 시나리오 회차의 엔딩 소환석 보상은 이미 수령 완료되었습니다."
 	victory_stats_label.text = (
 		"[누적 클리어 통계]\n\n"
 		+ "• 성벽 디펜스 승리: %d회\n\n"
@@ -533,7 +653,7 @@ func _trigger_victory_ending() -> void:
 		+ "• 던전 클리어: %d회\n\n"
 		+ "• 영웅 영입: %d명\n\n"
 		+ "• 정책 · 던전 이벤트 해결: %d건\n\n"
-		+ "• 최종 보유 자원: 골드 %d | 식량 %d | 자재 %d"
+		+ "• 최종 보유 자원: 골드 %d | 식량 %d | 자재 %d%s"
 	) % [
 		int(st.get("defenses_won", 0)),
 		int(st.get("bosses_defeated", 0)),
@@ -543,6 +663,7 @@ func _trigger_victory_ending() -> void:
 		GlobalData.get_resource("gold"),
 		GlobalData.get_resource("food"),
 		GlobalData.get_resource("materials"),
+		meta_reward_line,
 	]
 
 	game_victory_overlay.visible = true
@@ -554,11 +675,52 @@ func _on_victory_endless_pressed() -> void:
 	game_victory_overlay.visible = false
 	if GlobalData.current_phase == GlobalData.GamePhase.DEFENSE:
 		TimeManager.advance_phase()
-	SaveManager.save_to_slot(SaveManager.active_slot)
+	SaveManager.save_current_run()
+	_sync_all_views()
+
+
+var _scenario_reset_confirm_dialog: ConfirmationDialog = null
+
+
+func _setup_scenario_reset_confirm_dialog() -> void:
+	if _scenario_reset_confirm_dialog != null:
+		return
+	_scenario_reset_confirm_dialog = ConfirmationDialog.new()
+	_scenario_reset_confirm_dialog.title = "시나리오 초기화 확인"
+	_scenario_reset_confirm_dialog.ok_button_text = "초기화"
+	_scenario_reset_confirm_dialog.cancel_button_text = "취소"
+	_scenario_reset_confirm_dialog.confirmed.connect(_on_confirm_scenario_reset)
+	add_child(_scenario_reset_confirm_dialog)
+
+
+func _on_confirm_scenario_reset() -> void:
+	TimeManager.reset_time()
+	_sync_all_views()
+
+
+func _on_game_over_restart_pressed() -> void:
+	TimeManager.reset_time()
 	_sync_all_views()
 
 
 func _on_restart_pressed() -> void:
+	if GlobalData.is_roguelike_mode() and not _is_game_over:
+		if _abandon_confirm_dialog != null:
+			_abandon_confirm_dialog.dialog_text = (
+				"현재 진행 중인 1년차 로그라이크 원정(%d / 120일)을 포기하고 종료하시겠습니까?\n"
+				+ "지금까지의 진행 일수·격파 웨이브·보스 기록을 바탕으로 계정 메타 보상을 정산합니다."
+			) % GlobalData.current_day
+			_abandon_confirm_dialog.popup_centered()
+		else:
+			_trigger_roguelike_run_end("ABANDON", "지휘관의 판단으로 1년차 로그라이크 원정을 조기 종료하고 귀환했습니다.")
+		return
+	if _scenario_reset_confirm_dialog != null:
+		_scenario_reset_confirm_dialog.dialog_text = (
+			"현재 진행 중인 3년차 시나리오(%d일차)를 1일차부터 초기화하시겠습니까?\n"
+			+ "저장하지 않은 현재 진행 상태는 모두 사라집니다."
+		) % GlobalData.current_day
+		_scenario_reset_confirm_dialog.popup_centered()
+		return
 	TimeManager.reset_time()
 	_sync_all_views()
 
@@ -576,16 +738,32 @@ func _sync_all_views() -> void:
 
 
 func _refresh_top_bar() -> void:
-	date_label.text = "%d년차 %s (%d월) %d일 [총 %d일]" % [
-		TimeManager.current_year,
-		TimeManager.get_season_name(),
-		TimeManager.current_month,
-		TimeManager.current_day_of_month,
-		GlobalData.current_day,
-	]
+	if GlobalData.is_roguelike_mode():
+		var target_days: int = GlobalData.get_target_final_day()
+		var d_left: int = maxi(0, target_days - GlobalData.current_day)
+		var d_day_str: String = "D-Day" if d_left == 0 else "D-%d" % d_left
+		date_label.text = "[로그라이크 원정 · %s (%d / %d일)]  %s %d일" % [
+			d_day_str,
+			GlobalData.current_day,
+			target_days,
+			TimeManager.get_season_name(),
+			TimeManager.current_day_of_month,
+		]
+		reset_game_button.text = "원정 포기"
+		reset_game_button.tooltip_text = "1년차 로그라이크 원정을 종료하고 지금까지의 기록으로 계정 보상을 정산합니다."
+	else:
+		date_label.text = "%d년차 %s (%d월) %d일 [총 %d일]" % [
+			TimeManager.current_year,
+			TimeManager.get_season_name(),
+			TimeManager.current_month,
+			TimeManager.current_day_of_month,
+			GlobalData.current_day,
+		]
+		reset_game_button.text = "초기화"
+		reset_game_button.tooltip_text = ""
 
 	if TimeManager.is_final_battle_day():
-		day_type_label.text = "[★ 최종 결전일]"
+		day_type_label.text = "[★ D-Day 최종 보스 결전]" if GlobalData.is_roguelike_mode() else "[★ 최종 결전일]"
 		day_type_label.modulate = Color(1.0, 0.82, 0.25)
 	elif TimeManager.is_defense_day():
 		day_type_label.text = "[엔드리스 · 디펜스 데이]" if GlobalData.is_endless_mode else "[디펜스 데이]"
@@ -647,6 +825,7 @@ func _setup_top_bar_chips_and_styles() -> void:
 	chips_scroll.name = "ResourceChipsScroll"
 	chips_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chips_scroll.custom_minimum_size = Vector2(260, 34)
+	chips_scroll.follow_focus = false
 	chips_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	chips_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	top_vbox.add_child(chips_scroll)
@@ -865,7 +1044,7 @@ func _update_phase_bgm() -> void:
 
 
 func _check_and_trigger_phase_stories() -> void:
-	if _is_game_over or _story_overlay == null:
+	if _is_game_over or _story_overlay == null or GlobalData.is_roguelike_mode():
 		return
 	var phase_key: String = _get_phase_key()
 	var season_key: String = TimeManager.get_season_key()
@@ -892,7 +1071,7 @@ func _check_and_trigger_phase_stories() -> void:
 
 
 func _on_hero_recruited(hero: Dictionary) -> void:
-	if _is_game_over or _story_overlay == null:
+	if _is_game_over or _story_overlay == null or GlobalData.is_roguelike_mode():
 		return
 	var hero_id: String = str(hero.get("id", "")).strip_edges()
 	if hero_id.is_empty():
@@ -909,7 +1088,44 @@ func _on_hero_recruited(hero: Dictionary) -> void:
 		_enqueue_story_if_eligible(st)
 
 
+func _check_defense_won_stories() -> void:
+	if _is_game_over or _story_overlay == null or GlobalData.is_roguelike_mode():
+		return
+	var cleared_wave: int = maxi(1, GlobalData.defense_wave - 1)
+	var matches: Array[Dictionary] = DataManager.get_matching_stories(
+		"DEFENSE_WON",
+		TimeManager.current_year,
+		TimeManager.get_season_key(),
+		TimeManager.current_day_of_month,
+		"DEFENSE",
+		"",
+		cleared_wave
+	)
+	for st in matches:
+		_enqueue_story_if_eligible(st)
+
+
+func _on_boss_defeated_for_story(dungeon_id: String, boss_count: int) -> void:
+	if _is_game_over or _story_overlay == null or GlobalData.is_roguelike_mode():
+		return
+	var matches: Array[Dictionary] = DataManager.get_matching_stories(
+		"BOSS_DEFEATED",
+		TimeManager.current_year,
+		TimeManager.get_season_key(),
+		TimeManager.current_day_of_month,
+		"DUNGEON",
+		"",
+		0,
+		dungeon_id,
+		boss_count
+	)
+	for st in matches:
+		_enqueue_story_if_eligible(st)
+
+
 func _on_story_requested(story_id: String) -> void:
+	if GlobalData.is_roguelike_mode():
+		return
 	var st: Dictionary = DataManager.get_story(story_id)
 	if st.is_empty():
 		return
@@ -923,6 +1139,9 @@ func _enqueue_story_if_eligible(st: Dictionary) -> void:
 	if sid.is_empty():
 		return
 	if bool(st.get("play_once", true)) and GlobalData.has_played_story(sid):
+		return
+	var req_flag: String = str(st.get("require_flag", "")).strip_edges()
+	if not req_flag.is_empty() and not bool(GlobalData.get_story_flag(req_flag, false)):
 		return
 	if _story_overlay.is_playing():
 		if not _story_queue.has(sid):
@@ -954,3 +1173,280 @@ func _on_story_finished(_story_id: String) -> void:
 		if _story_overlay.play_story(st):
 			GlobalData.mark_story_played(next_id)
 			return
+
+
+# ==========================================
+# 1년차 로그라이크 원정 종료 · 계정 메타 보상 정산 UI
+# ==========================================
+func _setup_roguelike_result_and_abandon_ui() -> void:
+	_abandon_confirm_dialog = ConfirmationDialog.new()
+	_abandon_confirm_dialog.title = "1년차 로그라이크 원정 포기"
+	_abandon_confirm_dialog.ok_button_text = "원정 종료 및 정산"
+	_abandon_confirm_dialog.cancel_button_text = "계속 진행"
+	_abandon_confirm_dialog.confirmed.connect(_on_confirm_abandon_roguelike)
+	add_child(_abandon_confirm_dialog)
+
+	_roguelike_result_overlay = ColorRect.new()
+	_roguelike_result_overlay.name = "RoguelikeResultOverlay"
+	_roguelike_result_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_roguelike_result_overlay.color = Color(0.02, 0.03, 0.06, 0.88)
+	_roguelike_result_overlay.visible = false
+	_roguelike_result_overlay.z_index = 110
+	add_child(_roguelike_result_overlay)
+
+	var outer_margin := MarginContainer.new()
+	outer_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	outer_margin.add_theme_constant_override("margin_left", 120)
+	outer_margin.add_theme_constant_override("margin_top", 44)
+	outer_margin.add_theme_constant_override("margin_right", 120)
+	outer_margin.add_theme_constant_override("margin_bottom", 44)
+	_roguelike_result_overlay.add_child(outer_margin)
+
+	var panel := PanelContainer.new()
+	panel.name = "RoguelikeResultPanel"
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.98), AssetManager.COL_BORDER_GOLD, 12, 2, 0)
+	)
+	outer_margin.add_child(panel)
+
+	var inner_margin := MarginContainer.new()
+	inner_margin.add_theme_constant_override("margin_left", 28)
+	inner_margin.add_theme_constant_override("margin_top", 22)
+	inner_margin.add_theme_constant_override("margin_right", 28)
+	inner_margin.add_theme_constant_override("margin_bottom", 22)
+	panel.add_child(inner_margin)
+
+	var root_vbox := VBoxContainer.new()
+	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_vbox.add_theme_constant_override("separation", 12)
+	inner_margin.add_child(root_vbox)
+
+	_roguelike_result_title_label = Label.new()
+	_roguelike_result_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_roguelike_result_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_roguelike_result_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_roguelike_result_title_label.add_theme_font_size_override("font_size", 26)
+	root_vbox.add_child(_roguelike_result_title_label)
+
+	_roguelike_result_reason_label = Label.new()
+	_roguelike_result_reason_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_roguelike_result_reason_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_roguelike_result_reason_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_roguelike_result_reason_label.add_theme_font_size_override("font_size", 14)
+	_roguelike_result_reason_label.modulate = Color(0.84, 0.88, 0.96)
+	root_vbox.add_child(_roguelike_result_reason_label)
+
+	root_vbox.add_child(HSeparator.new())
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = false
+	root_vbox.add_child(scroll)
+
+	_roguelike_result_body_vbox = VBoxContainer.new()
+	_roguelike_result_body_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_roguelike_result_body_vbox.add_theme_constant_override("separation", 10)
+	scroll.add_child(_roguelike_result_body_vbox)
+
+	_roguelike_result_confirm_button = Button.new()
+	_roguelike_result_confirm_button.custom_minimum_size = Vector2(0, 50)
+	_roguelike_result_confirm_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_roguelike_result_confirm_button.add_theme_font_size_override("font_size", 17)
+	_roguelike_result_confirm_button.text = "✓ 보상 수령 확인 · 타이틀 로비로 복귀"
+	AssetManager.style_cta_button(_roguelike_result_confirm_button, "gold", 8)
+	_roguelike_result_confirm_button.pressed.connect(_on_roguelike_result_confirm_pressed)
+	root_vbox.add_child(_roguelike_result_confirm_button)
+
+
+func _on_confirm_abandon_roguelike() -> void:
+	if _is_game_over:
+		return
+	defense_scene.stop_battle()
+	_trigger_roguelike_run_end("ABANDON", "지휘관의 판단으로 1년차 로그라이크 원정을 조기 종료하고 귀환했습니다.")
+
+
+func _trigger_roguelike_run_end(end_reason: String, detail_reason: String) -> void:
+	if _is_game_over and _roguelike_result_overlay != null and _roguelike_result_overlay.visible:
+		return
+	_is_game_over = true
+	var is_victory: bool = (end_reason == "VICTORY")
+	if is_victory:
+		GlobalData.victory_achieved = true
+
+	var st: Dictionary = GlobalData.run_stats
+	var run_summary: Dictionary = {
+		"is_victory": is_victory,
+		"end_reason": end_reason,
+		"days_survived": GlobalData.current_day,
+		"defenses_won": int(st.get("defenses_won", 0)),
+		"bosses_defeated": int(st.get("bosses_defeated", 0)),
+		"wall_hp": GlobalData.wall_hp,
+		"wall_max_hp": GlobalData.wall_max_hp,
+	}
+
+	var reward: Dictionary = {}
+	if AccountManager != null:
+		if not GlobalData.roguelike_meta_settled:
+			reward = AccountManager.grant_roguelike_run_rewards(run_summary)
+			GlobalData.roguelike_meta_settled = true
+			if SaveManager != null:
+				SaveManager.delete_roguelike_run()
+		else:
+			reward = AccountManager.calculate_roguelike_run_rewards(run_summary)
+			reward["new_gacha_currency"] = AccountManager.gacha_currency
+			reward["new_upgrade_shards"] = AccountManager.upgrade_shards
+
+	if _roguelike_result_overlay == null:
+		_setup_roguelike_result_and_abandon_ui()
+
+	match end_reason:
+		"VICTORY":
+			_roguelike_result_title_label.text = "★ 1년차 로그라이크 원정 완전 제패! (120일 돌파) ★"
+			_roguelike_result_title_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.34))
+			AssetManager.style_cta_button(_roguelike_result_confirm_button, "gold", 8)
+		"ABANDON":
+			_roguelike_result_title_label.text = "🏳 1년차 로그라이크 원정 귀환 정산"
+			_roguelike_result_title_label.add_theme_color_override("font_color", Color(0.64, 0.86, 1.0))
+			AssetManager.style_cta_button(_roguelike_result_confirm_button, "azure", 8)
+		_:
+			_roguelike_result_title_label.text = "⚔ 1년차 로그라이크 원정 종료 (방어 실패)"
+			_roguelike_result_title_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.40))
+			AssetManager.style_cta_button(_roguelike_result_confirm_button, "azure", 8)
+
+	_roguelike_result_reason_label.text = detail_reason
+	_populate_roguelike_result_body(reward, is_victory)
+	game_over_overlay.visible = false
+	game_victory_overlay.visible = false
+	_roguelike_result_overlay.visible = true
+
+
+func _populate_roguelike_result_body(reward: Dictionary, is_victory: bool) -> void:
+	GlobalData.clear_children(_roguelike_result_body_vbox)
+
+	# 1) 원정 기록 요약 카드
+	var rec_panel := PanelContainer.new()
+	rec_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rec_panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.10, 0.12, 0.19, 0.96), AssetManager.COL_BORDER, 8, 1, 14)
+	)
+	var rec_vbox := VBoxContainer.new()
+	rec_vbox.add_theme_constant_override("separation", 6)
+	rec_panel.add_child(rec_vbox)
+	_roguelike_result_body_vbox.add_child(rec_panel)
+
+	var rec_hdr := Label.new()
+	rec_hdr.add_theme_font_size_override("font_size", 15)
+	rec_hdr.add_theme_color_override("font_color", Color(0.98, 0.85, 0.48))
+	rec_hdr.text = "■ 원정 최종 기록"
+	rec_vbox.add_child(rec_hdr)
+
+	var rec_lbl := Label.new()
+	rec_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rec_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rec_lbl.add_theme_font_size_override("font_size", 14)
+	var rank_line: String = ""
+	if is_victory:
+		var r_info: Dictionary = GlobalData.evaluate_victory_rank()
+		rank_line = "\n• 최종 평가: %s 랭크 — %s (%d점)" % [str(r_info.get("rank", "A")), str(r_info.get("title", "")), int(r_info.get("score", 0))]
+	rec_lbl.text = (
+		"• 도달 일수: %d / 120일 (%d년차 %s %d일)\n"
+		+ "• 디펜스 웨이브 승리: %d회  |  보스 격파: %d회\n"
+		+ "• 최종 성벽 보존도: %d / %d (%d%%)  |  보유 영웅: %d명%s"
+	) % [
+		int(reward.get("days_survived", GlobalData.current_day)),
+		TimeManager.current_year,
+		TimeManager.get_season_name(),
+		TimeManager.current_day_of_month,
+		int(reward.get("defenses_won", 0)),
+		int(reward.get("bosses_defeated", 0)),
+		int(reward.get("wall_hp", 0)),
+		int(reward.get("wall_max_hp", 100)),
+		int(reward.get("wall_ratio_pct", 0)),
+		GlobalData.hero_roster.size(),
+		rank_line,
+	]
+	rec_vbox.add_child(rec_lbl)
+
+	# 2) 계정 영구 메타 보상 정산 내역 카드
+	var rew_panel := PanelContainer.new()
+	rew_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rew_panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.11, 0.14, 0.21, 0.97), AssetManager.COL_BORDER_GOLD, 8, 2, 14)
+	)
+	var rew_vbox := VBoxContainer.new()
+	rew_vbox.add_theme_constant_override("separation", 6)
+	rew_panel.add_child(rew_vbox)
+	_roguelike_result_body_vbox.add_child(rew_panel)
+
+	var rew_hdr := Label.new()
+	rew_hdr.add_theme_font_size_override("font_size", 16)
+	rew_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.44))
+	rew_hdr.text = "★ 계정 영구 메타 보상 정산 (user://account_data.json 저장 완료)"
+	rew_vbox.add_child(rew_hdr)
+
+	if bool(reward.get("early_abandon_blocked", false)):
+		var warn_lbl := Label.new()
+		warn_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		warn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		warn_lbl.add_theme_font_size_override("font_size", 14)
+		warn_lbl.add_theme_color_override("font_color", Color(1.0, 0.48, 0.42))
+		warn_lbl.text = "⚠ 1차 디펜스 웨이브(5일차) 승리 전 조기 포기로 계정 메타 보상이 지급되지 않습니다."
+		rew_vbox.add_child(warn_lbl)
+
+	var rows: Array[Array] = [
+		["진행 일수 보상 (%d일)" % int(reward.get("days_survived", 0)), int(reward.get("day_currency", 0)), int(reward.get("day_shards", 0))],
+		["디펜스 웨이브 승리 보상 (%d회)" % int(reward.get("defenses_won", 0)), int(reward.get("defense_currency", 0)), int(reward.get("defense_shards", 0))],
+		["보스 격파 보상 (%d회)" % int(reward.get("bosses_defeated", 0)), int(reward.get("boss_currency", 0)), int(reward.get("boss_shards", 0))],
+		["성벽 보존도 보너스 (%d%%)" % int(reward.get("wall_ratio_pct", 0)), int(reward.get("wall_currency", 0)), int(reward.get("wall_shards", 0))],
+	]
+	if is_victory:
+		rows.append(["★ 120일 최종 보스 격파 클리어 보너스", int(reward.get("clear_currency", 0)), int(reward.get("clear_shards", 0))])
+
+	for r_item in rows:
+		var r_hbox := HBoxContainer.new()
+		r_hbox.add_theme_constant_override("separation", 12)
+		rew_vbox.add_child(r_hbox)
+
+		var lbl_name := Label.new()
+		lbl_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl_name.add_theme_font_size_override("font_size", 14)
+		lbl_name.text = "• " + str(r_item[0])
+		r_hbox.add_child(lbl_name)
+
+		var lbl_val := Label.new()
+		lbl_val.add_theme_font_size_override("font_size", 14)
+		lbl_val.add_theme_color_override("font_color", Color(0.82, 0.94, 1.0))
+		lbl_val.text = "💎 +%d   |   🧩 +%d" % [int(r_item[1]), int(r_item[2])]
+		r_hbox.add_child(lbl_val)
+
+	rew_vbox.add_child(HSeparator.new())
+
+	var total_lbl := Label.new()
+	total_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	total_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	total_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	total_lbl.add_theme_font_size_override("font_size", 18)
+	total_lbl.add_theme_color_override("font_color", Color(0.62, 0.98, 0.76))
+	total_lbl.text = "총 획득 보상:  💎 소환석 +%d (보유 %d)   |   🧩 영웅 조각 +%d (보유 %d)" % [
+		int(reward.get("total_currency", 0)),
+		int(reward.get("new_gacha_currency", AccountManager.gacha_currency if AccountManager != null else 0)),
+		int(reward.get("total_shards", 0)),
+		int(reward.get("new_upgrade_shards", AccountManager.upgrade_shards if AccountManager != null else 0)),
+	]
+	rew_vbox.add_child(total_lbl)
+
+
+func _on_roguelike_result_confirm_pressed() -> void:
+	GlobalData.hide_detail_popup()
+	if SaveManager != null:
+		SaveManager.delete_roguelike_run()
+	get_tree().change_scene_to_file(TITLE_SCENE_PATH)

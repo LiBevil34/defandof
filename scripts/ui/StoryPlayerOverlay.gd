@@ -42,6 +42,9 @@ var _history_overlay: ColorRect = null
 var _history_text: RichTextLabel = null
 
 
+var _choices_scroll: ScrollContainer = null
+
+
 func _ready() -> void:
 	name = "StoryPlayerOverlay"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -49,7 +52,25 @@ func _ready() -> void:
 	z_index = 120
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	gui_input.connect(_on_dialogue_panel_gui_input)
 	_build_ui()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or not _is_playing:
+		return
+	if event is InputEventKey:
+		var ke: InputEventKey = event
+		if ke.pressed and not ke.echo:
+			if _history_overlay != null and _history_overlay.visible:
+				if ke.keycode == KEY_ESCAPE:
+					_history_overlay.visible = false
+				get_viewport().set_input_as_handled()
+				return
+			if ke.keycode == KEY_SPACE or ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER:
+				if not _waiting_choice:
+					_on_advance_pressed()
+		get_viewport().set_input_as_handled()
 
 
 func _build_ui() -> void:
@@ -61,6 +82,7 @@ func _build_ui() -> void:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_PASS
 	margin.add_theme_constant_override("margin_left", 60)
 	margin.add_theme_constant_override("margin_top", 36)
 	margin.add_theme_constant_override("margin_right", 60)
@@ -68,6 +90,7 @@ func _build_ui() -> void:
 	add_child(margin)
 
 	var root_vbox := VBoxContainer.new()
+	root_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
 	root_vbox.add_theme_constant_override("separation", 14)
 	margin.add_child(root_vbox)
 
@@ -78,6 +101,7 @@ func _build_ui() -> void:
 
 	_title_label = Label.new()
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_label.add_theme_font_size_override("font_size", 22)
 	_title_label.modulate = AssetManager.COL_TEXT_GOLD
 	top_hbox.add_child(_title_label)
@@ -106,11 +130,13 @@ func _build_ui() -> void:
 	# 중단 스탠딩 / 초상화 영역
 	var stage_hbox := HBoxContainer.new()
 	stage_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage_hbox.add_theme_constant_override("separation", 32)
 	stage_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	root_vbox.add_child(stage_hbox)
 
 	_left_frame = _make_portrait_slot()
+	_left_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_left_tex = _left_frame.get_meta("tex") as TextureRect
 	stage_hbox.add_child(_left_frame)
 
@@ -120,14 +146,24 @@ func _build_ui() -> void:
 	stage_hbox.add_child(stage_spacer)
 
 	_right_frame = _make_portrait_slot()
+	_right_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_right_tex = _right_frame.get_meta("tex") as TextureRect
 	stage_hbox.add_child(_right_frame)
 
-	# 선택지 컨테이너
+	# 선택지 컨테이너 (ScrollContainer 래핑)
+	_choices_scroll = ScrollContainer.new()
+	_choices_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_choices_scroll.custom_minimum_size = Vector2(0, 150)
+	_choices_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_choices_scroll.follow_focus = false
+	_choices_scroll.visible = false
+	root_vbox.add_child(_choices_scroll)
+
 	_choices_vbox = VBoxContainer.new()
+	_choices_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_choices_vbox.add_theme_constant_override("separation", 8)
 	_choices_vbox.visible = false
-	root_vbox.add_child(_choices_vbox)
+	_choices_scroll.add_child(_choices_vbox)
 
 	# 하단 대사 상자
 	_dialogue_panel = PanelContainer.new()
@@ -170,6 +206,11 @@ func _build_ui() -> void:
 	_history_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_history_overlay.color = Color(0.03, 0.04, 0.08, 0.92)
 	_history_overlay.visible = false
+	_history_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_history_overlay.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			_history_overlay.visible = false
+	)
 	add_child(_history_overlay)
 
 	var h_center := CenterContainer.new()
@@ -279,6 +320,8 @@ func play_story(story_data: Dictionary) -> bool:
 	_left_frame.visible = false
 	_right_frame.visible = false
 	_choices_vbox.visible = false
+	if _choices_scroll != null:
+		_choices_scroll.visible = false
 	_title_label.text = str(_story.get("title", "스토리"))
 	visible = true
 
@@ -376,6 +419,8 @@ func _execute_step_effect(step: Dictionary) -> void:
 func _show_dialogue_line(speaker: String, portrait_id: String, side: String, line_text: String, is_narration: bool) -> void:
 	_waiting_choice = false
 	_choices_vbox.visible = false
+	if _choices_scroll != null:
+		_choices_scroll.visible = false
 	_next_button.visible = true
 
 	if is_narration:
@@ -441,6 +486,8 @@ func _show_choice_step(step: Dictionary) -> void:
 		var opt: Dictionary = raw_opt
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(0, 44)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.add_theme_font_size_override("font_size", 15)
 		btn.text = str(opt.get("label", opt.get("text", "선택")))
 		var req_f: String = str(opt.get("require_flag", "")).strip_edges()
@@ -450,6 +497,8 @@ func _show_choice_step(step: Dictionary) -> void:
 		btn.pressed.connect(_on_choice_option_pressed.bind(opt))
 		_choices_vbox.add_child(btn)
 	_choices_vbox.visible = true
+	if _choices_scroll != null:
+		_choices_scroll.visible = true
 
 
 func _on_choice_option_pressed(opt: Dictionary) -> void:
@@ -457,6 +506,8 @@ func _on_choice_option_pressed(opt: Dictionary) -> void:
 	_execute_step_effect(opt)
 	_waiting_choice = false
 	_choices_vbox.visible = false
+	if _choices_scroll != null:
+		_choices_scroll.visible = false
 	var jump_lbl: String = str(opt.get("jump_label", "")).strip_edges()
 	if not jump_lbl.is_empty() and _label_map.has(jump_lbl):
 		_step_idx = int(_label_map[jump_lbl]) + 1
@@ -496,15 +547,58 @@ func _toggle_history() -> void:
 	_history_overlay.visible = not _history_overlay.visible
 
 
+func stop_story() -> void:
+	_is_playing = false
+	_is_typing = false
+	_waiting_choice = false
+	_auto_timer = 0.0
+	_step_idx = 0
+	_steps.clear()
+	_label_map.clear()
+	_story = {}
+	if _history_overlay != null:
+		_history_overlay.visible = false
+	if _choices_scroll != null:
+		_choices_scroll.visible = false
+	visible = false
+
+
 func _on_skip_pressed() -> void:
-	# 남은 선형 EFFECT(첫 CHOICE/JUMP 전까지 또는 나머지 EFFECT) 안전 적용 후 종료
-	for i in range(_step_idx, _steps.size()):
-		var st: Dictionary = _steps[i]
-		var st_t: String = str(st.get("type", "")).to_upper()
-		if st_t == "CHOICE":
-			break
-		if st_t == "EFFECT":
-			_execute_step_effect(st)
+	if not _is_playing:
+		return
+	if _waiting_choice:
+		return
+	# LABEL / JUMP / CONDITION_JUMP 제어 흐름을 동일하게 해석하며 EFFECT를 안전 적용, CHOICE에서 정지
+	var guard: int = 0
+	while _step_idx < _steps.size() and guard < 256:
+		guard += 1
+		var st: Dictionary = _steps[_step_idx]
+		var st_t: String = str(st.get("type", "DIALOGUE")).strip_edges().to_upper()
+		match st_t:
+			"LABEL":
+				_step_idx += 1
+			"JUMP":
+				var target_lbl: String = str(st.get("target", "")).strip_edges()
+				if _label_map.has(target_lbl):
+					_step_idx = int(_label_map[target_lbl]) + 1
+				else:
+					_step_idx += 1
+			"CONDITION_JUMP":
+				if _evaluate_step_condition(st):
+					var c_target: String = str(st.get("target", "")).strip_edges()
+					if _label_map.has(c_target):
+						_step_idx = int(_label_map[c_target]) + 1
+						continue
+				_step_idx += 1
+			"EFFECT":
+				_execute_step_effect(st)
+				_step_idx += 1
+			"CHOICE":
+				_apply_step_backdrop(st)
+				_show_choice_step(st)
+				return
+			_:
+				_step_idx += 1
 	_finish_story()
 
 

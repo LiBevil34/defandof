@@ -7,41 +7,41 @@ const JOB_DEFS: Array[Dictionary] = [
 	{
 		"key": "farmers",
 		"title": "농장 (농민)",
-		"effect_desc": "1명당 일반 식량 +2.6 (농장 Lv당 기초 +3 · +15%)",
+		"effect_desc": "1명당 일반 식량 +2.8 (농장 Lv당 기초 +2 · +12%, 최대 Lv.8)",
 	},
 	{
 		"key": "gatherers",
 		"title": "벌목·채석장 (채집공)",
-		"effect_desc": "1명당 목재 +1.05, 석재 +1.0 (제재소 Lv당 기초 +3 · +15%)",
+		"effect_desc": "1명당 목재 +1.15, 석재 +0.95 (제재소 Lv당 기초 +1 · +12%, 최대 Lv.8)",
 	},
 	{
 		"key": "artisans",
 		"title": "공방·시장 (장인)",
-		"effect_desc": "1명당 자재 +0.75, 상업세 +2.2G",
+		"effect_desc": "1명당 자재 +1.4, 상업세 +5G (제재소 Lv당 공방 +6%)",
 	},
 	{
 		"key": "guards",
 		"title": "성벽 치안대 (수비병)",
-		"effect_desc": "야간 정산 완료 인원 기준 다음 날 성벽 포탑 피해 +4%/명 · 야간 치안",
+		"effect_desc": "야간 정산 인원 기준 다음 날 성벽 포탑 피해 +3%/명(최대 +15%) · 반란 억제(최대 -1.4)",
 	},
 ]
 
 const DIRECTIVE_OPTIONS: Array[Array] = [
 	["NORMAL", "표준 작업", "생산 100%, 패널티 없음"],
-	["OVERTIME", "비상 연장 교대", "모든 작업장 생산 +40% / 야간 사기 -6"],
+	["OVERTIME", "비상 연장 교대", "모든 작업장 생산 +30% / 야간 사기 -6 · 다음 날 파티 시작 피로 +8"],
 	["REST", "구호 및 휴식", "생산 -30% / 야간 사기 +5"],
 ]
 
 const TAX_OPTIONS: Array[Array] = [
 	["LOW", "저세율", "세수 -30%, 매일 사기 +3"],
 	["NORMAL", "표준 세율", "기본 세수 100%"],
-	["HIGH", "중과세", "세수 +40%, 민심 악화 주의"],
+	["HIGH", "중과세", "세수 +35%, 작업장 생산 -10% · 매일 사기 -4 · 반란 위험 +1.2"],
 ]
 
 const RATION_OPTIONS: Array[Array] = [
 	["SPARSE", "절식", "인당 일반 식량 0.85 소비, 매일 사기 -3 · 반란 위험 +0.5"],
-	["NORMAL", "표준 배급", "인당 일반 식량 1.25 소비"],
-	["GENEROUS", "특식", "인당 일반 식량 1.70 소비, 매일 사기 +3"],
+	["NORMAL", "표준 배급", "인당 일반 식량 1.20 소비"],
+	["GENEROUS", "특식", "인당 일반 식량 1.65 소비, 매일 사기 +3"],
 ]
 
 var _housing_label: Label = null
@@ -451,15 +451,19 @@ func refresh_ui() -> void:
 
 	var net_food: int = int(s["food_prod"]) - int(s["food_upkeep"])
 	var t_mult: float = float(s.get("territory_mult", 1.0))
+	var upkeep_gold: int = int(s.get("hero_upkeep_gold", 0))
+	var gold_str: String = "세수 +%dG(급여-%dG)" % [int(s["tax_gold"]), upkeep_gold] if upkeep_gold > 0 else "세수 +%dG" % int(s["tax_gold"])
 	var mod_tag: String = ""
 	if GlobalData.is_unity_buff_active() and t_mult >= 1.05:
-		mod_tag = "  |  ★결속+10%"
+		mod_tag += "  |  ★결속+10%"
 	elif t_mult < 0.999:
-		mod_tag = "  |  ⚠생산%.0f%%" % (t_mult * 100.0)
-	_preview_label.text = "예상 정산(%s): 식량 %+d  |  세수 +%dG  |  사기 %+d  |  반란 %+.1f%s" % [
+		mod_tag += "  |  ⚠생산%.0f%%" % (t_mult * 100.0)
+	if str(s.get("tax_policy", "NORMAL")) == "HIGH":
+		mod_tag += "  |  ⚠중과세 생산-10%"
+	_preview_label.text = "예상 정산(%s): 식량 %+d  |  %s  |  사기 %+d  |  반란 %+.1f%s" % [
 		TimeManager.get_season_name(),
 		net_food,
-		int(s["tax_gold"]),
+		gold_str,
 		int(s["morale_delta"]),
 		float(s["unrest_delta"]),
 		mod_tag,

@@ -208,7 +208,13 @@ var _shop_tab_root: Control = null
 var _shop_items_vbox: VBoxContainer = null
 var _shop_status_label: Label = null
 var _refine_desc_label: Label = null
-var _refine_button: Button = null
+var _refine_wood_button: Button = null
+var _refine_stone_button: Button = null
+var _food_trade_desc_label: Label = null
+var _food_trade_gold_button: Button = null
+var _food_trade_fine_button: Button = null
+var _expedition_feast_desc_label: Label = null
+var _expedition_feast_button: Button = null
 var _housing_desc_label: Label = null
 var _housing_button: Button = null
 var _patrol_desc_label: Label = null
@@ -227,6 +233,7 @@ var _defense_deploy_overlay: ColorRect = null
 var _defense_deploy_summary_label: Label = null
 var _defense_deploy_confirm_button: Button = null
 var _preset_selected_hero_label: Label = null
+var _preset_cost_and_reserve_label: Label = null
 var _training_tab: Control = null
 var _trainee_list: ItemList = null
 var _trainee_header_label: Label = null
@@ -260,6 +267,8 @@ var _blacksmith_sort_mode: String = "DEFAULT"
 var _blacksmith_rarity_option: OptionButton = null
 var _blacksmith_sort_option: OptionButton = null
 var _deploy_dungeon_hbox: HBoxContainer = null
+var _deploy_dungeon_warn_label: Label = null
+var _deploy_dungeon_switch_dialog: ConfirmationDialog = null
 var _town_banner_panel: PanelContainer = null
 var _beginner_goal_row: HBoxContainer = null
 var _beginner_goal_label: Label = null
@@ -502,7 +511,7 @@ func _refresh_top_bar() -> void:
 	var debuff_tag: String = "  |  ⚠페널티" if not GlobalData.get_territory_debuff_summary().is_empty() else ""
 	top_resources_label.text = "AP %d/%d  |  인구 %s  |  성벽 %d/%d (Lv.%d)  |  예상 적 [%s]%s%s" % [
 		GlobalData.town_ap,
-		GlobalData.MAX_TOWN_AP,
+		GlobalData.get_daily_max_town_ap(),
 		pop_txt,
 		GlobalData.wall_hp,
 		GlobalData.wall_max_hp,
@@ -1792,8 +1801,8 @@ func _get_hero_heal_cost(hero: Dictionary) -> Dictionary:
 func _get_train_cost(hero: Dictionary) -> Dictionary:
 	var lv: int = maxi(1, int(hero.get("level", 1)))
 	return {
-		"food": 14 * lv,
-		"gold": 32 * lv,
+		"food": 10 + 4 * lv,
+		"gold": 35 + 12 * lv,
 	}
 
 
@@ -1900,14 +1909,15 @@ func _refresh_hero_action_buttons() -> void:
 		else:
 			hero_cure_trauma_button.tooltip_text = "순수 부정 기질(후유증) 1개를 제거합니다. 고정/경험 기질은 보존됩니다."
 
+	var hero_lv: int = int(hero.get("level", 1))
 	var train_cost: Dictionary = _get_train_cost(hero)
 	var can_train_cost: bool = GlobalData.can_afford(train_cost)
 	var can_train_day: bool = GlobalData.can_train_today()
 	var can_train_ap: bool = GlobalData.can_spend_town_ap(1)
 	var remain_train: int = GlobalData.get_remaining_train_count()
 	hero_train_button.text = "훈련 / 레벨업 (Lv.%d → %d) [AP 1 · %d/%d회]\n[식량 %d, 골드 %d]" % [
-		int(hero.get("level", 1)),
-		int(hero.get("level", 1)) + 1,
+		hero_lv,
+		hero_lv + 1,
 		remain_train,
 		GlobalData.DAILY_TRAIN_LIMIT,
 		train_cost["food"],
@@ -2261,8 +2271,11 @@ func _get_recruit_cost_for_template(tpl: Dictionary) -> Dictionary:
 func _build_tavern_class_request_ui() -> void:
 	if candidates_hbox == null:
 		return
-	var tavern_vbox: Node = candidates_hbox.get_parent()
-	if tavern_vbox == null or tavern_vbox.has_node("TavernClassRequestHBox"):
+	var anchor_node: Node = get_node_or_null("%TavernCandidatesScroll")
+	if anchor_node == null:
+		anchor_node = candidates_hbox
+	var tavern_vbox: Node = anchor_node.get_parent()
+	if not (tavern_vbox is VBoxContainer) or tavern_vbox.has_node("TavernClassRequestHBox"):
 		return
 
 	var req_hbox := HBoxContainer.new()
@@ -2296,75 +2309,142 @@ func _build_tavern_class_request_ui() -> void:
 	req_hbox.add_child(_class_request_button)
 
 	tavern_vbox.add_child(req_hbox)
-	tavern_vbox.move_child(req_hbox, candidates_hbox.get_index())
+	tavern_vbox.move_child(req_hbox, anchor_node.get_index())
 
 
 func _get_template_class_group(tpl: Dictionary) -> String:
 	var hier: Dictionary = DataManager.normalize_class_hierarchy(
 		str(tpl.get("class_group", "")),
-		str(tpl.get("sub_class", tpl.get("job_name", ""))),
+		str(tpl.get("sub_class", tpl.get("job_class", ""))),
 		str(tpl.get("role_category", ""))
 	)
 	return str(hier.get("class_group", ""))
 
 
+## 1년차 로그라이크 모드에서 아직 현재 런 로스터에 합류하지 않은 AccountManager 원정 덱 풀 영웅 목록 반환
+func _get_unrecruited_expedition_deck_pool() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not GlobalData.is_roguelike_mode() or AccountManager == null:
+		return out
+	for hid in AccountManager.get_expedition_deck_pool():
+		if GlobalData.has_hero_id_in_roster(hid):
+			continue
+		var tpl: Dictionary = DataManager.get_hero_template(hid)
+		if tpl.is_empty():
+			continue
+		# 원정 덱에 편성된 해금 영웅은 STORY 네임드 포함 술집 영입 허용 (단, 중복 네임드/SSR 제한은 준수)
+		if not GlobalData.can_recruit_hero(tpl):
+			continue
+		var copy_tpl: Dictionary = tpl.duplicate(true)
+		copy_tpl["_from_expedition_deck"] = true
+		out.append(copy_tpl)
+	return out
+
+
 func _roll_recruit_candidates(guaranteed_class_group: String = "") -> void:
 	_recruit_candidates.clear()
+	var priority_deck_pool: Array[Dictionary] = _get_unrecruited_expedition_deck_pool()
+	var priority_ids: Dictionary = {}
+	for pt in priority_deck_pool:
+		priority_ids[str(pt.get("id", ""))] = true
+
 	var pool: Array[Dictionary] = []
 	var generic_pool: Array[Dictionary] = []
+	var is_roguelike: bool = GlobalData.is_roguelike_mode()
 	for h in DataManager.heroes:
+		var hid: String = str(h.get("id", ""))
+		if priority_ids.has(hid):
+			continue
 		if not GlobalData.can_recruit_hero_in_tavern(h):
+			continue
+		# 1년차 로그라이크 일반 보충 풀: TAVERN_COMMON(상시 고용 용병)만 덱 풀 외부에서 등장 허용
+		if is_roguelike and not DataManager.hero_has_obtain_type(h, "TAVERN_COMMON"):
 			continue
 		pool.append(h.duplicate(true))
 		if not bool(h.get("is_named", false)):
 			generic_pool.append(h.duplicate(true))
+	# 모딩 등으로 TAVERN_COMMON 영웅이 하나도 없을 경우 안전 폴백
+	if is_roguelike and pool.is_empty():
+		for h in DataManager.heroes:
+			var hid: String = str(h.get("id", ""))
+			if priority_ids.has(hid):
+				continue
+			if not GlobalData.can_recruit_hero_in_tavern(h):
+				continue
+			if bool(h.get("is_named", false)):
+				continue
+			pool.append(h.duplicate(true))
+			generic_pool.append(h.duplicate(true))
 
-	if pool.is_empty():
+	if priority_deck_pool.is_empty() and pool.is_empty():
 		return
 
 	var picked_templates: Array[Dictionary] = []
 	if not guaranteed_class_group.is_empty():
-		var matching_indices: Array[int] = []
-		for i in range(pool.size()):
-			if _get_template_class_group(pool[i]) == guaranteed_class_group:
-				matching_indices.append(i)
-		if not matching_indices.is_empty():
-			var chosen_idx: int = matching_indices[randi() % matching_indices.size()]
-			picked_templates.append(pool[chosen_idx])
-			pool.remove_at(chosen_idx)
+		var matched_priority: Array[int] = []
+		for i in range(priority_deck_pool.size()):
+			if _get_template_class_group(priority_deck_pool[i]) == guaranteed_class_group:
+				matched_priority.append(i)
+		if not matched_priority.is_empty():
+			var chosen_p: int = matched_priority[randi() % matched_priority.size()]
+			picked_templates.append(priority_deck_pool[chosen_p])
+			priority_deck_pool.remove_at(chosen_p)
+		else:
+			var matching_indices: Array[int] = []
+			for i in range(pool.size()):
+				if _get_template_class_group(pool[i]) == guaranteed_class_group:
+					matching_indices.append(i)
+			if not matching_indices.is_empty():
+				var chosen_idx: int = matching_indices[randi() % matching_indices.size()]
+				picked_templates.append(pool[chosen_idx])
+				pool.remove_at(chosen_idx)
 
-	pool.shuffle()
-	var need_count: int = maxi(0, mini(3 - picked_templates.size(), pool.size()))
-	for i in range(need_count):
-		picked_templates.append(pool[i])
+	# 1년차 로그라이크: 미합류 원정 덱 풀 영웅을 최우선으로 3슬롯까지 배치
+	if not priority_deck_pool.is_empty() and picked_templates.size() < 3:
+		priority_deck_pool.shuffle()
+		var deck_take: int = maxi(0, mini(3 - picked_templates.size(), priority_deck_pool.size()))
+		for i in range(deck_take):
+			picked_templates.append(priority_deck_pool[i])
 
+	# 덱 풀 인원이 3명 미만이거나 모두 영입된 뒤에는 일반 공용 용병 풀에서 보충
+	if picked_templates.size() < 3 and not pool.is_empty():
+		pool.shuffle()
+		var need_count: int = maxi(0, mini(3 - picked_templates.size(), pool.size()))
+		for i in range(need_count):
+			picked_templates.append(pool[i])
+
+	var used_preview_names: Array[String] = []
+	var picked_ssr_groups: Dictionary = {}
 	for raw_tpl in picked_templates:
-		var tpl: Dictionary = _attach_preview_temperaments(raw_tpl)
+		var raw_r: String = DataManager.normalize_rarity(raw_tpl.get("rarity", "N"))
+		var raw_cg: String = _get_template_class_group(raw_tpl)
+		if raw_r == "SSR" and picked_ssr_groups.has(raw_cg):
+			continue
+		if raw_r == "SSR":
+			picked_ssr_groups[raw_cg] = true
+		var tpl: Dictionary = _attach_preview_temperaments(raw_tpl, used_preview_names)
+		used_preview_names.append(str(tpl.get("name", "")))
 		_recruit_candidates.append({
 			"template": tpl,
 			"cost": _get_recruit_cost_for_template(tpl),
 			"recruited": false,
 		})
 
-	# 후보 풀이 3종 미만일 경우 일반 영웅(비SSR)에 한해 중복 허용해 3슬롯 채움 (네임드 및 비네임드 SSR은 1장만)
-	var picked_ssr_subs: Dictionary = {}
-	for pt in _recruit_candidates:
-		var pt_tpl: Dictionary = pt["template"]
-		if not bool(pt_tpl.get("is_named", false)) and DataManager.normalize_rarity(pt_tpl.get("rarity", "N")) == "SSR":
-			picked_ssr_subs[str(pt_tpl.get("sub_class", pt_tpl.get("job_class", "")))] = true
+	# 후보 풀이 3종 미만일 경우 일반 영웅(비SSR)에 한해 중복 허용해 3슬롯 채움 (동일 직업군 SSR은 1명만)
 	var non_ssr_generic: Array[Dictionary] = []
 	for gp in generic_pool:
 		var gp_r: String = DataManager.normalize_rarity(gp.get("rarity", "N"))
-		var gp_sub: String = str(gp.get("sub_class", gp.get("job_class", "")))
-		if gp_r != "SSR" or not picked_ssr_subs.has(gp_sub):
+		var gp_cg: String = _get_template_class_group(gp)
+		if gp_r != "SSR" or not picked_ssr_groups.has(gp_cg):
 			non_ssr_generic.append(gp)
 	while _recruit_candidates.size() < 3 and not non_ssr_generic.is_empty():
 		var extra_raw: Dictionary = non_ssr_generic[randi() % non_ssr_generic.size()].duplicate(true)
-		var extra_tpl: Dictionary = _attach_preview_temperaments(extra_raw)
+		var extra_tpl: Dictionary = _attach_preview_temperaments(extra_raw, used_preview_names)
+		used_preview_names.append(str(extra_tpl.get("name", "")))
 		if DataManager.normalize_rarity(extra_tpl.get("rarity", "N")) == "SSR":
-			picked_ssr_subs[str(extra_tpl.get("sub_class", extra_tpl.get("job_class", "")))] = true
+			picked_ssr_groups[_get_template_class_group(extra_tpl)] = true
 			non_ssr_generic = non_ssr_generic.filter(func(g: Dictionary) -> bool:
-				return DataManager.normalize_rarity(g.get("rarity", "N")) != "SSR" or not picked_ssr_subs.has(str(g.get("sub_class", g.get("job_class", ""))))
+				return DataManager.normalize_rarity(g.get("rarity", "N")) != "SSR" or not picked_ssr_groups.has(_get_template_class_group(g))
 			)
 		_recruit_candidates.append({
 			"template": extra_tpl,
@@ -2373,23 +2453,40 @@ func _roll_recruit_candidates(guaranteed_class_group: String = "") -> void:
 		})
 
 
-func _attach_preview_temperaments(tpl: Dictionary) -> Dictionary:
+func _attach_preview_temperaments(tpl: Dictionary, exclude_names: Array[String] = []) -> Dictionary:
 	var out: Dictionary = tpl.duplicate(true)
+	var from_deck: bool = bool(out.get("_from_expedition_deck", false))
 	var is_named_tpl: bool = bool(out.get("is_named", false))
 	var tpl_rarity: String = DataManager.normalize_rarity(out.get("rarity", "N"))
-	if not is_named_tpl and tpl_rarity in ["N", "R", "SR"]:
-		var cg: String = _get_template_class_group(out)
-		out["race"] = DataManager.roll_random_race_for_class_group(cg, str(out.get("race", "human")))
+	if not is_named_tpl and DataManager.is_archetype_rarity(tpl_rarity):
+		var rolled: Dictionary = DataManager.generate_random_mercenary(str(out.get("id", "")), exclude_names)
+		if not rolled.is_empty():
+			out = rolled
+			if from_deck:
+				out["_from_expedition_deck"] = true
 	var prev_uid: int = GlobalData.next_hero_uid
 	var preview: Dictionary = GlobalData.create_hero_instance(out)
 	GlobalData.next_hero_uid = prev_uid
 	out["name"] = str(preview.get("name", out.get("name", "영웅")))
 	out["given_name"] = str(preview.get("given_name", ""))
 	out["race"] = str(preview.get("race", "human"))
+	out["deploy_cost"] = int(preview.get("deploy_cost", DataManager.get_default_deploy_cost(tpl_rarity)))
+	out["origin_rarity"] = str(preview.get("origin_rarity", tpl_rarity))
+	out["is_procedural_mercenary"] = bool(preview.get("is_procedural_mercenary", out.get("is_procedural_mercenary", false)))
+	out["archetype_id"] = str(preview.get("archetype_id", out.get("id", "")))
+	out["archetype_name"] = str(preview.get("archetype_name", out.get("archetype_name", "")))
+	out["stat_variance_pct"] = int(preview.get("stat_variance_pct", out.get("stat_variance_pct", 0)))
+	out["max_hp"] = int(preview.get("max_hp", out.get("max_hp", 50)))
 	out["ad"] = int(preview.get("ad", out.get("ad", 15)))
 	out["ap"] = int(preview.get("ap", out.get("ap", 15)))
+	out["def"] = int(preview.get("def", out.get("def", 10)))
+	out["heal_power"] = int(preview.get("heal_power", out.get("heal_power", 0)))
+	out["speed"] = int(preview.get("speed", out.get("speed", 10)))
 	out["max_mana"] = int(preview.get("max_mana", out.get("max_mana", 80)))
 	out["mana_regen"] = int(preview.get("mana_regen", out.get("mana_regen", 12)))
+	out["account_potential"] = int(preview.get("account_potential", 0))
+	out["account_bonus_trait_id"] = str(preview.get("account_bonus_trait_id", ""))
+	out["account_potential_applied"] = bool(preview.get("account_potential_applied", true))
 	out["aptitudes"] = (preview.get("aptitudes", {}) as Dictionary).duplicate()
 	out["skill_id"] = str(preview.get("skill_id", ""))
 	out["skill1_locked"] = bool(preview.get("skill1_locked", true))
@@ -2418,12 +2515,20 @@ func _on_class_request_recruit_pressed() -> void:
 		return
 
 	var has_match: bool = false
-	for h in DataManager.heroes:
-		if not GlobalData.can_recruit_hero_in_tavern(h):
-			continue
-		if _get_template_class_group(h) == target_group:
+	for pd in _get_unrecruited_expedition_deck_pool():
+		if _get_template_class_group(pd) == target_group:
 			has_match = true
 			break
+	if not has_match:
+		var is_rogue: bool = GlobalData.is_roguelike_mode()
+		for h in DataManager.heroes:
+			if not GlobalData.can_recruit_hero_in_tavern(h):
+				continue
+			if is_rogue and not DataManager.hero_has_obtain_type(h, "TAVERN_COMMON"):
+				continue
+			if _get_template_class_group(h) == target_group:
+				has_match = true
+				break
 	if not has_match:
 		tavern_status_label.text = "모집 가능한 [%s] 병과 영웅이 없습니다." % target_group
 		tavern_status_label.modulate = Color(1.0, 0.55, 0.45)
@@ -2455,7 +2560,14 @@ func _refresh_tavern_ui() -> void:
 		tavern_info_label.text = "모집 가능한 영웅 데이터(DataManager.heroes)가 없습니다."
 		return
 
-	tavern_info_label.text = "술집 모집 후보 (3명) — 카드 우클릭 · 더블클릭 · 길게 누르기 · [ⓘ 상세]로 상세 정보 확인"
+	if GlobalData.is_roguelike_mode():
+		var rem_deck_cnt: int = _get_unrecruited_expedition_deck_pool().size()
+		if rem_deck_cnt > 0:
+			tavern_info_label.text = "술집 모집 후보 (3명) · ★ 원정 덱 미합류 %d명 최우선 등장 (로비 잠재력·기질 계승 · 우클릭/[ⓘ] 상세)" % rem_deck_cnt
+		else:
+			tavern_info_label.text = "술집 모집 후보 (3명) · 원정 덱 전원 합류 완료 → 일반 공용 용병 등장 (우클릭/[ⓘ] 상세)"
+	else:
+		tavern_info_label.text = "술집 모집 후보 (3명) — 카드 우클릭 · 더블클릭 · 길게 누르기 · [ⓘ 상세]로 상세 정보 확인"
 
 	for i in range(_recruit_candidates.size()):
 		var entry: Dictionary = _recruit_candidates[i]
@@ -2559,11 +2671,19 @@ func _build_candidate_card(idx: int, entry: Dictionary) -> PanelContainer:
 	role_lbl.add_theme_font_size_override("font_size", 13)
 	role_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	role_lbl.modulate = Color(0.98, 0.86, 0.52) if is_named else Color(0.78, 0.88, 0.98)
-	role_lbl.text = "[%s] %s · %s  |  %s" % [
+	var is_from_deck: bool = bool(tpl.get("_from_expedition_deck", false))
+	var acc_pot_lv: int = int(tpl.get("account_potential", 0))
+	var deck_pot_tag: String = ""
+	if is_from_deck:
+		deck_pot_tag += " · ★원정덱"
+	if acc_pot_lv > 0:
+		deck_pot_tag += " · 잠재Lv.%d" % acc_pot_lv
+	role_lbl.text = "[%s] %s · %s  |  %s%s" % [
 		c_race_name,
 		str(c_trait["role_category"]),
 		str(c_trait["sub_class"]),
 		DataManager.get_element_name(elem_id),
+		deck_pot_tag,
 	]
 	head_info.add_child(role_lbl)
 
@@ -2606,10 +2726,17 @@ func _build_candidate_card(idx: int, entry: Dictionary) -> PanelContainer:
 	meta_lbl.add_theme_font_size_override("font_size", 12)
 	meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	meta_lbl.modulate = Color(0.74, 0.80, 0.90)
-	meta_lbl.text = "배치: %s  |  주력기: %s  |  기질 %d개%s" % [
+	var deploy_c: int = DataManager.normalize_deploy_cost(tpl.get("deploy_cost", null), rarity)
+	var var_pct: int = int(tpl.get("stat_variance_pct", 0))
+	var var_tag: String = ""
+	if bool(tpl.get("is_procedural_mercenary", false)) and var_pct != 0:
+		var_tag = " · 개체 %+d%%" % var_pct
+	meta_lbl.text = "배치: %s · 코스트 %d  |  주력기: %s  |  기질 %d개%s%s" % [
 		str(tpl.get("offense_rank", "전열")),
+		deploy_c,
 		s1_name,
 		t_cnt,
+		var_tag,
 		neg_tag,
 	]
 	vbox.add_child(meta_lbl)
@@ -2639,13 +2766,15 @@ func _build_candidate_card(idx: int, entry: Dictionary) -> PanelContainer:
 	recruit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	recruit_btn.custom_minimum_size = Vector2(0, 42)
 	recruit_btn.add_theme_font_size_override("font_size", 13)
-	var already_owned_named: bool = not GlobalData.can_recruit_hero(tpl)
+	var block_reason: String = GlobalData.get_recruit_block_reason(tpl)
+	var already_owned_named: bool = not block_reason.is_empty()
 	if is_recruited:
 		recruit_btn.text = "고용 완료"
 		recruit_btn.disabled = true
 		AssetManager.style_cta_button(recruit_btn, "slate", 7)
 	elif already_owned_named:
-		recruit_btn.text = "보유 중 (고유 제한)"
+		recruit_btn.text = "합류 제한"
+		recruit_btn.tooltip_text = block_reason
 		recruit_btn.disabled = true
 		AssetManager.style_cta_button(recruit_btn, "slate", 7)
 	elif not can_afford:
@@ -2679,8 +2808,9 @@ func _on_recruit_candidate_pressed(idx: int) -> void:
 		return
 
 	var tpl: Dictionary = entry["template"]
-	if not GlobalData.can_recruit_hero(tpl):
-		tavern_status_label.text = "고유 영웅 제한: 이미 보유 중인 네임드이거나 동일 직군 SSR 영웅이 존재합니다."
+	var block_msg: String = GlobalData.get_recruit_block_reason(tpl)
+	if not block_msg.is_empty():
+		tavern_status_label.text = "합류 제한: %s" % block_msg
 		tavern_status_label.modulate = Color(1.0, 0.65, 0.35)
 		_refresh_tavern_ui()
 		return
@@ -2754,16 +2884,18 @@ func _get_housing_upgrade_cost() -> Dictionary:
 
 
 func _refresh_facilities_ui() -> void:
-	var farm_pct: int = maxi(0, GlobalData.farm_level - 1) * 15
-	var mill_pct: int = maxi(0, GlobalData.lumber_mill_level - 1) * 15
+	var farm_pct: int = maxi(0, GlobalData.farm_level - 1) * 12
+	var mill_pct: int = maxi(0, GlobalData.lumber_mill_level - 1) * 12
 	var s: Dictionary = GlobalData.calculate_daily_territory_summary()
 	var over: int = GlobalData.get_overcrowding_count()
 	var pop_txt: String = "%d/%d(⚠+%d)" % [GlobalData.population, GlobalData.max_population, over] if over > 0 else "%d/%d" % [GlobalData.population, GlobalData.max_population]
-	facility_summary_label.text = "인구 %s  |  사기 %d  |  반란 %.1f  |  예상 정산 +%dG" % [
+	var upkeep_g: int = int(s.get("hero_upkeep_gold", 0))
+	var gold_net_txt: String = "+%dG(급여-%dG)" % [int(s["tax_gold"]), upkeep_g] if upkeep_g > 0 else "+%dG" % int(s["tax_gold"])
+	facility_summary_label.text = "인구 %s  |  사기 %d  |  반란 %.1f  |  예상 정산 %s" % [
 		pop_txt,
 		GlobalData.citizen_morale,
 		GlobalData.get_rebellion_risk_display(),
-		int(s["tax_gold"]),
+		gold_net_txt,
 	]
 	facility_summary_label.tooltip_text = GlobalData.build_territory_detail_text()
 
@@ -2806,27 +2938,52 @@ func _refresh_facilities_ui() -> void:
 	expand_wall_button.disabled = (not has_ap) or (not GlobalData.can_afford(expand_cost))
 	expand_wall_button.tooltip_text = "" if has_ap else "오늘의 영지 행동력(AP)이 부족합니다."
 
-	# 3. 농장 업그레이드 (목재 + 석재 + 자재 + 골드 + AP 1)
+	# 3. 농장 업그레이드 (목재 + 석재 + 자재 + 골드 + AP 1, 최대 Lv.8)
+	var farm_maxed: bool = GlobalData.farm_level >= GlobalData.MAX_FACILITY_LEVEL
 	var farm_cost: Dictionary = _get_farm_upgrade_cost()
-	upgrade_farm_desc_label.text = "농장 Lv.%d → Lv.%d 확장 (레벨당 기초 식량 +3 · 효율 +15%% · 현재 +%d%%)" % [
-		GlobalData.farm_level,
-		GlobalData.farm_level + 1,
-		farm_pct,
-	]
-	upgrade_farm_button.text = "농장 업그레이드 [AP 1]\n(%s)" % _format_cost_inline(farm_cost)
-	upgrade_farm_button.disabled = (not has_ap) or (not GlobalData.can_afford(farm_cost))
-	upgrade_farm_button.tooltip_text = "" if has_ap else "오늘의 영지 행동력(AP)이 부족합니다."
+	if farm_maxed:
+		upgrade_farm_desc_label.text = "농장 Lv.%d/%d 최대 확장 완료 (기초 식량 +%d · 효율 +%d%%)" % [
+			GlobalData.farm_level,
+			GlobalData.MAX_FACILITY_LEVEL,
+			(GlobalData.farm_level - 1) * 2,
+			farm_pct,
+		]
+		upgrade_farm_button.text = "최대 레벨 (Lv.%d)" % GlobalData.MAX_FACILITY_LEVEL
+		upgrade_farm_button.disabled = true
+		upgrade_farm_button.tooltip_text = "농장이 최대 레벨에 도달했습니다."
+	else:
+		upgrade_farm_desc_label.text = "농장 Lv.%d → Lv.%d 확장 (레벨당 기초 식량 +2 · 효율 +12%% · 현재 +%d%%)" % [
+			GlobalData.farm_level,
+			GlobalData.farm_level + 1,
+			farm_pct,
+		]
+		upgrade_farm_button.text = "농장 업그레이드 [AP 1]\n(%s)" % _format_cost_inline(farm_cost)
+		upgrade_farm_button.disabled = (not has_ap) or (not GlobalData.can_afford(farm_cost))
+		upgrade_farm_button.tooltip_text = "" if has_ap else "오늘의 영지 행동력(AP)이 부족합니다."
 
-	# 4. 제재소 업그레이드 (목재 + 석재 + 자재 + 골드 + AP 1)
+	# 4. 제재소 업그레이드 (목재 + 석재 + 자재 + 골드 + AP 1, 최대 Lv.8)
+	var mill_maxed: bool = GlobalData.lumber_mill_level >= GlobalData.MAX_FACILITY_LEVEL
 	var mill_cost: Dictionary = _get_mill_upgrade_cost()
-	upgrade_mill_desc_label.text = "제재소 Lv.%d → Lv.%d 확장 (레벨당 기초 목재·석재 +3 · 효율 +15%% · 현재 +%d%%)" % [
-		GlobalData.lumber_mill_level,
-		GlobalData.lumber_mill_level + 1,
-		mill_pct,
-	]
-	upgrade_mill_button.text = "제재소 업그레이드 [AP 1]\n(%s)" % _format_cost_inline(mill_cost)
-	upgrade_mill_button.disabled = (not has_ap) or (not GlobalData.can_afford(mill_cost))
-	upgrade_mill_button.tooltip_text = "" if has_ap else "오늘의 영지 행동력(AP)이 부족합니다."
+	if mill_maxed:
+		upgrade_mill_desc_label.text = "제재소 Lv.%d/%d 최대 확장 완료 (기초 목재·석재 +%d · 채집 +%d%% · 공방 +%d%%)" % [
+			GlobalData.lumber_mill_level,
+			GlobalData.MAX_FACILITY_LEVEL,
+			GlobalData.lumber_mill_level - 1,
+			mill_pct,
+			(GlobalData.lumber_mill_level - 1) * 6,
+		]
+		upgrade_mill_button.text = "최대 레벨 (Lv.%d)" % GlobalData.MAX_FACILITY_LEVEL
+		upgrade_mill_button.disabled = true
+		upgrade_mill_button.tooltip_text = "제재소가 최대 레벨에 도달했습니다."
+	else:
+		upgrade_mill_desc_label.text = "제재소 Lv.%d → Lv.%d 확장 (레벨당 기초 +1 · 채집 +12%% · 공방 +6%% · 현재 +%d%%)" % [
+			GlobalData.lumber_mill_level,
+			GlobalData.lumber_mill_level + 1,
+			mill_pct,
+		]
+		upgrade_mill_button.text = "제재소 업그레이드 [AP 1]\n(%s)" % _format_cost_inline(mill_cost)
+		upgrade_mill_button.disabled = (not has_ap) or (not GlobalData.can_afford(mill_cost))
+		upgrade_mill_button.tooltip_text = "" if has_ap else "오늘의 영지 행동력(AP)이 부족합니다."
 
 	# 5. 시민 사기 진작
 	var morale_not_full: bool = GlobalData.citizen_morale < GlobalData.MAX_MORALE
@@ -3212,19 +3369,112 @@ func _build_housing_and_governance_rows() -> void:
 	_patrol_desc_label = patrol_card["label"]
 	_patrol_button = patrol_card["button"]
 
-	var refine_card: Dictionary = _make_facility_card(
+	# 목재·석재 분리 정제 카드 (AP 1 소모, VBox + HBox로 1280x720 대응)
+	var refine_card_panel := PanelContainer.new()
+	refine_card_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var refine_m := MarginContainer.new()
+	refine_m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refine_m.add_theme_constant_override("margin_left", 14)
+	refine_m.add_theme_constant_override("margin_top", 10)
+	refine_m.add_theme_constant_override("margin_right", 14)
+	refine_m.add_theme_constant_override("margin_bottom", 10)
+	refine_card_panel.add_child(refine_m)
+	var refine_vb := VBoxContainer.new()
+	refine_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refine_vb.add_theme_constant_override("separation", 6)
+	refine_m.add_child(refine_vb)
+	var refine_t := Label.new()
+	refine_t.text = "원재료 분리 정제 · 가공 (0 AP)"
+	refine_t.add_theme_font_size_override("font_size", 16)
+	refine_t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	refine_vb.add_child(refine_t)
+	_refine_desc_label = Label.new()
+	_refine_desc_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_refine_desc_label.add_theme_font_size_override("font_size", 13)
+	_refine_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	refine_vb.add_child(_refine_desc_label)
+	var refine_btn_hb := HBoxContainer.new()
+	refine_btn_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refine_btn_hb.add_theme_constant_override("separation", 10)
+	refine_vb.add_child(refine_btn_hb)
+	_refine_wood_button = Button.new()
+	_refine_wood_button.name = "RefineWoodButton"
+	_refine_wood_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_refine_wood_button.custom_minimum_size = Vector2(0, 44)
+	_refine_wood_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_refine_wood_button.pressed.connect(_on_convert_wood_pressed)
+	refine_btn_hb.add_child(_refine_wood_button)
+	_refine_stone_button = Button.new()
+	_refine_stone_button.name = "RefineStoneButton"
+	_refine_stone_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_refine_stone_button.custom_minimum_size = Vector2(0, 44)
+	_refine_stone_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_refine_stone_button.pressed.connect(_on_convert_stone_pressed)
+	refine_btn_hb.add_child(_refine_stone_button)
+	dyn_vbox.add_child(refine_card_panel)
+
+	# 잉여 식량 시장 교역 카드 (AP 1 · 일 1회)
+	var ftrade_card := PanelContainer.new()
+	ftrade_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ftrade_m := MarginContainer.new()
+	ftrade_m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ftrade_m.add_theme_constant_override("margin_left", 14)
+	ftrade_m.add_theme_constant_override("margin_top", 10)
+	ftrade_m.add_theme_constant_override("margin_right", 14)
+	ftrade_m.add_theme_constant_override("margin_bottom", 10)
+	ftrade_card.add_child(ftrade_m)
+	var ftrade_vb := VBoxContainer.new()
+	ftrade_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ftrade_vb.add_theme_constant_override("separation", 6)
+	ftrade_m.add_child(ftrade_vb)
+	var ftrade_t := Label.new()
+	ftrade_t.text = "잉여 식량 시장 교역 (일 1회 · 0 AP)"
+	ftrade_t.add_theme_font_size_override("font_size", 16)
+	ftrade_t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ftrade_vb.add_child(ftrade_t)
+	_food_trade_desc_label = Label.new()
+	_food_trade_desc_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_food_trade_desc_label.add_theme_font_size_override("font_size", 13)
+	_food_trade_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ftrade_vb.add_child(_food_trade_desc_label)
+	var ftrade_hb := HBoxContainer.new()
+	ftrade_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ftrade_hb.add_theme_constant_override("separation", 10)
+	ftrade_vb.add_child(ftrade_hb)
+	_food_trade_gold_button = Button.new()
+	_food_trade_gold_button.name = "FoodTradeGoldButton"
+	_food_trade_gold_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_food_trade_gold_button.custom_minimum_size = Vector2(0, 44)
+	_food_trade_gold_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_food_trade_gold_button.pressed.connect(_on_food_trade_gold_pressed)
+	ftrade_hb.add_child(_food_trade_gold_button)
+	_food_trade_fine_button = Button.new()
+	_food_trade_fine_button.name = "FoodTradeFineButton"
+	_food_trade_fine_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_food_trade_fine_button.custom_minimum_size = Vector2(0, 44)
+	_food_trade_fine_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_food_trade_fine_button.pressed.connect(_on_food_trade_fine_pressed)
+	ftrade_hb.add_child(_food_trade_fine_button)
+	dyn_vbox.add_child(ftrade_card)
+
+	# 출정 전 고급 식량 특식 버프 카드 (0 AP · 일 1회)
+	var exp_feast_card: Dictionary = _make_facility_card(
 		dyn_vbox,
-		"목재·석재 정제 및 교역",
-		"RefineWoodStoneButton",
+		"출정 전 특식 지급 (고급 식량 전투 버프)",
+		"ExpeditionFineFoodButton",
 		Vector2(220, 48),
-		_on_convert_wood_stone_pressed
+		_on_expedition_fine_food_pressed
 	)
-	_refine_desc_label = refine_card["label"]
-	_refine_button = refine_card["button"]
+	_expedition_feast_desc_label = exp_feast_card["label"]
+	_expedition_feast_button = exp_feast_card["button"]
 
 	AssetManager.style_cta_button(_relief_button, "emerald", 7)
 	AssetManager.style_cta_button(_patrol_button, "azure", 7)
-	AssetManager.style_cta_button(_refine_button, "slate", 7)
+	AssetManager.style_cta_button(_refine_wood_button, "slate", 7)
+	AssetManager.style_cta_button(_refine_stone_button, "slate", 7)
+	AssetManager.style_cta_button(_food_trade_gold_button, "gold", 7)
+	AssetManager.style_cta_button(_food_trade_fine_button, "emerald", 7)
+	AssetManager.style_cta_button(_expedition_feast_button, "gold", 7)
 
 
 func _build_town_workforce_panel() -> void:
@@ -3323,26 +3573,88 @@ func _refresh_housing_and_governance_ui() -> void:
 
 
 func _refresh_wood_stone_trade_ui() -> void:
-	if _refine_desc_label == null or _refine_button == null:
+	if _refine_desc_label != null and _refine_wood_button != null and _refine_stone_button != null:
+		var w: int = GlobalData.get_resource("wood")
+		var s: int = GlobalData.get_resource("stone")
+		_refine_desc_label.text = "비축 원재료를 공방 자재로 정제합니다 — 보유 목재 %d · 석재 %d (각 16개 · 0 AP)" % [w, s]
+		_refine_wood_button.text = "목재 정제\n(목재 16 → 자재 +5)"
+		_refine_wood_button.disabled = (w < 16)
+		_refine_wood_button.tooltip_text = "AP 소모 없이 목재 16을 건축 자재 5로 가공합니다."
+		_refine_stone_button.text = "석재 가공\n(석재 16 → 자재 +5 · +6G)"
+		_refine_stone_button.disabled = (s < 16)
+		_refine_stone_button.tooltip_text = "AP 소모 없이 석재 16을 건축 자재 5와 골드 6으로 가공합니다."
+
+	if _food_trade_desc_label != null and _food_trade_gold_button != null and _food_trade_fine_button != null:
+		var cur_food: int = GlobalData.get_resource("food")
+		var used_today: bool = GlobalData.daily_food_trade_used
+		if used_today:
+			_food_trade_desc_label.text = "✓ 금일 잉여 식량 시장 교역을 완료했습니다. (내일 초기화 · 보유 식량 %d)" % cur_food
+		else:
+			_food_trade_desc_label.text = "잉여 일반 식량(보유 %d)을 골드 또는 고급 식량으로 전환합니다. (일 1회 · 0 AP)" % cur_food
+		_food_trade_gold_button.text = "시장 판매 완료" if used_today else "식량 시장 판매\n(식량 30 → 골드 +20G)"
+		_food_trade_gold_button.disabled = used_today or (cur_food < 30)
+		_food_trade_fine_button.text = "특식 가공 완료" if used_today else "고급 식량 가공\n(식량 25 → 고급 식량 +1)"
+		_food_trade_fine_button.disabled = used_today or (cur_food < 25)
+
+	if _expedition_feast_desc_label != null and _expedition_feast_button != null:
+		var cur_fine: int = GlobalData.get_resource("fine_food")
+		var buff_on: bool = GlobalData.daily_fine_food_expedition_buff
+		if buff_on:
+			_expedition_feast_desc_label.text = "★ 오늘 출정 특식 버프 활성화됨! 전 영웅 전투 스탯 +8% · 던전 피로 누적 -20% (보유 고급 식량 %d)" % cur_fine
+			_expedition_feast_button.text = "✓ 특식 버프 활성 중"
+			_expedition_feast_button.disabled = true
+		else:
+			_expedition_feast_desc_label.text = "고급 식량 1개(보유 %d)를 소비해 오늘 하루 전 영웅 전투 스탯 +8%% · 던전 피로 -20%% 버프를 부여합니다. (0 AP)" % cur_fine
+			_expedition_feast_button.text = "출정 특식 지급\n(고급 식량 1개)"
+			_expedition_feast_button.disabled = (cur_fine < 1)
+
+
+func _on_convert_wood_pressed() -> void:
+	if not GlobalData.spend_resources({"wood": 16}):
+		_set_facility_status("정제할 목재(16개 이상)가 부족합니다.", false)
 		return
-	var w: int = GlobalData.get_resource("wood")
-	var s: int = GlobalData.get_resource("stone")
-	_refine_desc_label.text = "비축 원재료 정제·교역 — 목재(%d) · 석재(%d) 12단위 → 건축 자재 +5, 골드 +8" % [w, s]
-	_refine_button.text = "목재·석재 정제 (+5자재/+8G)"
-	_refine_button.disabled = (w < 12 and s < 12)
+	GlobalData.apply_deltas({"materials": 5})
+	_set_facility_status("목재 16을 정제해 건축 자재 +5를 확보했습니다!", true)
 
 
-func _on_convert_wood_stone_pressed() -> void:
-	var w: int = GlobalData.get_resource("wood")
-	var s: int = GlobalData.get_resource("stone")
-	if w >= 12:
-		GlobalData.apply_deltas({"wood": -12, "materials": 5, "gold": 8})
-		_set_facility_status("목재 12을 정제·판매해 건축 자재 +5, 골드 +8을 확보했습니다!", true)
-	elif s >= 12:
-		GlobalData.apply_deltas({"stone": -12, "materials": 5, "gold": 8})
-		_set_facility_status("석재 12을 정제·판매해 건축 자재 +5, 골드 +8을 확보했습니다!", true)
-	else:
-		_set_facility_status("정제할 목재 또는 석재(12개 이상)가 부족합니다.", false)
+func _on_convert_stone_pressed() -> void:
+	if not GlobalData.spend_resources({"stone": 16}):
+		_set_facility_status("가공할 석재(16개 이상)가 부족합니다.", false)
+		return
+	GlobalData.apply_deltas({"materials": 5, "gold": 6})
+	_set_facility_status("석재 16을 가공해 건축 자재 +5, 골드 +6을 확보했습니다!", true)
+
+
+func _on_food_trade_gold_pressed() -> void:
+	if GlobalData.daily_food_trade_used:
+		_set_facility_status("오늘 이미 잉여 식량 시장 교역을 사용했습니다.", false)
+		return
+	if not GlobalData.spend_resources({"food": 30}):
+		_set_facility_status("교역할 일반 식량(30개 이상)이 부족합니다.", false)
+		return
+	GlobalData.daily_food_trade_used = true
+	GlobalData.apply_deltas({"gold": 20})
+	_set_facility_status("잉여 식량 30을 시장에 판매해 골드 +20G를 확보했습니다!", true)
+
+
+func _on_food_trade_fine_pressed() -> void:
+	if GlobalData.daily_food_trade_used:
+		_set_facility_status("오늘 이미 잉여 식량 시장 교역을 사용했습니다.", false)
+		return
+	if not GlobalData.spend_resources({"food": 25}):
+		_set_facility_status("가공할 일반 식량(25개 이상)이 부족합니다.", false)
+		return
+	GlobalData.daily_food_trade_used = true
+	GlobalData.apply_deltas({"fine_food": 1})
+	_set_facility_status("잉여 식량 25를 정제해 고급 식량 +1개를 확보했습니다!", true)
+
+
+func _on_expedition_fine_food_pressed() -> void:
+	var res: Dictionary = GlobalData.activate_fine_food_expedition_buff()
+	if not bool(res.get("ok", false)):
+		_set_facility_status(str(res.get("reason", "출정 특식 지급 실패")), false)
+		return
+	_set_facility_status(str(res.get("message", "출정 특식 버프 활성화 완료!")), true)
 
 
 func _get_base_tower_atk_cost() -> Dictionary:
@@ -3372,16 +3684,27 @@ func _format_tower_stat_summary(t_tpl: Dictionary) -> String:
 
 func _refresh_towers_ui() -> void:
 	var bs: Dictionary = GlobalData.get_base_tower_stats()
-	base_tower_desc_label.text = "현재 공격력 %d (Lv.%d) | 공격 주기 %.2f초 (Lv.%d)" % [
-		int(bs["atk"]), int(bs["atk_level"]), float(bs["attack_interval"]), int(bs["spd_level"])
+	var max_bt_lv: int = GlobalData.MAX_BASE_TOWER_LEVEL
+	var cur_atk_lv: int = int(bs["atk_level"])
+	var cur_spd_lv: int = int(bs["spd_level"])
+	base_tower_desc_label.text = "현재 공격력 %d (Lv.%d/%d) | 공격 주기 %.2f초 (Lv.%d/%d)" % [
+		int(bs["atk"]), cur_atk_lv, max_bt_lv, float(bs["attack_interval"]), cur_spd_lv, max_bt_lv
 	]
 	var atk_cost: Dictionary = _get_base_tower_atk_cost()
-	base_tower_atk_button.text = "공격력 강화 (+7)\n(자재 %d, 골드 %d)" % [atk_cost["materials"], atk_cost["gold"]]
-	base_tower_atk_button.disabled = not GlobalData.can_afford(atk_cost)
+	if cur_atk_lv >= max_bt_lv:
+		base_tower_atk_button.text = "공격력 최대 강화 (Lv.%d)" % max_bt_lv
+		base_tower_atk_button.disabled = true
+	else:
+		base_tower_atk_button.text = "공격력 강화 (+5)\n(자재 %d, 골드 %d)" % [atk_cost["materials"], atk_cost["gold"]]
+		base_tower_atk_button.disabled = not GlobalData.can_afford(atk_cost)
 
 	var spd_cost: Dictionary = _get_base_tower_spd_cost()
-	base_tower_spd_button.text = "공격속도 강화 (-0.14s)\n(자재 %d, 골드 %d)" % [spd_cost["materials"], spd_cost["gold"]]
-	base_tower_spd_button.disabled = (float(bs["attack_interval"]) <= 0.46) or (not GlobalData.can_afford(spd_cost))
+	if cur_spd_lv >= max_bt_lv:
+		base_tower_spd_button.text = "공격속도 최대 강화 (Lv.%d)" % max_bt_lv
+		base_tower_spd_button.disabled = true
+	else:
+		base_tower_spd_button.text = "공격속도 강화 (-0.11s)\n(자재 %d, 골드 %d)" % [spd_cost["materials"], spd_cost["gold"]]
+		base_tower_spd_button.disabled = not GlobalData.can_afford(spd_cost)
 
 	GlobalData.clear_children(tower_mounts_hbox)
 	for i in range(GlobalData.MAX_TOWER_SLOTS):
@@ -3395,12 +3718,13 @@ func _refresh_towers_ui() -> void:
 		if t_tpl.is_empty():
 			m_btn.text = "%s슬롯 %d: (비어 있음)" % ["▶ " if is_sel else "", i + 1]
 		else:
-			m_btn.text = "%s슬롯 %d: %s [%s]" % ["▶ " if is_sel else "", i + 1, str(t_tpl.get("name", tid)), str(t_tpl.get("target_scope", "SINGLE_FRONT"))]
+			m_btn.text = "%s슬롯 %d: %s [%s]" % ["▶ " if is_sel else "", i + 1, str(t_tpl.get("name", tid)), DataManager.format_target_scope_korean(str(t_tpl.get("target_scope", "SINGLE_FRONT")), true)]
+		m_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		m_btn.modulate = Color(0.55, 0.92, 1.0) if is_sel else Color.WHITE
 		m_btn.pressed.connect(_on_tower_mount_selected.bind(i))
 		tower_mounts_hbox.add_child(m_btn)
 
-	# 1) 성벽 탭: 보유한 커스텀 타워 슬롯 배치 목록
+	# 1) 성벽 탭: 보유한 커스텀 타워 슬롯 배치 목록 (슬림 카드 + 상세 팝업 통일)
 	GlobalData.clear_children(tower_mount_list_vbox)
 	var any_owned_tower: bool = false
 	for t_tpl in DataManager.towers:
@@ -3409,36 +3733,50 @@ func _refresh_towers_ui() -> void:
 			continue
 		any_owned_tower = true
 		var equipped_at: int = GlobalData.equipped_tower_slots.find(tid)
+		var elem_col: Color = DataManager.get_element_color(str(t_tpl.get("element", "FIRE")))
+		var row_panel: PanelContainer = _make_blacksmith_row_panel(elem_col, equipped_at == _selected_tower_mount_idx)
 
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 8)
+		(row_panel.get_child(0) as MarginContainer).add_child(row)
 
 		var lbl := Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.add_theme_font_size_override("font_size", 13)
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var elem_name: String = DataManager.get_element_name(str(t_tpl.get("element", "FIRE")))
+		var scope_kr: String = DataManager.format_target_scope_korean(str(t_tpl.get("target_scope", "SINGLE_FRONT")))
 		var mount_note: String = " [슬롯%d 장착중]" % (equipped_at + 1) if equipped_at >= 0 else " [대기중]"
-		lbl.text = "%s [%s | %s] %s%s\n%s" % [
+		lbl.text = "%s [%s · %s]%s\n%s" % [
 			str(t_tpl.get("name", tid)),
 			elem_name,
-			str(t_tpl.get("target_scope", "SINGLE_FRONT")),
-			_format_tower_stat_summary(t_tpl),
+			scope_kr,
 			mount_note,
-			str(t_tpl.get("description", "")),
+			_format_tower_stat_summary(t_tpl),
 		]
 		row.add_child(lbl)
 
+		var t_tpl_copy: Dictionary = t_tpl
+		var inspect_t_cb := func() -> void: GlobalData.show_tower_detail_popup(t_tpl_copy)
+		GlobalData.bind_inspect_interaction(row_panel, inspect_t_cb)
+		row.add_child(GlobalData.create_inspect_icon_button(inspect_t_cb))
+
 		var act_btn := Button.new()
-		act_btn.custom_minimum_size = Vector2(190, 42)
+		act_btn.custom_minimum_size = Vector2(148, 38)
+		act_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if equipped_at == _selected_tower_mount_idx:
-			act_btn.text = "슬롯 %d에서 해제" % (_selected_tower_mount_idx + 1)
+			act_btn.text = "슬롯 %d 해제" % (_selected_tower_mount_idx + 1)
+			AssetManager.style_cta_button(act_btn, "crimson", 6)
 			act_btn.pressed.connect(_on_unequip_tower_pressed.bind(_selected_tower_mount_idx))
 		else:
-			act_btn.text = "슬롯 %d에 배치" % (_selected_tower_mount_idx + 1)
+			act_btn.text = "슬롯 %d 배치" % (_selected_tower_mount_idx + 1)
+			AssetManager.style_cta_button(act_btn, "emerald", 6)
 			act_btn.pressed.connect(_on_equip_tower_pressed.bind(_selected_tower_mount_idx, tid))
 		row.add_child(act_btn)
-		tower_mount_list_vbox.add_child(row)
+		tower_mount_list_vbox.add_child(row_panel)
 
 	if not any_owned_tower:
 		var empty_mount_lbl := Label.new()
@@ -3521,7 +3859,7 @@ func _refresh_towers_ui() -> void:
 		else:
 			var can_make_t: bool = GlobalData.can_afford(cost)
 			act_btn.text = "포탑 제작"
-			act_btn.tooltip_text = "필요 자원: %s" % _format_cost_inline(cost)
+			act_btn.tooltip_text = "필요 자원: %s (0 AP)" % _format_cost_inline(cost)
 			act_btn.disabled = not can_make_t
 			AssetManager.style_cta_button(act_btn, "azure" if can_make_t else "slate", 6)
 			act_btn.pressed.connect(_on_craft_tower_pressed.bind(tid))
@@ -3535,21 +3873,27 @@ func _on_tower_mount_selected(idx: int) -> void:
 
 
 func _on_upgrade_base_tower_atk_pressed() -> void:
+	if GlobalData.base_tower_atk_level >= GlobalData.MAX_BASE_TOWER_LEVEL:
+		_set_wall_status("기본 포탑 공격력이 이미 최대 레벨(Lv.%d)입니다." % GlobalData.MAX_BASE_TOWER_LEVEL, false)
+		return
 	var cost: Dictionary = _get_base_tower_atk_cost()
 	if not GlobalData.spend_resources(cost):
 		_set_wall_status("자원이 부족해 기본 포탑 공격력을 강화할 수 없습니다.", false)
 		return
 	GlobalData.upgrade_base_tower_atk()
-	_set_wall_status("성벽 기본 포탑 공격력 Lv.%d 강화 완료!" % GlobalData.base_tower_atk_level, true)
+	_set_wall_status("성벽 기본 포탑 공격력 Lv.%d/%d 강화 완료!" % [GlobalData.base_tower_atk_level, GlobalData.MAX_BASE_TOWER_LEVEL], true)
 
 
 func _on_upgrade_base_tower_spd_pressed() -> void:
+	if GlobalData.base_tower_spd_level >= GlobalData.MAX_BASE_TOWER_LEVEL:
+		_set_wall_status("기본 포탑 공격속도가 이미 최대 레벨(Lv.%d)입니다." % GlobalData.MAX_BASE_TOWER_LEVEL, false)
+		return
 	var cost: Dictionary = _get_base_tower_spd_cost()
 	if not GlobalData.spend_resources(cost):
 		_set_wall_status("자원이 부족해 기본 포탑 공속을 강화할 수 없습니다.", false)
 		return
 	GlobalData.upgrade_base_tower_spd()
-	_set_wall_status("성벽 기본 포탑 공격속도 Lv.%d 강화 완료!" % GlobalData.base_tower_spd_level, true)
+	_set_wall_status("성벽 기본 포탑 공격속도 Lv.%d/%d 강화 완료!" % [GlobalData.base_tower_spd_level, GlobalData.MAX_BASE_TOWER_LEVEL], true)
 
 
 func _on_craft_tower_pressed(tower_id: String) -> void:
@@ -3604,6 +3948,9 @@ func _on_expand_wall_pressed() -> void:
 
 
 func _on_upgrade_farm_pressed() -> void:
+	if GlobalData.farm_level >= GlobalData.MAX_FACILITY_LEVEL:
+		_set_facility_status("농장이 이미 최대 레벨(Lv.%d)입니다." % GlobalData.MAX_FACILITY_LEVEL, false)
+		return
 	if not GlobalData.can_spend_town_ap(1):
 		_set_facility_status("오늘의 영지 행동력(AP)이 부족해 농장을 업그레이드할 수 없습니다.", false)
 		return
@@ -3613,10 +3960,13 @@ func _on_upgrade_farm_pressed() -> void:
 		return
 	GlobalData.spend_town_ap(1)
 	GlobalData.upgrade_farm()
-	_set_facility_status("농장 Lv.%d 업그레이드 완료! (농민 식량 생산 보너스 +%d%%) [남은 AP %d]" % [GlobalData.farm_level, (GlobalData.farm_level - 1) * 15, GlobalData.town_ap], true)
+	_set_facility_status("농장 Lv.%d/%d 업그레이드 완료! (농민 식량 생산 보너스 +%d%%) [남은 AP %d]" % [GlobalData.farm_level, GlobalData.MAX_FACILITY_LEVEL, (GlobalData.farm_level - 1) * 12, GlobalData.town_ap], true)
 
 
 func _on_upgrade_mill_pressed() -> void:
+	if GlobalData.lumber_mill_level >= GlobalData.MAX_FACILITY_LEVEL:
+		_set_facility_status("제재소가 이미 최대 레벨(Lv.%d)입니다." % GlobalData.MAX_FACILITY_LEVEL, false)
+		return
 	if not GlobalData.can_spend_town_ap(1):
 		_set_facility_status("오늘의 영지 행동력(AP)이 부족해 제재소를 업그레이드할 수 없습니다.", false)
 		return
@@ -3626,7 +3976,7 @@ func _on_upgrade_mill_pressed() -> void:
 		return
 	GlobalData.spend_town_ap(1)
 	GlobalData.upgrade_lumber_mill()
-	_set_facility_status("제재소 Lv.%d 업그레이드 완료! (채집공 목재·석재 보너스 +%d%%) [남은 AP %d]" % [GlobalData.lumber_mill_level, (GlobalData.lumber_mill_level - 1) * 15, GlobalData.town_ap], true)
+	_set_facility_status("제재소 Lv.%d/%d 업그레이드 완료! (채집 +%d%% · 공방 +%d%%) [남은 AP %d]" % [GlobalData.lumber_mill_level, GlobalData.MAX_FACILITY_LEVEL, (GlobalData.lumber_mill_level - 1) * 12, (GlobalData.lumber_mill_level - 1) * 6, GlobalData.town_ap], true)
 
 
 func _on_upgrade_housing_pressed() -> void:
@@ -3793,7 +4143,39 @@ func _refresh_equip_picker_list() -> void:
 	var current_inst_id: int = int(current_inst_val) if current_inst_val != null else -1
 	equip_picker_unequip_button.disabled = (current_inst_id == -1)
 
-	var matching_count: int = 0
+	# 현재 장착 중인 장비 헤더 및 비교 기준 스탯 추출
+	var cur_bonuses: Dictionary = {}
+	var cur_tpl: Dictionary = {}
+	var cur_up_lv: int = 0
+	if current_inst_id != -1:
+		cur_tpl = GlobalData.get_equipment_template_for_instance(current_inst_id)
+		cur_up_lv = GlobalData.get_equipment_upgrade_level(current_inst_id)
+		if not cur_tpl.is_empty():
+			cur_bonuses = GlobalData.get_equipment_scaled_bonuses(cur_tpl, cur_up_lv) if cur_up_lv > 0 else cur_tpl.get("stat_bonuses", {})
+			var cur_panel := PanelContainer.new()
+			cur_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cur_panel.add_theme_stylebox_override(
+				"panel",
+				AssetManager.make_panel_style(Color(0.11, 0.16, 0.22, 0.96), AssetManager.COL_BORDER_GOLD, 8, 2, 10)
+			)
+			var cur_lbl := Label.new()
+			cur_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cur_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			cur_lbl.add_theme_font_size_override("font_size", 13)
+			cur_lbl.modulate = Color(1.0, 0.92, 0.62)
+			var cur_up_tag: String = " +%d강" % cur_up_lv if cur_up_lv > 0 else ""
+			cur_lbl.text = "▶ 현재 장착 중: [%s] %s%s\n   옵션: %s" % [
+				DataManager.normalize_rarity(cur_tpl.get("rarity", "N")),
+				str(cur_tpl.get("name", "")),
+				cur_up_tag,
+				GlobalData.format_equipment_compact_stats(cur_tpl, cur_up_lv, 6),
+			]
+			cur_panel.add_child(cur_lbl)
+			equip_picker_list_vbox.add_child(cur_panel)
+
+	# 장착 가능 장비 수집 및 등급·강화도·장착여부 기준 정렬
+	var rarity_rank := {"SSR": 4, "SR": 3, "R": 2, "N": 1}
+	var candidates: Array[Dictionary] = []
 	for item in GlobalData.equipment_inventory:
 		var inst_id: int = int(item.get("inst_id", -1))
 		var tpl: Dictionary = DataManager.get_equipment(str(item.get("equip_id", "")))
@@ -3801,8 +4183,25 @@ func _refresh_equip_picker_list() -> void:
 			continue
 		if not GlobalData.can_equip(hero, tpl):
 			continue
+		candidates.append({
+			"inst_id": inst_id,
+			"tpl": tpl,
+			"rarity_score": int(rarity_rank.get(DataManager.normalize_rarity(tpl.get("rarity", "N")), 1)),
+			"up_lv": GlobalData.get_equipment_upgrade_level(inst_id),
+			"is_current": (inst_id == current_inst_id),
+		})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if bool(a["is_current"]) != bool(b["is_current"]):
+			return bool(a["is_current"])
+		if int(a["rarity_score"]) != int(b["rarity_score"]):
+			return int(a["rarity_score"]) > int(b["rarity_score"])
+		return int(a["up_lv"]) > int(b["up_lv"])
+	)
 
-		matching_count += 1
+	var matching_count: int = candidates.size()
+	for entry in candidates:
+		var inst_id: int = int(entry["inst_id"])
+		var tpl: Dictionary = entry["tpl"]
 		var r: String = DataManager.normalize_rarity(tpl.get("rarity", "N"))
 		var is_named_eq: bool = bool(tpl.get("is_named", false))
 		var res_tag: String = " ★공명" if GlobalData.is_signature_resonance_active(hero, tpl) else ""
@@ -3814,7 +4213,7 @@ func _refresh_equip_picker_list() -> void:
 			var other_hero: Dictionary = GlobalData.get_hero_by_uid(owner_uid)
 			if not other_hero.is_empty():
 				owner_tag = " [%s]" % str(other_hero.get("name", ""))
-		var up_lv: int = GlobalData.get_equipment_upgrade_level(inst_id)
+		var up_lv: int = int(entry["up_lv"])
 		var up_tag: String = " +%d강" % up_lv if up_lv > 0 else ""
 
 		var row_panel := _make_blacksmith_row_panel(DataManager.get_rarity_color(r), inst_id == current_inst_id)
@@ -3846,8 +4245,20 @@ func _refresh_equip_picker_list() -> void:
 		detail_lbl.add_theme_font_size_override("font_size", 12)
 		detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		detail_lbl.modulate = Color(0.80, 0.86, 0.95)
-		detail_lbl.text = GlobalData.format_equipment_compact_stats(tpl, up_lv, 4)
+		detail_lbl.text = GlobalData.format_equipment_compact_stats(tpl, up_lv, 5)
 		info_vbox.add_child(detail_lbl)
+
+		if inst_id != current_inst_id:
+			var delta_str: String = _format_equip_stat_delta(tpl, up_lv, cur_bonuses)
+			if not delta_str.is_empty():
+				var delta_lbl := Label.new()
+				delta_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				delta_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				delta_lbl.add_theme_font_size_override("font_size", 12)
+				delta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				delta_lbl.modulate = Color(0.65, 0.94, 0.78)
+				delta_lbl.text = "비교 변화: " + delta_str
+				info_vbox.add_child(delta_lbl)
 
 		var inspect_ep_cb: Callable = func() -> void:
 			GlobalData.show_equipment_detail_popup(tpl, inst_id, up_lv, {}, hero)
@@ -3875,6 +4286,29 @@ func _refresh_equip_picker_list() -> void:
 		empty_lbl.text = "인벤토리에 장착 가능한 %s이(가) 없습니다. (마을 시설 관리 → 대장간에서 제작/구매 가능)" % slot_label
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		equip_picker_list_vbox.add_child(empty_lbl)
+
+
+func _format_equip_stat_delta(cand_tpl: Dictionary, cand_up_lv: int, cur_bonuses: Dictionary) -> String:
+	var cand_bonuses: Dictionary = GlobalData.get_equipment_scaled_bonuses(cand_tpl, cand_up_lv) if cand_up_lv > 0 else cand_tpl.get("stat_bonuses", {})
+	var labels := {
+		"ad": "AD", "ap": "AP", "def": "DEF", "max_hp": "HP", "heal_power": "HEAL",
+		"speed": "SPD", "crit_rate": "치명", "crit_dmg": "치피", "dmg_bonus": "피해",
+		"armor_pen": "방관", "final_dmg_mult": "최종", "max_mana": "MP", "mana_regen": "MP재생",
+	}
+	var order: PackedStringArray = ["ad", "ap", "def", "max_hp", "heal_power", "speed", "crit_rate", "dmg_bonus", "armor_pen", "crit_dmg", "final_dmg_mult", "max_mana", "mana_regen"]
+	var parts: PackedStringArray = []
+	for k in order:
+		var diff: float = float(cand_bonuses.get(k, 0.0)) - float(cur_bonuses.get(k, 0.0))
+		if absf(diff) < 0.0001:
+			continue
+		var arrow: String = "▲" if diff > 0.0 else "▼"
+		if k in ["dmg_bonus", "crit_rate", "crit_dmg", "armor_pen", "final_dmg_mult"]:
+			parts.append("%s%s %+.0f%%" % [arrow, str(labels.get(k, k)), diff * 100.0])
+		else:
+			parts.append("%s%s %+d" % [arrow, str(labels.get(k, k)), roundi(diff)])
+		if parts.size() >= 6:
+			break
+	return " · ".join(parts)
 
 
 func _on_equip_picker_item_pressed(inst_id: int) -> void:
@@ -3941,9 +4375,9 @@ func _build_blacksmith_upgrade_and_batch_ui() -> void:
 		dis_card_vbox.add_child(_batch_disassemble_button)
 		dis_card_vbox.move_child(_batch_disassemble_button, blacksmith_disassemble_vbox.get_index())
 
-		var dis_card: Node = dis_card_vbox.get_parent().get_parent() if dis_card_vbox.get_parent() != null else null
-		var root_vbox: Node = dis_card.get_parent() if dis_card != null else null
-		if root_vbox != null:
+		var dis_card: Node = get_node_or_null("%BlacksmithDisassembleCard")
+		var root_vbox: Node = get_node_or_null("%BlacksmithRootVBox")
+		if root_vbox is VBoxContainer and dis_card != null:
 			var up_card := PanelContainer.new()
 			up_card.name = "BlacksmithUpgradeCard"
 			up_card.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.11, 0.14, 0.19, 0.96), Color(0.55, 0.72, 0.95, 0.45), 6, 1, 12))
@@ -3975,9 +4409,9 @@ func _build_blacksmith_upgrade_and_batch_ui() -> void:
 func _build_blacksmith_slot_filter_ui() -> void:
 	if blacksmith_list_vbox == null:
 		return
-	var bs_tab: Node = blacksmith_list_vbox.get_node_or_null("../../../../..")
-	var scroll_node: Node = blacksmith_list_vbox.get_node_or_null("../../../..")
-	if bs_tab == null or scroll_node == null or bs_tab.has_node("BlacksmithFilterVBox"):
+	var scroll_node: Node = get_node_or_null("%BlacksmithScroll")
+	var bs_tab: Node = scroll_node.get_parent() if scroll_node != null else null
+	if not (bs_tab is VBoxContainer) or scroll_node == null or bs_tab.has_node("BlacksmithFilterVBox"):
 		return
 
 	var filter_vbox := VBoxContainer.new()
@@ -4296,7 +4730,7 @@ func _refresh_blacksmith_ui() -> void:
 			AssetManager.style_cta_button(craft_btn, "slate", 6)
 		else:
 			craft_btn.text = "제작"
-			craft_btn.tooltip_text = "필요 재료: %s" % _format_cost_inline(cost)
+			craft_btn.tooltip_text = "필요 재료: %s (0 AP)" % _format_cost_inline(cost)
 			craft_btn.disabled = not can_craft
 			AssetManager.style_cta_button(craft_btn, "emerald" if can_craft else "slate", 6)
 		craft_btn.pressed.connect(_on_craft_equipment_pressed.bind(eq_id))
@@ -4643,6 +5077,8 @@ func _classify_research_branch(res_id: String, by_id: Dictionary) -> String:
 	if not (root_res.get("unlock_equip_ids", []) as Array).is_empty():
 		return "MILITARY_ARMS"
 	var pb: Dictionary = root_res.get("passive_bonuses", {})
+	if float(pb.get("deploy_cost_bonus", 0.0)) > 0.0:
+		return "MILITARY_ARMS"
 	if float(pb.get("tower_atk_bonus", 0.0)) > 0.0 or float(pb.get("tower_haste_bonus", 0.0)) > 0.0:
 		return "WALL_DEFENSE"
 	if float(pb.get("farm_yield_bonus", 0.0)) > 0.0 or float(pb.get("mill_yield_bonus", 0.0)) > 0.0 or float(pb.get("wall_auto_repair", 0.0)) > 0.0:
@@ -4670,7 +5106,7 @@ func _get_research_state(r_id: String, res: Dictionary) -> String:
 	if GlobalData.is_research_in_progress() and GlobalData.active_research_id == r_id:
 		return "ACTIVE"
 	var prereq_id: String = str(res.get("prerequisite_id", "")).strip_edges()
-	var prereq_done: bool = prereq_id.is_empty() or GlobalData.is_research_completed(prereq_id)
+	var prereq_done: bool = prereq_id.is_empty() or (GlobalData.get_research_level(prereq_id) >= 1)
 	return "AVAILABLE" if prereq_done else "LOCKED"
 
 
@@ -4734,6 +5170,8 @@ func _format_research_effects_lines(res: Dictionary) -> PackedStringArray:
 		lines.append("• [영구 패시브] 전 영웅 최대 마나(MP) +%d%%" % roundi(float(pb["max_mana_pct_bonus"]) * 100.0))
 	if float(pb.get("mana_regen_bonus", 0.0)) > 0.0:
 		lines.append("• [영구 패시브] 전 영웅 매 턴 마나 재생 +%d" % int(round(float(pb["mana_regen_bonus"]))))
+	if float(pb.get("deploy_cost_bonus", 0.0)) > 0.0:
+		lines.append("• [영구 패시브] 원정대 최대 지휘 코스트 +%d 확장" % int(round(float(pb["deploy_cost_bonus"]))))
 	return lines
 
 
@@ -4800,7 +5238,7 @@ func _refresh_research_ui() -> void:
 		total_cnt,
 		active_note,
 		GlobalData.town_ap,
-		GlobalData.MAX_TOWN_AP,
+		GlobalData.get_daily_max_town_ap(),
 	]
 	research_summary_label.tooltip_text = "좌측 가계도에서 연구 노드를 클릭하면 우측 패널에서 상세 효과와 선행 조건을 확인하고 연구를 실행할 수 있습니다."
 
@@ -5009,21 +5447,23 @@ func _refresh_research_ui() -> void:
 		var tier_n: int = int(tier_map.get(r_id, 1))
 		var r_name: String = str(res.get("name", r_id))
 
+		var cur_lv: int = GlobalData.get_research_level(r_id)
+		var max_lv: int = GlobalData.get_research_max_level(r_id)
 		var status_prefix: String
 		var lv_tag: String
 		match state:
 			"DONE":
 				status_prefix = "✔"
-				lv_tag = "Lv.1/1 · 완료"
+				lv_tag = "Lv.%d/%d · 완료" % [cur_lv, max_lv]
 			"ACTIVE":
 				status_prefix = "⏳"
-				lv_tag = "진행 중 · %d일" % GlobalData.active_research_days_left
+				lv_tag = "Lv.%d→%d · %d일" % [cur_lv, cur_lv + 1, GlobalData.active_research_days_left] if max_lv > 1 else ("진행 중 · %d일" % GlobalData.active_research_days_left)
 			"AVAILABLE":
-				status_prefix = "◆"
-				lv_tag = "Lv.0/1 · 가능"
+				status_prefix = "↻" if max_lv > 1 else "◆"
+				lv_tag = "Lv.%d/%d · 가능" % [cur_lv, max_lv]
 			_:
 				status_prefix = "🔒"
-				lv_tag = "Lv.0/1 · 잠금"
+				lv_tag = "Lv.%d/%d · 잠금" % [cur_lv, max_lv]
 
 		var btn := Button.new()
 		btn.position = n_pos
@@ -5086,9 +5526,11 @@ func _refresh_selected_research_detail() -> void:
 	var tier_n: int = _compute_research_tier(_selected_research_id, by_id)
 	var state: String = _get_research_state(_selected_research_id, res)
 	var in_prog: bool = GlobalData.is_research_in_progress()
-	var dur_days: int = maxi(1, int(res.get("duration_days", 1)))
-	var cost: Dictionary = res.get("cost", {"gold": 25, "materials": 15})
-	var lv_str: String = "Lv.1/1" if state == "DONE" else "Lv.0/1"
+	var dur_days: int = GlobalData.get_effective_research_duration_days(int(res.get("duration_days", 1)))
+	var cost: Dictionary = GlobalData.get_effective_research_cost(_selected_research_id)
+	var cur_lv: int = GlobalData.get_research_level(_selected_research_id)
+	var max_lv: int = GlobalData.get_research_max_level(_selected_research_id)
+	var lv_str: String = "Lv.%d/%d · 반복 심화" % [cur_lv, max_lv] if max_lv > 1 else "Lv.%d/%d" % [cur_lv, max_lv]
 
 	# 1) 계통 & 상태 배지
 	var meta_lbl := Label.new()
@@ -5157,7 +5599,7 @@ func _refresh_selected_research_detail() -> void:
 		research_detail_vbox.add_child(p_none)
 	else:
 		var p_tpl: Dictionary = DataManager.get_research(prereq_id)
-		var p_done: bool = GlobalData.is_research_completed(prereq_id)
+		var p_done: bool = GlobalData.get_research_level(prereq_id) >= 1
 		var p_row := HBoxContainer.new()
 		p_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		p_row.add_theme_constant_override("separation", 6)
@@ -5198,7 +5640,7 @@ func _refresh_selected_research_detail() -> void:
 	research_detail_vbox.add_child(cost_hdr)
 
 	var cost_lines: PackedStringArray = [
-		"• 소요 기간: %d일  |  행동력: 영지 AP 1 (보유 %d/%d)" % [dur_days, GlobalData.town_ap, GlobalData.MAX_TOWN_AP],
+		"• 소요 기간: %d일  |  행동력: 영지 AP 1 (보유 %d/%d)" % [dur_days, GlobalData.town_ap, GlobalData.get_daily_max_town_ap()],
 	]
 	for ck in cost:
 		var req_val: int = int(cost[ck])
@@ -5219,9 +5661,9 @@ func _refresh_selected_research_detail() -> void:
 	# 7) 하단 실행 버튼 갱신
 	var can_start: bool = (state == "AVAILABLE") and (not in_prog) and GlobalData.can_spend_town_ap(1) and GlobalData.can_afford(cost)
 	if state == "DONE":
-		research_execute_button.text = "✔ 연구 완료 (Lv.1/1)"
+		research_execute_button.text = "✔ 연구 완료 (Lv.%d/%d)" % [cur_lv, max_lv]
 		research_execute_button.disabled = true
-		research_execute_button.tooltip_text = "이미 완료된 연구입니다."
+		research_execute_button.tooltip_text = "이미 최대 레벨까지 완료된 연구입니다."
 		AssetManager.style_cta_button(research_execute_button, "emerald", 7)
 	elif state == "ACTIVE":
 		research_execute_button.text = "⏳ 연구 진행 중 (%d일 남음)" % GlobalData.active_research_days_left
@@ -5240,7 +5682,8 @@ func _refresh_selected_research_detail() -> void:
 		research_execute_button.tooltip_text = "현재 진행 중인 연구가 완료된 후 착수할 수 있습니다."
 		AssetManager.style_cta_button(research_execute_button, "slate", 7)
 	else:
-		research_execute_button.text = "연구 실행 [AP 1 · %d일] (%s)" % [dur_days, _format_cost_inline(cost)]
+		var next_lv_tag: String = " Lv.%d" % (cur_lv + 1) if max_lv > 1 else ""
+		research_execute_button.text = "연구 실행%s [AP 1 · %d일] (%s)" % [next_lv_tag, dur_days, _format_cost_inline(cost)]
 		research_execute_button.disabled = not can_start
 		research_execute_button.tooltip_text = "매일 정산 시 1일씩 진행되어 %d일 후 완료됩니다." % dur_days if can_start else "AP 또는 자원이 부족합니다."
 		AssetManager.style_cta_button(research_execute_button, "gold" if can_start else "slate", 7)
@@ -5262,7 +5705,7 @@ func _on_start_research_pressed(research_id: String) -> void:
 		str(result.get("name", research_id)),
 		int(result.get("days", 1)),
 		GlobalData.town_ap,
-		GlobalData.MAX_TOWN_AP,
+		GlobalData.get_daily_max_town_ap(),
 	], true)
 
 
@@ -5287,6 +5730,22 @@ func _build_party_formation_ui() -> void:
 		var old_col_lbl: Label = preset_vbox.get_node_or_null("GridColumnsLabel") as Label
 		if old_col_lbl != null:
 			old_col_lbl.visible = false
+		if _preset_cost_and_reserve_label == null:
+			_preset_cost_and_reserve_label = Label.new()
+			_preset_cost_and_reserve_label.name = "PresetCostAndReserveLabel"
+			_preset_cost_and_reserve_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_preset_cost_and_reserve_label.add_theme_font_size_override("font_size", 11)
+			_preset_cost_and_reserve_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_preset_cost_and_reserve_label.mouse_filter = Control.MOUSE_FILTER_PASS
+			_preset_cost_and_reserve_label.tooltip_text = (
+				"■ 지휘 코스트 & 다중 파티 운용 안내\n"
+				+ "• 정예 영웅은 전용 보급선과 지휘 부담이 커서 병참·지휘 체계가 갖춰지지 않으면 한 원정대에 다수를 동시에 통솔할 수 없습니다.\n"
+				+ "• [연구소 → 전술 지휘 체계 확장 I~III] 연구로 최대 지휘 코스트를 10 → 12 → 14 → 16까지 늘릴 수 있습니다.\n"
+				+ "• 1~3번 파티 중 출정하지 않는 예비 파티는 마을에 주둔해 성벽 포탑·방어 보너스와 야간 근교 자원 조달에 기여합니다."
+			)
+			preset_vbox.add_child(_preset_cost_and_reserve_label)
+			preset_vbox.move_child(_preset_cost_and_reserve_label, party_formation_grid.get_index())
+
 		if _preset_selected_hero_label == null:
 			_preset_selected_hero_label = Label.new()
 			_preset_selected_hero_label.name = "PresetSelectedHeroLabel"
@@ -5395,11 +5854,26 @@ func _refresh_party_formation_ui() -> void:
 	if _preset_tab_buttons.is_empty():
 		return
 	var cur_idx: int = GlobalData.selected_party_index
+	var max_cost: int = GlobalData.get_max_deploy_cost()
 	for i in range(_preset_tab_buttons.size()):
 		var btn: Button = _preset_tab_buttons[i]
 		var entries: Array[Dictionary] = GlobalData.get_preset_slots_list(i)
-		btn.text = "%d번(%d)" % [i + 1, entries.size()]
+		var p_cost: int = GlobalData.get_party_deploy_cost(i)
+		var tag_p: String = "%d군" % (i + 1) if i < GlobalData.RESERVE_PARTY_SLOTS else "%d번" % (i + 1)
+		btn.text = "%s(%d·C%d)" % [tag_p, entries.size(), p_cost]
 		btn.modulate = Color(0.55, 0.92, 1.0) if i == cur_idx else Color(0.82, 0.84, 0.88)
+
+	var cur_cost: int = GlobalData.get_party_deploy_cost(cur_idx)
+	if _preset_cost_and_reserve_label != null:
+		var res_b: Dictionary = GlobalData.calculate_reserve_party_benefits()
+		var cost_warn: String = "  ⚠상한 초과!" if cur_cost > max_cost else "  (연구소 확장 가능)"
+		_preset_cost_and_reserve_label.text = "지휘 코스트: %d / %d%s\n%s" % [
+			cur_cost,
+			max_cost,
+			cost_warn,
+			str(res_b.get("summary_text", "")),
+		]
+		_preset_cost_and_reserve_label.modulate = Color(1.0, 0.48, 0.42) if cur_cost > max_cost else Color(0.76, 0.92, 1.0)
 
 	var sel_hero: Dictionary = GlobalData.get_hero_by_uid(_selected_hero_uid)
 	if _preset_selected_hero_label != null:
@@ -5409,11 +5883,13 @@ func _refresh_party_formation_ui() -> void:
 		else:
 			var s_sub: String = str(sel_hero.get("sub_class", sel_hero.get("job_class", "")))
 			var s_race: String = GlobalData.get_hero_race_name(sel_hero)
+			var s_dcost: int = GlobalData.get_hero_deploy_cost(sel_hero)
+			var s_upkeep: int = GlobalData.get_hero_daily_upkeep_gold(sel_hero)
 			if GlobalData.can_hero_deploy(sel_hero):
-				_preset_selected_hero_label.text = "선택됨: [%s · [%s] %s] → 빈 칸 클릭=배치 / 본인 칸 클릭=해제 / 타인 칸=교체" % [str(sel_hero.get("name", "")), s_race, s_sub]
+				_preset_selected_hero_label.text = "선택됨: [%s · [%s] %s · 코스트 %d · 급여 %dG/일] → 빈 칸=배치 / 본인 칸=해제 / 타인 칸=교체" % [str(sel_hero.get("name", "")), s_race, s_sub, s_dcost, s_upkeep]
 				_preset_selected_hero_label.modulate = Color(0.68, 0.95, 0.78)
 			else:
-				_preset_selected_hero_label.text = "선택됨: [%s · [%s] %s] (치료·휴식 전까지 배치 불가)" % [str(sel_hero.get("name", "")), s_race, s_sub]
+				_preset_selected_hero_label.text = "선택됨: [%s · [%s] %s · 코스트 %d] (치료·휴식 전까지 배치 불가)" % [str(sel_hero.get("name", "")), s_race, s_sub, s_dcost]
 				_preset_selected_hero_label.modulate = Color(1.0, 0.56, 0.46)
 
 	var rank_labels := {0: "전열", 1: "중열", 2: "후열"}
@@ -5463,7 +5939,8 @@ func _refresh_party_formation_ui() -> void:
 					name_lbl.text = "%s [%s]" % [str(hero.get("name", "영웅")), h_race_n]
 					name_lbl.modulate = AssetManager.COL_TEXT_GOLD if is_sel_slot else Color.WHITE
 				if sub_lbl != null:
-					sub_lbl.text = "%s · %s" % [str(hero.get("sub_class", hero.get("job_class", ""))), f_tag]
+					var h_dc: int = GlobalData.get_hero_deploy_cost(hero)
+					sub_lbl.text = "%s · C%d · %s" % [str(hero.get("sub_class", hero.get("job_class", ""))), h_dc, f_tag]
 					sub_lbl.modulate = Color(1.0, 0.50, 0.45) if not can_go else (Color(1.0, 0.82, 0.45) if GlobalData.is_hero_tired(hero) else Color(0.75, 0.88, 0.96))
 				var slot_bd := AssetManager.COL_BORDER_GOLD if is_sel_slot else (
 					Color(0.95, 0.35, 0.35, 0.95) if not can_go else (Color(0.95, 0.72, 0.32, 0.92) if GlobalData.is_hero_tired(hero) else Color(0.36, 0.82, 0.56, 0.92))
@@ -5471,10 +5948,10 @@ func _refresh_party_formation_ui() -> void:
 				var slot_bg := Color(0.14, 0.17, 0.24, 0.96) if not is_sel_slot else Color(0.18, 0.19, 0.28, 0.98)
 				sbtn.add_theme_stylebox_override("normal", AssetManager.make_panel_style(slot_bg, slot_bd, 8, 2, 0))
 				sbtn.add_theme_stylebox_override("hover", AssetManager.make_panel_style(slot_bg.lightened(0.1), slot_bd.lightened(0.15), 8, 2, 0))
-				sbtn.tooltip_text = "%s [%s] (%s · %s %d행)\n%s" % [str(hero.get("name", "")), h_race_n, str(hero.get("sub_class", "")), rank_labels[rank], row + 1, GlobalData.get_rank_bonus_summary(rank)]
+				sbtn.tooltip_text = "%s [%s] (%s · 코스트 %d · 급여 %dG/일 · %s %d행)\n%s" % [str(hero.get("name", "")), h_race_n, str(hero.get("sub_class", "")), GlobalData.get_hero_deploy_cost(hero), GlobalData.get_hero_daily_upkeep_gold(hero), rank_labels[rank], row + 1, GlobalData.get_rank_bonus_summary(rank)]
 
-	preset_status_label.text = "%d번 파티: %d/%d명 편성 (출정 가능 %d명)" % [cur_idx + 1, total_count, GlobalData.MAX_PARTY_SIZE, deployable_count]
-	preset_status_label.modulate = Color(1.0, 0.72, 0.35) if deployable_count < total_count else Color(0.80, 0.92, 1.0)
+	preset_status_label.text = "%d번 파티: %d/%d명 · 지휘 코스트 %d/%d (출정 가능 %d명)" % [cur_idx + 1, total_count, GlobalData.MAX_PARTY_SIZE, cur_cost, max_cost, deployable_count]
+	preset_status_label.modulate = Color(1.0, 0.45, 0.42) if cur_cost > max_cost else (Color(1.0, 0.72, 0.35) if deployable_count < total_count else Color(0.80, 0.92, 1.0))
 
 
 func _on_formation_slot_pressed(rank: int, row: int) -> void:
@@ -5498,12 +5975,29 @@ func _on_formation_slot_pressed(rank: int, row: int) -> void:
 		preset_status_label.modulate = Color(1.0, 0.42, 0.42)
 		return
 
+	var cost_chk: Dictionary = GlobalData.can_set_party_slot_with_cost(cur_idx, rank, row, _selected_hero_uid)
+	if not bool(cost_chk.get("ok", false)):
+		if str(cost_chk.get("reason", "")) == "OVER_COST":
+			preset_status_label.text = "지휘 코스트 초과! (%d / %d) — 저코스트 용병을 조합하거나 [연구소 → 전술 지휘 체계 확장] 연구로 상한을 늘리세요." % [
+				int(cost_chk.get("next_cost", 0)),
+				int(cost_chk.get("max_cost", GlobalData.BASE_MAX_DEPLOY_COST)),
+			]
+		else:
+			preset_status_label.text = "편성 제한: 한 파티는 최대 %d명까지만 편성할 수 있습니다!" % GlobalData.MAX_PARTY_SIZE
+		preset_status_label.modulate = Color(1.0, 0.42, 0.42)
+		return
+
 	var placed_ok: bool = GlobalData.set_party_slot(cur_idx, rank, row, _selected_hero_uid)
 	if not placed_ok:
-		preset_status_label.text = "편성 제한: 한 파티는 최대 %d명까지만 편성할 수 있습니다!" % GlobalData.MAX_PARTY_SIZE
+		preset_status_label.text = "편성 제한: 파티 인원 또는 지휘 코스트 상한을 초과했습니다."
 		preset_status_label.modulate = Color(1.0, 0.42, 0.42)
 	else:
-		preset_status_label.text = "%s 배치 완료! (%s)" % [str(selected_hero.get("name", "")), GlobalData.get_rank_bonus_summary(rank)]
+		preset_status_label.text = "%s 배치 완료! (지휘 코스트 %d/%d · %s)" % [
+			str(selected_hero.get("name", "")),
+			GlobalData.get_party_deploy_cost(cur_idx),
+			GlobalData.get_max_deploy_cost(),
+			GlobalData.get_rank_bonus_summary(rank),
+		]
 		preset_status_label.modulate = Color(0.65, 0.95, 0.78)
 
 
@@ -5549,6 +6043,22 @@ func _build_deploy_dungeon_selector_ui() -> void:
 	_deploy_dungeon_hbox.add_theme_constant_override("separation", 8)
 	sec_vb.add_child(_deploy_dungeon_hbox)
 
+	_deploy_dungeon_warn_label = Label.new()
+	_deploy_dungeon_warn_label.name = "DeployDungeonWarnLabel"
+	_deploy_dungeon_warn_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_deploy_dungeon_warn_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_deploy_dungeon_warn_label.add_theme_font_size_override("font_size", 11)
+	_deploy_dungeon_warn_label.modulate = Color(1.0, 0.72, 0.36)
+	_deploy_dungeon_warn_label.visible = false
+	sec_vb.add_child(_deploy_dungeon_warn_label)
+
+	_deploy_dungeon_switch_dialog = ConfirmationDialog.new()
+	_deploy_dungeon_switch_dialog.title = "출정 던전 변경 확인"
+	_deploy_dungeon_switch_dialog.ok_button_text = "기존 탐사 초기화 후 새 던전 출정"
+	_deploy_dungeon_switch_dialog.cancel_button_text = "취소"
+	_deploy_dungeon_switch_dialog.confirmed.connect(_on_deploy_dungeon_switch_confirmed)
+	add_child(_deploy_dungeon_switch_dialog)
+
 	deploy_vb.add_child(sec_vb)
 	deploy_vb.move_child(sec_vb, deploy_preset_buttons_hbox.get_index())
 
@@ -5573,6 +6083,10 @@ func _refresh_deploy_dungeon_selector() -> void:
 		if not unlocked_fields.is_empty():
 			GlobalData.selected_field_dungeon_id = str(unlocked_fields[0].get("id", ""))
 
+	var saved_active_dungeon: Dictionary = GlobalData.field_dungeon_state.get("active_field_dungeon", {}) if typeof(GlobalData.field_dungeon_state) == TYPE_DICTIONARY else {}
+	var saved_dungeon_id: String = str(saved_active_dungeon.get("id", "")).strip_edges()
+	var saved_dungeon_name: String = str(saved_active_dungeon.get("name", saved_dungeon_id))
+
 	var cur_stage: int = TimeManager.get_event_stage() if TimeManager != null else 1
 	for d in all_fields:
 		var did: String = str(d.get("id", ""))
@@ -5581,6 +6095,7 @@ func _refresh_deploy_dungeon_selector() -> void:
 		var d_bonus: float = float(d.get("difficulty_bonus", 0.0))
 		var is_unlocked: bool = unlocked_ids.has(did)
 		var is_sel: bool = is_unlocked and (did == GlobalData.selected_field_dungeon_id)
+		var is_in_progress: bool = (not saved_dungeon_id.is_empty()) and (did == saved_dungeon_id)
 		var eff_m: float = GlobalData.get_effective_difficulty_mult(d_bonus)
 		var rew_m: float = maxf(1.0, GlobalData.get_calendar_difficulty_mult(d_bonus))
 		var gw: int = int(d.get("grid_width", 19))
@@ -5621,7 +6136,8 @@ func _refresh_deploy_dungeon_selector() -> void:
 		title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		title_lbl.add_theme_font_size_override("font_size", 12)
 		var prefix: String = "✔ " if is_sel else ("🔒 " if not is_unlocked else "")
-		title_lbl.text = "%s%s" % [prefix, dname]
+		var prog_tag: String = " [진행 중]" if is_in_progress else ""
+		title_lbl.text = "%s%s%s" % [prefix, dname, prog_tag]
 		title_lbl.modulate = Color(1.0, 0.92, 0.52) if is_sel else (Color(0.92, 0.95, 1.0) if is_unlocked else Color(0.55, 0.58, 0.65))
 		top_hb.add_child(title_lbl)
 
@@ -5658,6 +6174,21 @@ func _refresh_deploy_dungeon_selector() -> void:
 		GlobalData.bind_inspect_interaction(card, inspect_d_cb, primary_cb)
 		_deploy_dungeon_hbox.add_child(card)
 
+	if _deploy_dungeon_warn_label != null:
+		if not saved_dungeon_id.is_empty() and saved_dungeon_id != GlobalData.selected_field_dungeon_id:
+			var sel_tpl: Dictionary = DataManager.get_dungeon(GlobalData.selected_field_dungeon_id)
+			var sel_name: String = str(sel_tpl.get("name", GlobalData.selected_field_dungeon_id))
+			_deploy_dungeon_warn_label.text = "⚠ 기존 탐사 기록 [%s]이 남아 있습니다. [%s]으로 출정하면 기존 맵 진행도가 초기화되고 새 던전이 생성됩니다." % [saved_dungeon_name, sel_name]
+			_deploy_dungeon_warn_label.visible = true
+		elif not saved_dungeon_id.is_empty():
+			_deploy_dungeon_warn_label.text = "ℹ 진행 중인 [%s] 탐사 기록이 이어서 복원됩니다." % saved_dungeon_name
+			_deploy_dungeon_warn_label.modulate = Color(0.62, 0.88, 1.0)
+			_deploy_dungeon_warn_label.visible = true
+		else:
+			_deploy_dungeon_warn_label.visible = false
+		if not saved_dungeon_id.is_empty() and saved_dungeon_id != GlobalData.selected_field_dungeon_id:
+			_deploy_dungeon_warn_label.modulate = Color(1.0, 0.72, 0.36)
+
 
 func _open_dungeon_deploy_popup() -> void:
 	dungeon_deploy_overlay.visible = true
@@ -5671,11 +6202,14 @@ func _close_dungeon_deploy_popup() -> void:
 func _refresh_dungeon_deploy_popup() -> void:
 	_refresh_deploy_dungeon_selector()
 	var cur_idx: int = GlobalData.selected_party_index
+	var max_cost: int = GlobalData.get_max_deploy_cost()
 	for i in range(_deploy_preset_buttons.size()):
 		var b: Button = _deploy_preset_buttons[i]
 		var dep_cnt: int = GlobalData.get_deployable_party_heroes(i).size()
 		var tot_cnt: int = GlobalData.get_preset_slots_list(i).size()
-		b.text = "%d번 파티 (%d/%d명)" % [i + 1, dep_cnt, tot_cnt]
+		var p_cost: int = GlobalData.get_party_deploy_cost(i)
+		var p_lbl: String = "%d군" % (i + 1) if i < GlobalData.RESERVE_PARTY_SLOTS else "%d번" % (i + 1)
+		b.text = "%s (%d/%d명 · C%d)" % [p_lbl, dep_cnt, tot_cnt, p_cost]
 		b.modulate = Color(0.55, 0.92, 1.0) if i == cur_idx else Color.WHITE
 
 	GlobalData.clear_children(deploy_members_vbox)
@@ -5731,7 +6265,7 @@ func _refresh_dungeon_deploy_popup() -> void:
 			var info_lbl := Label.new()
 			info_lbl.custom_minimum_size = Vector2(180, 0)
 			info_lbl.add_theme_font_size_override("font_size", 13)
-			info_lbl.text = "[%s %d행]\n%s" % [rank_labels[rank], row + 1, str(hero.get("sub_class", hero.get("job_class", "")))]
+			info_lbl.text = "[%s %d행 · 코스트 %d]\n%s" % [rank_labels[rank], row + 1, GlobalData.get_hero_deploy_cost(hero), str(hero.get("sub_class", hero.get("job_class", "")))]
 			hb.add_child(info_lbl)
 
 			var hp_bar := ProgressBar.new()
@@ -5772,6 +6306,9 @@ func _refresh_dungeon_deploy_popup() -> void:
 
 			deploy_members_vbox.add_child(card)
 
+	var cur_cost: int = GlobalData.get_party_deploy_cost(cur_idx)
+	var over_cost: bool = cur_cost > max_cost
+	var res_b_dep: Dictionary = GlobalData.calculate_reserve_party_benefits()
 	if deployable_cnt <= 0:
 		if not GlobalData.has_any_deployable_hero():
 			deploy_summary_label.text = "⚠ 출정 가능한 영웅이 전원 중상/탈진 상태입니다! 아래 [출정 생략 · 영지 휴식]으로 야간 정산 시 전원 중상 완치 및 HP +35% 회복을 진행할 수 있습니다."
@@ -5780,8 +6317,20 @@ func _refresh_dungeon_deploy_popup() -> void:
 		deploy_summary_label.modulate = Color(1.0, 0.50, 0.45)
 		deploy_confirm_button.disabled = true
 		AssetManager.style_cta_button(deploy_skip_rest_button, "emerald", 8)
+	elif over_cost:
+		deploy_summary_label.text = "⚠ 지휘 코스트 초과 (%d / %d)! 정예 영웅 보급·지휘 한도를 초과해 출정할 수 없습니다. 파티 편성을 조정하거나 [연구소 → 전술 지휘 체계 확장] 연구를 완료하세요." % [cur_cost, max_cost]
+		deploy_summary_label.modulate = Color(1.0, 0.46, 0.42)
+		deploy_confirm_button.disabled = true
+		AssetManager.style_cta_button(deploy_skip_rest_button, "slate", 7)
 	else:
-		deploy_summary_label.text = "선택된 파티: %d번 파티 — 출정 가능 %d명 / 편성 %d명" % [cur_idx + 1, deployable_cnt, entries.size()]
+		deploy_summary_label.text = "선택된 파티: %d번 파티 — 출정 가능 %d/%d명  |  지휘 코스트 %d/%d\n%s" % [
+			cur_idx + 1,
+			deployable_cnt,
+			entries.size(),
+			cur_cost,
+			max_cost,
+			str(res_b_dep.get("summary_text", "")),
+		]
 		deploy_summary_label.modulate = Color(0.65, 0.95, 0.75)
 		deploy_confirm_button.disabled = false
 		AssetManager.style_cta_button(deploy_skip_rest_button, "slate", 7)
@@ -5790,6 +6339,34 @@ func _refresh_dungeon_deploy_popup() -> void:
 func _on_deploy_confirm_pressed() -> void:
 	if GlobalData.get_deployable_party_heroes(GlobalData.selected_party_index).is_empty():
 		return
+	if not GlobalData.is_party_within_deploy_cost(GlobalData.selected_party_index):
+		_refresh_dungeon_deploy_popup()
+		return
+	var saved_active: Dictionary = GlobalData.field_dungeon_state.get("active_field_dungeon", {}) if typeof(GlobalData.field_dungeon_state) == TYPE_DICTIONARY else {}
+	var saved_id: String = str(saved_active.get("id", "")).strip_edges()
+	var selected_id: String = GlobalData.selected_field_dungeon_id.strip_edges()
+	if not saved_id.is_empty() and not selected_id.is_empty() and saved_id != selected_id:
+		var saved_name: String = str(saved_active.get("name", saved_id))
+		var sel_tpl: Dictionary = DataManager.get_dungeon(selected_id)
+		var sel_name: String = str(sel_tpl.get("name", selected_id))
+		if _deploy_dungeon_switch_dialog != null:
+			_deploy_dungeon_switch_dialog.dialog_text = (
+				"현재 탐사 중인 [%s] 외곽 던전의 진행 기록이 남아 있습니다.\n\n"
+				+ "새로 선택한 [%s] 던전으로 출정하면 기존 맵 탐사 기록이 초기화되고\n"
+				+ "새 던전이 생성됩니다. 계속하시겠습니까?"
+			) % [saved_name, sel_name]
+			_deploy_dungeon_switch_dialog.popup_centered()
+			return
+		GlobalData.clear_field_dungeon_state()
+	_execute_deploy_confirm()
+
+
+func _on_deploy_dungeon_switch_confirmed() -> void:
+	GlobalData.clear_field_dungeon_state()
+	_execute_deploy_confirm()
+
+
+func _execute_deploy_confirm() -> void:
 	_close_dungeon_deploy_popup()
 	ready_for_next_phase.emit()
 	if GlobalData.current_phase == GlobalData.GamePhase.TOWN:
@@ -5900,7 +6477,10 @@ func _build_training_facility_tab() -> void:
 	right_vb.add_child(mentor_hdr)
 
 	var sc := ScrollContainer.new()
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = false
 	right_vb.add_child(sc)
 	_mentor_skills_vbox = VBoxContainer.new()
 	_mentor_skills_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5967,7 +6547,7 @@ func _refresh_training_facility_ui() -> void:
 	var tr_rarity: String = DataManager.normalize_rarity(trainee.get("rarity", "N"))
 	var tr_lv: int = int(trainee.get("level", 1))
 	var tr_sub: String = str(trainee.get("sub_class", trainee.get("job_class", "")))
-	_trainee_header_label.text = "[%s · Lv.%d] %s (%s) — 영지 AP %d/%d" % [tr_rarity, tr_lv, str(trainee.get("name", "")), tr_sub, GlobalData.town_ap, GlobalData.MAX_TOWN_AP]
+	_trainee_header_label.text = "[%s · Lv.%d] %s (%s) — 영지 AP %d/%d" % [tr_rarity, tr_lv, str(trainee.get("name", "")), tr_sub, GlobalData.town_ap, GlobalData.get_daily_max_town_ap()]
 	if _trainee_apt_label != null:
 		_trainee_apt_label.text = "현재 적성치: %s  (레벨업·승급으로 적성치 상승!)" % GlobalData.format_hero_aptitudes_summary(trainee)
 	_trainee_s1_label.text = "🔒 " + _format_skill_line("액티브 1 (고정 · 변경불가)", str(trainee.get("skill_id", "")), str(trainee.get("skill_description", "")))
@@ -5985,7 +6565,7 @@ func _refresh_training_facility_ui() -> void:
 		_trainee_s2_label.modulate = Color(1.0, 0.72, 0.42)
 
 	var train_cost: Dictionary = _get_train_cost(trainee)
-	var can_tr: bool = not GlobalData.is_hero_critically_injured(trainee) and GlobalData.can_train_today() and GlobalData.can_spend_town_ap(1) and GlobalData.can_afford(train_cost)
+	var can_tr: bool = (not GlobalData.is_hero_critically_injured(trainee)) and GlobalData.can_train_today() and GlobalData.can_spend_town_ap(1) and GlobalData.can_afford(train_cost)
 	_training_levelup_btn.text = "기초 훈련 Lv.%d→%d [AP 1]\n(식량 %d, 골드 %d)" % [tr_lv, tr_lv + 1, int(train_cost["food"]), int(train_cost["gold"])]
 	_training_levelup_btn.disabled = not can_tr
 

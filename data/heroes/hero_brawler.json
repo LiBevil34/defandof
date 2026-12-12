@@ -16,6 +16,7 @@
 	"crit_rate": 0.2,
 	"def": 10.0,
 	"defense_zone": "성벽밖",
+	"deploy_cost": 2,
 	"dmg_bonus": 0.1,
 	"element": "WIND",
 	"final_dmg_mult": 1.0,
@@ -27,6 +28,10 @@
 	"max_hp": 60.0,
 	"max_mana": 90,
 	"name": "질풍 무투가",
+	"obtain_type": [
+		"GACHA",
+		"TAVERN_COMMON"
+	],
 	"race": "beastkin",
 	"offense_rank": "전열",
 	"passive_skill_id": "skill_passive_tactical_banner",

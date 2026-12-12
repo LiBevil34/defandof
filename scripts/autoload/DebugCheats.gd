@@ -97,7 +97,7 @@ func _build_cheat_ui() -> void:
 	_cmd_input = LineEdit.new()
 	_cmd_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cmd_input.custom_minimum_size = Vector2(0, 38)
-	_cmd_input.placeholder_text = "치트코드 입력 (예: gold 500 | res 200 | heal | research | story_heroes | next_def | help)"
+	_cmd_input.placeholder_text = "치트코드 입력 (예: gacha_cur 1500 | shards 200 | rogue_d120 | gold 500 | next_def | help)"
 	_cmd_input.text_submitted.connect(_on_cmd_submitted)
 	cmd_hbox.add_child(_cmd_input)
 
@@ -113,11 +113,19 @@ func _build_cheat_ui() -> void:
 	btn_title.text = "원클릭 순간 수치 조정 치트:"
 	root_vbox.add_child(btn_title)
 
+	var grid_scroll := ScrollContainer.new()
+	grid_scroll.custom_minimum_size = Vector2(0, 228)
+	grid_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	grid_scroll.follow_focus = false
+	root_vbox.add_child(grid_scroll)
+
 	var grid := GridContainer.new()
 	grid.columns = 4
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
-	root_vbox.add_child(grid)
+	grid_scroll.add_child(grid)
 
 	var quick_defs: Array[Array] = [
 		["골드 +500", "gold 500"],
@@ -136,8 +144,12 @@ func _build_cheat_ui() -> void:
 		["전체 네임드 영입", "all_heroes"],
 		["다음 디펜스 데이로", "next_def"],
 		["날짜 +1일 진행", "day 1"],
-		["현재 던전 형태 및 시야/매복 디버그 확인", "dungeon_info"],
+		["💎 소환석 +1500", "gacha_cur 1500"],
+		["🧩 영웅 조각 +200", "shards 200"],
+		["★ 로그라이크 D-120 점프", "rogue_d120"],
 		["던전 전체 안개 해제 토글", "reveal_map"],
+		["현재 던전 맵 강제 재생성", "regen_map"],
+		["현재 던전 형태 및 시야/매복 디버그 확인", "dungeon_info"],
 		["도움말 (help)", "help"],
 	]
 	for entry in quick_defs:
@@ -208,7 +220,11 @@ func execute_cheat_command(raw_text: String) -> String:
 				+ "  season <spring|summer|autumn|winter> : 계절 즉시 변경\n"
 				+ "  phase <mgmt|town|dungeon|defense|settle> : 페이즈 즉시 전환\n"
 				+ "  dungeon_info : 현재 던전 형태·진입방향·시야/매복 상태 확인\n"
-				+ "  reveal_map : 현재 던전 전체 안개 일시 해제 토글"
+				+ "  reveal_map : 현재 던전 전체 안개 일시 해제 토글\n"
+				+ "  regen_map : 현재 외곽 던전 맵 강제 재생성 (디버그 전용)\n"
+				+ "  gacha_cur [N=1500] / shards [N=200] : 계정 소환석 / 영웅 조각 지급\n"
+				+ "  rogue_d120 : 1년차 겨울 30일(D-Day 120일) 최종 보스 디펜스로 즉시 점프\n"
+				+ "  account_reset : 계정 영구 데이터(user://account_data.json) 초기값 복원"
 			)
 		"gold":
 			var amt: int = int(arg1) if not arg1.is_empty() else 500
@@ -391,6 +407,50 @@ func execute_cheat_command(raw_text: String) -> String:
 					str(info2.get("entry_label", "")),
 					str(info2.get("grid_size", "")),
 				]
+		"regen_map":
+			var dmap3: Node = _find_dungeon_map_scene()
+			if dmap3 == null:
+				result = "오류: 활성화된 DungeonMapScene을 찾을 수 없습니다."
+			else:
+				dmap3.call("generate_new_map", true)
+				result = "[DEBUG] 현재 외곽 던전 맵을 강제로 새로 생성했습니다."
+		"gacha_cur", "gacha", "currency":
+			if AccountManager == null:
+				result = "오류: AccountManager Autoload를 찾을 수 없습니다."
+			else:
+				var amt: int = int(arg1) if not arg1.is_empty() else 1500
+				AccountManager.add_gacha_currency(amt)
+				result = "계정 소환석 %+d 적용 (현재 💎 %d)" % [amt, AccountManager.gacha_currency]
+		"shards", "shard":
+			if AccountManager == null:
+				result = "오류: AccountManager Autoload를 찾을 수 없습니다."
+			else:
+				var amt: int = int(arg1) if not arg1.is_empty() else 200
+				AccountManager.add_upgrade_shards(amt)
+				result = "계정 영웅 조각 %+d 적용 (현재 🧩 %d)" % [amt, AccountManager.upgrade_shards]
+		"rogue_d120", "d120":
+			GlobalData.set_game_mode(GlobalData.GAME_MODE_ROGUELIKE)
+			GlobalData.roguelike_meta_settled = false
+			GlobalData.victory_achieved = false
+			GlobalData.is_endless_mode = false
+			TimeManager.current_year = 1
+			TimeManager.current_month = 4
+			TimeManager.current_season = TimeManager.Season.WINTER
+			TimeManager.current_day_of_month = 30
+			GlobalData.current_day = 120
+			GlobalData.defense_wave = maxi(GlobalData.defense_wave, 24)
+			GlobalData.day_changed.emit(GlobalData.current_day)
+			TimeManager.season_changed.emit(TimeManager.current_season)
+			TimeManager.date_changed.emit(TimeManager.current_year, TimeManager.current_season, TimeManager.current_day_of_month)
+			GlobalData.set_phase(GlobalData.GamePhase.DEFENSE)
+			TimeManager.time_updated.emit()
+			result = "★ 1년차 로그라이크 D-Day(120일차 겨울 30일) 최종 보스 디펜스로 즉시 점프 완료!"
+		"account_reset":
+			if AccountManager == null:
+				result = "오류: AccountManager Autoload를 찾을 수 없습니다."
+			else:
+				AccountManager.reset_account_data(true)
+				result = "계정 영구 데이터(user://account_data.json)를 신규 기본값으로 초기화했습니다."
 		_:
 			result = "알 수 없는 치트코드 '%s' (`help` 입력으로 확인)" % cmd
 

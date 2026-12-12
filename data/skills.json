@@ -513,7 +513,7 @@
 					"multiplier": 2.35,
 					"skill_bonus_armor_pen": 0.35,
 					"skill_bonus_crit_rate": 0.25,
-					"target_scope": "AOE_CROSS"
+					"target_scope": "CROSS"
 				},
 				{
 					"duration": 3.0,
@@ -521,7 +521,7 @@
 					"multiplier": 0.25,
 					"skill_bonus_armor_pen": 0.0,
 					"skill_bonus_crit_rate": 0.0,
-					"target_scope": "AOE_CROSS"
+					"target_scope": "CROSS"
 				},
 				{
 					"duration": 3.0,
@@ -1011,12 +1011,12 @@
 		{
 			"cooldown": 0.0,
 			"damage_type": "AP",
-			"description": "대형 광역 내 적들에게 3초간 지속 화상 피해를 입힙니다.",
+			"description": "대형 광역 내 적들에게 3초간 강력한 지속 화상 피해를 입힙니다.",
 			"effects": [
 				{
 					"duration": 3.0,
 					"effect_type": "BURN",
-					"multiplier": 0.55,
+					"multiplier": 0.7,
 					"skill_bonus_armor_pen": 0.0,
 					"skill_bonus_crit_rate": 0.0,
 					"target_scope": "AOE_LARGE"
@@ -1862,12 +1862,12 @@
 		{
 			"cooldown": 0.0,
 			"damage_type": "AP",
-			"description": "주둔 아군의 방어력을 +18% 상승시킵니다.",
+			"description": "주둔 아군의 방어력을 +15% 상승시킵니다.",
 			"effects": [
 				{
-					"duration": 2.0,
+					"duration": 2.5,
 					"effect_type": "BUFF_DEF",
-					"multiplier": 0.18,
+					"multiplier": 0.15,
 					"skill_bonus_armor_pen": 0.0,
 					"skill_bonus_crit_rate": 0.0,
 					"target_scope": "ALL_ALLIES"
@@ -1887,7 +1887,7 @@
 				{
 					"duration": 3.0,
 					"effect_type": "BURN",
-					"multiplier": 0.45,
+					"multiplier": 0.35,
 					"skill_bonus_armor_pen": 0.0,
 					"skill_bonus_crit_rate": 0.0,
 					"target_scope": "AOE_LARGE"
@@ -1910,20 +1910,20 @@
 		{
 			"cooldown": 0.0,
 			"damage_type": "AD",
-			"description": "주둔 아군의 공격력 +22% 및 공격 속도 +15%를 부여합니다.",
+			"description": "주둔 아군의 공격력 +18% 및 공격 속도 +12%를 2.5초간 부여합니다.",
 			"effects": [
 				{
-					"duration": 2.0,
+					"duration": 2.5,
 					"effect_type": "BUFF_ATK",
-					"multiplier": 0.22,
+					"multiplier": 0.18,
 					"skill_bonus_armor_pen": 0.0,
 					"skill_bonus_crit_rate": 0.0,
 					"target_scope": "ALL_ALLIES"
 				},
 				{
-					"duration": 2.0,
+					"duration": 2.5,
 					"effect_type": "BUFF_SPEED",
-					"multiplier": 0.15,
+					"multiplier": 0.12,
 					"skill_bonus_armor_pen": 0.0,
 					"skill_bonus_crit_rate": 0.0,
 					"target_scope": "ALL_ALLIES"
@@ -1933,6 +1933,26 @@
 			"is_passive": false,
 			"mana_cost": 0,
 			"name": "진격 전술 공명",
+			"required_aptitudes": {}
+		},
+		{
+			"cooldown": 0.0,
+			"damage_type": "AP",
+			"description": "전장 전체 적에게 2초간 감전(받는 피해 +10%)을 부여합니다.",
+			"effects": [
+				{
+					"duration": 2.0,
+					"effect_type": "SHOCK",
+					"multiplier": 0.1,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "ALL_ENEMIES"
+				}
+			],
+			"id": "skill_tower_storm_shock",
+			"is_passive": false,
+			"mana_cost": 0,
+			"name": "[타워 효과] 천공 감전 파동",
 			"required_aptitudes": {}
 		},
 		{
@@ -1951,6 +1971,258 @@
 			"is_passive": true,
 			"mana_cost": 0,
 			"name": "마력 순환 (패시브)",
+			"required_aptitudes": {}
+		},
+		{
+			"cooldown": 3.0,
+			"damage_type": "AD",
+			"description": "후열을 기습해 1.35배 물리 피해를 주고 방어 관통과 치명타율 보너스를 얻습니다.",
+			"effects": [
+				{
+					"duration": 0.0,
+					"effect_type": "DAMAGE",
+					"multiplier": 1.35,
+					"skill_bonus_armor_pen": 0.2,
+					"skill_bonus_crit_rate": 0.2,
+					"target_scope": "SINGLE_BACK"
+				}
+			],
+			"id": "skill_enemy_ambush",
+			"is_passive": false,
+			"mana_cost": 0,
+			"name": "심연 기습 돌진",
+			"required_aptitudes": {}
+		},
+		{
+			"cooldown": 3.0,
+			"damage_type": "AP",
+			"description": "아군 가로열에 저주 마력 피해(1.1배)를 주고 2턴간 침묵을 부여합니다.",
+			"effects": [
+				{
+					"duration": 0.0,
+					"effect_type": "DAMAGE",
+					"multiplier": 1.1,
+					"skill_bonus_armor_pen": 0.1,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "ROW"
+				},
+				{
+					"duration": 2.0,
+					"effect_type": "SILENCE",
+					"multiplier": 1.0,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "ROW"
+				}
+			],
+			"id": "skill_enemy_silence",
+			"is_passive": false,
+			"mana_cost": 0,
+			"name": "침묵의 저주 파동",
+			"required_aptitudes": {}
+		},
+		{
+			"cooldown": 4.0,
+			"damage_type": "AP",
+			"description": "전장에 화염 지옥을 불러 아군 전체에 1.35배 마법 피해와 3턴 화상을 입힙니다.",
+			"effects": [
+				{
+					"duration": 0.0,
+					"effect_type": "DAMAGE",
+					"multiplier": 1.35,
+					"skill_bonus_armor_pen": 0.15,
+					"skill_bonus_crit_rate": 0.1,
+					"target_scope": "ALL_ENEMIES"
+				},
+				{
+					"duration": 3.0,
+					"effect_type": "BURN",
+					"multiplier": 0.25,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "ALL_ENEMIES"
+				}
+			],
+			"id": "skill_enemy_inferno",
+			"is_passive": false,
+			"mana_cost": 0,
+			"name": "홍련 지옥불",
+			"required_aptitudes": {}
+		},
+		{
+			"cooldown": 0.0,
+			"damage_type": "AD",
+			"description": "[기데온 고유 패시브] 전투 시작 시 자신에게 공격력 1.6배 보호막과 방어력 +25%를 부여합니다.",
+			"effects": [
+				{
+					"duration": 99.0,
+					"effect_type": "SHIELD",
+					"multiplier": 1.6,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "SELF"
+				},
+				{
+					"duration": 99.0,
+					"effect_type": "BUFF_DEF",
+					"multiplier": 0.25,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "SELF"
+				}
+			],
+			"id": "skill_passive_gideon_bulwark",
+			"is_passive": true,
+			"mana_cost": 0,
+			"name": "[고유] 불굴의 성벽",
+			"required_aptitudes": {}
+		},
+		{
+			"cooldown": 0.0,
+			"damage_type": "AP",
+			"description": "[세라피나 고유 패시브] 전투 시작 시 아군 전체에 보호막(0.8배)과 방어력 +14% 가호를 부여합니다.",
+			"effects": [
+				{
+					"duration": 99.0,
+					"effect_type": "SHIELD",
+					"multiplier": 0.8,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "ALL_ALLIES"
+				},
+				{
+					"duration": 99.0,
+					"effect_type": "BUFF_DEF",
+					"multiplier": 0.14,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "ALL_ALLIES"
+				}
+			],
+			"id": "skill_passive_seraphina_vow",
+			"is_passive": true,
+			"mana_cost": 0,
+			"name": "[고유] 여명의 가호",
+			"required_aptitudes": {}
+		},
+		{
+			"cooldown": 0.0,
+			"damage_type": "AD",
+			"description": "[벨라 고유 패시브] 던전 매복 위험을 사전 감지(DANGER_SENSE)하고 전투 시 치명타 피해 +25%, 방어 관통 +15%를 얻습니다.",
+			"effects": [
+				{
+					"duration": 99.0,
+					"effect_type": "DANGER_SENSE",
+					"multiplier": 1.0,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "SELF"
+				},
+				{
+					"duration": 99.0,
+					"effect_type": "BUFF_CRIT_DMG",
+					"multiplier": 0.25,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "SELF"
+				},
+				{
+					"duration": 99.0,
+					"effect_type": "BUFF_ARMOR_PEN",
+					"multiplier": 0.15,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "SELF"
+				}
+			],
+			"id": "skill_passive_vela_shadowmark",
+			"is_passive": true,
+			"mana_cost": 0,
+			"name": "[고유] 암영의 표식",
+			"required_aptitudes": {}
+		},
+		{
+			"cooldown": 0.0,
+			"damage_type": "AD",
+			"description": "벨라가 전용 쌍단검을 장비하면 전투 시작 시 치명타 확률 +18%, 속도 +20%가 적용됩니다.",
+			"effects": [
+				{
+					"duration": 99.0,
+					"effect_type": "BUFF_CRIT_RATE",
+					"multiplier": 0.18,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "SELF"
+				},
+				{
+					"duration": 99.0,
+					"effect_type": "BUFF_SPEED",
+					"multiplier": 0.2,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "SELF"
+				}
+			],
+			"id": "skill_res_vela_eclipse",
+			"is_passive": true,
+			"mana_cost": 0,
+			"name": "[전용 공명] 월식의 그림자",
+			"required_aptitudes": {}
+		},
+		{
+			"cooldown": 0.0,
+			"damage_type": "AP",
+			"description": "[실비아 고유 패시브] 전투 시작 시 아군 전체의 마나 재생을 +4, 최종 피해를 +12% 증폭시킵니다.",
+			"effects": [
+				{
+					"duration": 99.0,
+					"effect_type": "BUFF_MANA_REGEN",
+					"multiplier": 4.0,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "ALL_ALLIES"
+				},
+				{
+					"duration": 99.0,
+					"effect_type": "BUFF_FINAL_DMG",
+					"multiplier": 0.12,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "ALL_ALLIES"
+				}
+			],
+			"id": "skill_passive_silvia_catalyst",
+			"is_passive": true,
+			"mana_cost": 0,
+			"name": "[고유] 현자의 촉매",
+			"required_aptitudes": {}
+		},
+		{
+			"cooldown": 0.0,
+			"damage_type": "AP",
+			"description": "실비아가 전용 증류병을 들면 전투 시작 시 아군 전체 공격력 +15%, 치명타율 +15%가 적용됩니다.",
+			"effects": [
+				{
+					"duration": 99.0,
+					"effect_type": "BUFF_ATK",
+					"multiplier": 0.15,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "ALL_ALLIES"
+				},
+				{
+					"duration": 99.0,
+					"effect_type": "BUFF_CRIT_RATE",
+					"multiplier": 0.15,
+					"skill_bonus_armor_pen": 0.0,
+					"skill_bonus_crit_rate": 0.0,
+					"target_scope": "ALL_ALLIES"
+				}
+			],
+			"id": "skill_res_silvia_alembic",
+			"is_passive": true,
+			"mana_cost": 0,
+			"name": "[전용 공명] 현자의 연성",
 			"required_aptitudes": {}
 		}
 	],

@@ -256,6 +256,7 @@ var _selected_tower_id: String = ""
 var _selected_item_id: String = ""
 var _selected_research_id: String = ""
 var _selected_story_path: String = ""
+var _selected_race_id: String = ""
 var _editing_effects: Array[Dictionary] = []
 var _selected_effect_idx: int = -1
 const STORY_OVERLAY_SCRIPT := preload("res://scripts/ui/StoryPlayerOverlay.gd")
@@ -275,14 +276,18 @@ var _search_edits: Dictionary = {} # list_key -> LineEdit
 var _list_title_labels: Dictionary = {} # list_key -> {label, base}
 
 var hero_class_group_option: OptionButton = null
+var hero_race_option: OptionButton = null
+var hero_race_preview_label: Label = null
 var hero_passive_option: OptionButton = null
 var hero_lock_temp_check: CheckBox = null
 var _hero_fixed_temp_checks: Dictionary = {} # temp_id -> CheckBox
+var _hero_obtain_type_checks: Dictionary = {} # obtain_type -> CheckBox
 var hero_portrait_path_edit: LineEdit = null
 var hero_portrait_preview: TextureRect = null
 var hero_ap_spin: SpinBox = null
 var hero_max_mana_spin: SpinBox = null
 var hero_mana_regen_spin: SpinBox = null
+var hero_deploy_cost_spin: SpinBox = null
 var hero_basic_type_option: OptionButton = null
 var _hero_apt_spins: Dictionary = {} # apt_key -> SpinBox
 
@@ -322,6 +327,7 @@ var dun_ev_cost_wood_spin: SpinBox = null
 var dun_ev_cost_stone_spin: SpinBox = null
 var dun_ev_reward_wood_spin: SpinBox = null
 var dun_ev_reward_stone_spin: SpinBox = null
+var dun_ev_reward_fine_food_spin: SpinBox = null
 var dun_ev_reward_pop_spin: SpinBox = null
 var dun_ev_reward_unrest_spin: SpinBox = null
 var dun_ev_reward_atk_bonus_spin: SpinBox = null
@@ -330,6 +336,10 @@ var dun_ev_reward_item_option: OptionButton = null
 var dun_ev_choice_story_option: OptionButton = null
 
 var dungeon_diff_bonus_spin: SpinBox = null
+var dungeon_min_stage_spin: SpinBox = null
+var dungeon_max_stage_spin: SpinBox = null
+var dungeon_feature_tag_edit: LineEdit = null
+var _dungeon_season_checks: Dictionary = {} # season_key -> CheckBox
 
 var enemy_category_option: OptionButton = null
 var enemy_archetype_option: OptionButton = null
@@ -372,12 +382,38 @@ var _res_delete_button: Button = null
 var _story_id_edit: LineEdit = null
 var _story_title_edit: LineEdit = null
 var _story_trigger_type_option: OptionButton = null
+var _story_trigger_phase_option: OptionButton = null
 var _story_trigger_season_option: OptionButton = null
 var _story_trigger_year_spin: SpinBox = null
 var _story_trigger_day_spin: SpinBox = null
+var _story_trigger_wave_spin: SpinBox = null
+var _story_trigger_dungeon_option: OptionButton = null
+var _story_trigger_boss_count_spin: SpinBox = null
+var _story_trigger_hero_option: OptionButton = null
+var _story_require_flag_edit: LineEdit = null
+var _story_priority_spin: SpinBox = null
 var _story_play_once_check: CheckButton = null
+var _story_step_hero_option: OptionButton = null
+var _story_timeline_vbox: VBoxContainer = null
 var _story_status_label: Label = null
 var _story_delete_button: Button = null
+
+# --- 13. 종족 편집기 UI (data/races.json) ---
+var _race_list: ItemList = null
+var _race_id_label: Label = null
+var _race_id_edit: LineEdit = null
+var _race_name_edit: LineEdit = null
+var _race_color_picker: ColorPickerButton = null
+var _race_desc_edit: TextEdit = null
+var _race_pros_edit: LineEdit = null
+var _race_cons_edit: LineEdit = null
+var _race_stat_spins: Dictionary = {} # key -> SpinBox
+var _race_cond_spins: Dictionary = {} # key -> SpinBox
+var _race_resist_burn_spin: SpinBox = null
+var _race_resist_poison_spin: SpinBox = null
+var _race_weight_spins: Dictionary = {} # class_group -> SpinBox
+var _race_status_label: Label = null
+var _race_delete_button: Button = null
 
 
 func _ready() -> void:
@@ -786,6 +822,8 @@ func _populate_equip_reference_options(select_hero_id: String = "", select_passi
 
 func _on_hero_rarity_changed(_index: int) -> void:
 	_update_skill_slots_by_rarity()
+	if hero_deploy_cost_spin != null and _selected_hero_path.is_empty():
+		hero_deploy_cost_spin.value = DataManager.get_default_deploy_cost(_get_selected_rarity())
 
 
 func _get_selected_rarity() -> String:
@@ -900,6 +938,8 @@ func _on_data_reloaded() -> void:
 		_populate_item_dropdown(dun_ev_reward_item_option, _get_selected_dropdown_skill_id(dun_ev_reward_item_option))
 	if _res_prereq_option != null:
 		_populate_research_prereq_options(_get_selected_dropdown_skill_id(_res_prereq_option))
+	if hero_race_option != null:
+		_populate_hero_race_options(_get_selected_hero_race_id())
 	_refresh_lists()
 
 
@@ -922,6 +962,7 @@ func _build_dynamic_hierarchy_and_enemy_controls() -> void:
 	if tab_ctrl is TabContainer:
 		_build_research_tab(tab_ctrl as TabContainer)
 		_build_story_tab(tab_ctrl as TabContainer)
+		_build_race_tab(tab_ctrl as TabContainer)
 
 	_attach_all_search_bars()
 	_story_preview_overlay = STORY_OVERLAY_SCRIPT.new()
@@ -930,6 +971,18 @@ func _build_dynamic_hierarchy_and_enemy_controls() -> void:
 
 func _polish_editor_layout() -> void:
 	AssetManager.style_cta_button(reload_all_button, "azure", 6)
+	var top_bar: Node = reload_all_button.get_parent()
+	if top_bar is BoxContainer and top_bar.get_node_or_null("ReturnToTitleButton") == null:
+		var title_btn := Button.new()
+		title_btn.name = "ReturnToTitleButton"
+		title_btn.text = "타이틀로 복귀"
+		title_btn.custom_minimum_size = Vector2(132, 34)
+		AssetManager.style_cta_button(title_btn, "gold", 6)
+		title_btn.pressed.connect(func() -> void:
+			GlobalData.hide_detail_popup()
+			get_tree().change_scene_to_file("res://scenes/ui/TitleScene.tscn")
+		)
+		top_bar.add_child(title_btn)
 	var btn_styles: Array[Array] = [
 		[hero_new_button, "slate"], [hero_save_button, "emerald"], [hero_delete_button, "crimson"],
 		[event_new_button, "slate"], [event_save_button, "emerald"], [event_delete_button, "crimson"],
@@ -1012,6 +1065,8 @@ func _attach_all_search_bars() -> void:
 		_attach_search_filter("research", _res_list)
 	if _story_list != null:
 		_attach_search_filter("story", _story_list)
+	if _race_list != null:
+		_attach_search_filter("race", _race_list)
 
 
 func _get_search_query(key: String) -> String:
@@ -1050,6 +1105,80 @@ func _enhance_hero_tab() -> void:
 
 	var form_vbox := hero_skill_edit.get_parent()
 	if form_vbox != null:
+		# 종족(Race) 선택 행 + 종족 패시브 미리보기
+		var race_row := HBoxContainer.new()
+		race_row.add_theme_constant_override("separation", 10)
+		var race_lbl := Label.new()
+		race_lbl.custom_minimum_size = Vector2(130, 0)
+		race_lbl.text = "종족 (Race)"
+		race_row.add_child(race_lbl)
+		hero_race_option = OptionButton.new()
+		hero_race_option.custom_minimum_size = Vector2(160, 0)
+		hero_race_option.item_selected.connect(func(_i: int) -> void: _update_hero_race_preview())
+		race_row.add_child(hero_race_option)
+		hero_race_preview_label = Label.new()
+		hero_race_preview_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hero_race_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hero_race_preview_label.add_theme_font_size_override("font_size", 12)
+		hero_race_preview_label.modulate = Color(0.76, 0.90, 0.98)
+		race_row.add_child(hero_race_preview_label)
+		form_vbox.add_child(race_row)
+		form_vbox.move_child(race_row, hero_skill_edit.get_index())
+		_populate_hero_race_options("human")
+		hero_speed_spin.tooltip_text = "ATB 행동 게이지 속도 (권장 7~14, 종족 보정 후 5~15 클램프)"
+
+		# 출격 코스트 (deploy_cost) 편집 행
+		var deploy_row := HBoxContainer.new()
+		deploy_row.add_theme_constant_override("separation", 10)
+		var deploy_lbl := Label.new()
+		deploy_lbl.custom_minimum_size = Vector2(130, 0)
+		deploy_lbl.text = "출격 코스트 (Cost)"
+		deploy_row.add_child(deploy_lbl)
+		hero_deploy_cost_spin = SpinBox.new()
+		hero_deploy_cost_spin.min_value = 1
+		hero_deploy_cost_spin.max_value = 9
+		hero_deploy_cost_spin.step = 1
+		hero_deploy_cost_spin.value = 1
+		hero_deploy_cost_spin.custom_minimum_size = Vector2(110, 0)
+		hero_deploy_cost_spin.tooltip_text = "공격 페이즈(던전) 출격 시 소모 코스트 (기본 폴백: N=1, R=2, SR=3, SSR=4)"
+		deploy_row.add_child(hero_deploy_cost_spin)
+		var deploy_hint := Label.new()
+		deploy_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		deploy_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		deploy_hint.add_theme_font_size_override("font_size", 12)
+		deploy_hint.modulate = Color(0.76, 0.84, 0.94)
+		deploy_hint.text = "기본 권장값: N=1 · R=2 · SR=3 · SSR=4 (1~9 자유 설정)"
+		deploy_row.add_child(deploy_hint)
+		form_vbox.add_child(deploy_row)
+		form_vbox.move_child(deploy_row, hero_skill_edit.get_index())
+
+		# 영웅 획득 경로 (obtain_type) 체크박스 그룹
+		var obtain_panel := PanelContainer.new()
+		obtain_panel.name = "HeroObtainTypePanel"
+		var ov := VBoxContainer.new()
+		ov.add_theme_constant_override("separation", 4)
+		obtain_panel.add_child(ov)
+		var o_lbl := Label.new()
+		o_lbl.text = "영웅 획득 경로 (obtain_type · 복수 선택 가능, 미선택 시 자동 GACHA):"
+		o_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		o_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ov.add_child(o_lbl)
+		var o_grid := GridContainer.new()
+		o_grid.columns = 2
+		o_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ov.add_child(o_grid)
+		_hero_obtain_type_checks.clear()
+		for ot_key in DataManager.OBTAIN_TYPES:
+			var cb := CheckBox.new()
+			cb.text = str(DataManager.OBTAIN_TYPE_LABELS.get(ot_key, ot_key))
+			cb.tooltip_text = str(DataManager.OBTAIN_TYPE_GUIDE_TEXTS.get(ot_key, ""))
+			cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cb.button_pressed = (ot_key == "GACHA")
+			o_grid.add_child(cb)
+			_hero_obtain_type_checks[ot_key] = cb
+		form_vbox.add_child(obtain_panel)
+		form_vbox.move_child(obtain_panel, hero_skill_edit.get_index())
+
 		var pas_row := HBoxContainer.new()
 		pas_row.add_theme_constant_override("separation", 12)
 		var pas_lbl := Label.new()
@@ -1447,8 +1576,17 @@ func _enhance_equip_tab() -> void:
 			eq_form_vb.move_child(extra_eq, sr2.get_index() + 1)
 
 
+func _find_enclosing_vbox(node: Node) -> VBoxContainer:
+	var cur: Node = node.get_parent() if node != null else null
+	while cur != null:
+		if cur is VBoxContainer:
+			return cur as VBoxContainer
+		cur = cur.get_parent()
+	return null
+
+
 func _enhance_class_tab() -> void:
-	var right_vb := class_battle_fatigue_spin.get_parent().get_parent()
+	var right_vb: VBoxContainer = _find_enclosing_vbox(class_battle_fatigue_spin)
 	if right_vb == null:
 		return
 	var g := GridContainer.new()
@@ -1566,6 +1704,7 @@ func _enhance_dungeon_event_tab() -> void:
 		dun_ev_cost_stone_spin = _make_spin(0, 500, 1, 0)
 		dun_ev_reward_wood_spin = _make_spin(-200, 500, 1, 0)
 		dun_ev_reward_stone_spin = _make_spin(-200, 500, 1, 0)
+		dun_ev_reward_fine_food_spin = _make_spin(0, 20, 1, 0)
 		dun_ev_reward_pop_spin = _make_spin(-10, 20, 1, 0)
 		dun_ev_reward_unrest_spin = _make_spin(-10, 10, 1, 0)
 		dun_ev_reward_atk_bonus_spin = _make_spin(0, 50, 1, 0)
@@ -1578,6 +1717,7 @@ func _enhance_dungeon_event_tab() -> void:
 		_add_labeled_control(extra_g, "비용석재", dun_ev_cost_stone_spin)
 		_add_labeled_control(extra_g, "보상목재", dun_ev_reward_wood_spin)
 		_add_labeled_control(extra_g, "보상석재", dun_ev_reward_stone_spin)
+		_add_labeled_control(extra_g, "고급식량+", dun_ev_reward_fine_food_spin)
 		_add_labeled_control(extra_g, "인구+", dun_ev_reward_pop_spin)
 		_add_labeled_control(extra_g, "반란±", dun_ev_reward_unrest_spin)
 		_add_labeled_control(extra_g, "출정ATK+", dun_ev_reward_atk_bonus_spin)
@@ -1596,6 +1736,37 @@ func _enhance_dungeon_tab() -> void:
 		r2.add_child(lbl)
 		dungeon_diff_bonus_spin = _make_spin(0.0, 2.0, 0.05, 0.0)
 		r2.add_child(dungeon_diff_bonus_spin)
+
+		var d_form_vb := r2.get_parent()
+		if d_form_vb != null:
+			var meta_grid := GridContainer.new()
+			meta_grid.columns = 6
+			meta_grid.add_theme_constant_override("h_separation", 8)
+			dungeon_min_stage_spin = _make_spin(1, 99, 1, 1)
+			dungeon_max_stage_spin = _make_spin(1, 99, 1, 99)
+			dungeon_feature_tag_edit = LineEdit.new()
+			dungeon_feature_tag_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			dungeon_feature_tag_edit.placeholder_text = "예: 정예 전선 · 보상 +10% · 중급 장비"
+			_add_labeled_control(meta_grid, "최소 해금 단계", dungeon_min_stage_spin)
+			_add_labeled_control(meta_grid, "최대 단계", dungeon_max_stage_spin)
+			_add_labeled_control(meta_grid, "특징 태그", dungeon_feature_tag_edit)
+			d_form_vb.add_child(meta_grid)
+			d_form_vb.move_child(meta_grid, r2.get_index() + 1)
+
+			var sea_row := HBoxContainer.new()
+			sea_row.add_theme_constant_override("separation", 10)
+			var sea_lbl := Label.new()
+			sea_lbl.text = "선호 계절:"
+			sea_row.add_child(sea_lbl)
+			_dungeon_season_checks.clear()
+			for sp in [["SPRING", "봄"], ["SUMMER", "여름"], ["AUTUMN", "가을"], ["WINTER", "겨울"]]:
+				var cb := CheckBox.new()
+				cb.text = str(sp[1])
+				cb.button_pressed = true
+				sea_row.add_child(cb)
+				_dungeon_season_checks[str(sp[0])] = cb
+			d_form_vb.add_child(sea_row)
+			d_form_vb.move_child(sea_row, meta_grid.get_index() + 1)
 
 
 func _enhance_enemy_tab() -> void:
@@ -1689,9 +1860,11 @@ func _update_enemy_scale_preview() -> void:
 	var ap0: float = enemy_ap_spin.value if enemy_ap_spin != null else ad0
 	var def0: float = enemy_def_spin.value
 	var parts: PackedStringArray = []
-	for d in [1.0, 1.5, 2.0, 2.5]:
-		parts.append("×%.1f: HP %d / AD %d · AP %d / DEF %d" % [d, maxi(10, roundi(hp0 * d)), maxi(3, roundi(ad0 * d)), maxi(3, roundi(ap0 * d)), roundi(def0 * d)])
-	enemy_scale_preview_label.text = "난이도 상수 비례 스탯 미리보기 (적 레벨 없음) — " + "  |  ".join(parts)
+	for pair in [[0.65, "1일차×0.65"], [1.0, "×1.0"], [1.5, "×1.5"], [2.0, "×2.0"], [2.5, "×2.5"]]:
+		var d: float = float(pair[0])
+		parts.append("%s: HP %d / AD %d·AP %d / DEF %d" % [str(pair[1]), maxi(10, roundi(hp0 * d)), maxi(3, roundi(ad0 * d)), maxi(3, roundi(ap0 * d)), roundi(def0 * d)])
+	enemy_scale_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	enemy_scale_preview_label.text = "난이도 비례 미리보기 (초반 역상수 1~20일 적용, 적 SPD 5~13 ATB는 미적용) — " + "  |  ".join(parts)
 
 
 func _enhance_tower_tab() -> void:
@@ -1748,13 +1921,15 @@ func _update_item_defense_preview() -> void:
 	var itype: String = _get_selected_dropdown_skill_id(item_type_option)
 	var u_c: bool = item_combat_check.button_pressed
 	var u_d: bool = item_dungeon_check.button_pressed
-	var u_def: bool = (itype in ["REPAIR_WALL", "OVERDRIVE_TOWERS"]) or (u_c and not (itype in ["REVIVE_ALLY", "RECOVER_FATIGUE"]))
+	var is_safe_beacon: bool = (itype == "PLACE_SAFE_ZONE")
+	var u_def: bool = (itype in ["REPAIR_WALL", "OVERDRIVE_TOWERS"]) or (u_c and not (itype in ["REVIVE_ALLY", "RECOVER_FATIGUE", "PLACE_SAFE_ZONE"]))
+	var dun_note: String = "가능 (영구 안전지대 설치)" if (u_d and is_safe_beacon) else ("가능" if u_d else "불가")
 	_item_defense_preview_label.text = "적용 범위 미리보기 — 오펜스 전투: %s  |  던전 가방: %s  |  성벽 디펜스: %s" % [
-		"가능" if (u_c and not (itype in ["REPAIR_WALL", "OVERDRIVE_TOWERS"])) else "불가",
-		"가능" if u_d else "불가",
+		"가능" if (u_c and not (itype in ["REPAIR_WALL", "OVERDRIVE_TOWERS", "PLACE_SAFE_ZONE"])) else "불가",
+		dun_note,
 		"가능" if u_def else "불가",
 	]
-	_item_defense_preview_label.modulate = Color(0.58, 0.94, 0.68) if u_def else Color(0.88, 0.82, 0.60)
+	_item_defense_preview_label.modulate = Color(0.46, 0.88, 1.0) if is_safe_beacon else (Color(0.58, 0.94, 0.68) if u_def else Color(0.88, 0.82, 0.60))
 
 
 func _build_research_tab(tab_ctrl: TabContainer) -> void:
@@ -1894,29 +2069,85 @@ func _build_research_tab(tab_ctrl: TabContainer) -> void:
 func _build_story_tab(tab_ctrl: TabContainer) -> void:
 	var story_tab := HBoxContainer.new()
 	story_tab.name = "12. 스토리 스크립트"
-	story_tab.add_theme_constant_override("separation", 14)
+	story_tab.add_theme_constant_override("separation", 12)
 
+	# --- 좌측: 스토리 목록 + 시나리오 타임라인 요약 패널 ---
 	var left_vb := VBoxContainer.new()
-	left_vb.custom_minimum_size = Vector2(320, 0)
-	left_vb.add_theme_constant_override("separation", 8)
+	left_vb.custom_minimum_size = Vector2(330, 0)
+	left_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_vb.add_theme_constant_override("separation", 6)
 	story_tab.add_child(left_vb)
+
 	var l_title := Label.new()
 	l_title.text = "스토리 스크립트 (data/stories/*.json)"
 	left_vb.add_child(l_title)
+
 	_story_list = ItemList.new()
 	_story_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_story_list.size_flags_stretch_ratio = 0.85
 	_story_list.item_selected.connect(_on_story_preview_selected)
 	left_vb.add_child(_story_list)
 
+	# 시나리오 타임라인 요약 패널
+	var tl_panel := PanelContainer.new()
+	tl_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tl_panel.size_flags_stretch_ratio = 1.15
+	tl_panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.94), Color(0.32, 0.44, 0.62, 0.85), 8, 1, 8)
+	)
+	var tl_root := VBoxContainer.new()
+	tl_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl_root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tl_root.add_theme_constant_override("separation", 6)
+	tl_panel.add_child(tl_root)
+
+	var tl_title := Label.new()
+	tl_title.text = "📜 시나리오 타임라인 요약 (발동 시점순 · 합류 영웅 배지)"
+	tl_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tl_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl_title.add_theme_font_size_override("font_size", 12)
+	tl_title.add_theme_color_override("font_color", Color(0.95, 0.86, 0.56))
+	tl_root.add_child(tl_title)
+
+	var tl_scroll := ScrollContainer.new()
+	tl_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tl_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tl_scroll.follow_focus = false
+	tl_root.add_child(tl_scroll)
+
+	_story_timeline_vbox = VBoxContainer.new()
+	_story_timeline_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_story_timeline_vbox.add_theme_constant_override("separation", 6)
+	tl_scroll.add_child(_story_timeline_vbox)
+	left_vb.add_child(tl_panel)
+
+	# --- 우측: 트리거 조건 폼 + 스텝 원클릭 빌더 + JSON 편집기 ---
 	var right_v := VBoxContainer.new()
 	right_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_v.add_theme_constant_override("separation", 8)
+	right_v.add_theme_constant_override("separation", 7)
 	story_tab.add_child(right_v)
 
-	var meta_g := GridContainer.new()
-	meta_g.columns = 6
-	meta_g.add_theme_constant_override("h_separation", 8)
+	# 트리거 조건 및 메타 정보 패널
+	var meta_panel := PanelContainer.new()
+	meta_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	meta_panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.09, 0.11, 0.17, 0.92), Color(0.28, 0.36, 0.50, 0.8), 8, 1, 8)
+	)
+	var meta_vb := VBoxContainer.new()
+	meta_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	meta_vb.add_theme_constant_override("separation", 6)
+	meta_panel.add_child(meta_vb)
+
+	var meta_g1 := GridContainer.new()
+	meta_g1.columns = 4
+	meta_g1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	meta_g1.add_theme_constant_override("h_separation", 8)
+	meta_g1.add_theme_constant_override("v_separation", 4)
 	_story_id_edit = LineEdit.new()
 	_story_id_edit.placeholder_text = "예: story_custom_intro"
 	_story_id_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1924,35 +2155,163 @@ func _build_story_tab(tab_ctrl: TabContainer) -> void:
 	_story_title_edit.placeholder_text = "스토리 제목"
 	_story_title_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_story_trigger_type_option = OptionButton.new()
-	for t in ["MANUAL", "AUTO_DATE", "HERO_JOIN"]:
-		_story_trigger_type_option.add_item(t)
+	_story_trigger_type_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for t_key in DataManager.STORY_TRIGGER_TYPES:
+		var idx: int = _story_trigger_type_option.item_count
+		_story_trigger_type_option.add_item(str(DataManager.STORY_TRIGGER_TYPE_LABELS.get(t_key, t_key)))
+		_story_trigger_type_option.set_item_metadata(idx, t_key)
+	_story_trigger_phase_option = OptionButton.new()
+	_story_trigger_phase_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for ph in ["", "MANAGEMENT", "TOWN", "DUNGEON", "DEFENSE", "SETTLEMENT"]:
+		var pidx: int = _story_trigger_phase_option.item_count
+		_story_trigger_phase_option.add_item("(무관)" if ph.is_empty() else ph)
+		_story_trigger_phase_option.set_item_metadata(pidx, ph)
+	_add_labeled_control(meta_g1, "스토리 ID", _story_id_edit)
+	_add_labeled_control(meta_g1, "제목", _story_title_edit)
+	_add_labeled_control(meta_g1, "트리거", _story_trigger_type_option)
+	_add_labeled_control(meta_g1, "페이즈", _story_trigger_phase_option)
+	meta_vb.add_child(meta_g1)
+
+	var meta_g2 := GridContainer.new()
+	meta_g2.columns = 6
+	meta_g2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	meta_g2.add_theme_constant_override("h_separation", 8)
+	meta_g2.add_theme_constant_override("v_separation", 4)
 	_story_trigger_season_option = OptionButton.new()
+	_story_trigger_season_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for sn in ["", "SPRING", "SUMMER", "AUTUMN", "WINTER"]:
 		_story_trigger_season_option.add_item("(무관)" if sn.is_empty() else sn)
 		_story_trigger_season_option.set_item_metadata(_story_trigger_season_option.item_count - 1, sn)
 	_story_trigger_year_spin = _make_spin(0, 10, 1, 0)
 	_story_trigger_day_spin = _make_spin(0, 30, 1, 0)
+	_add_labeled_control(meta_g2, "계절", _story_trigger_season_option)
+	_add_labeled_control(meta_g2, "연차(0=무관)", _story_trigger_year_spin)
+	_add_labeled_control(meta_g2, "일자(0=무관)", _story_trigger_day_spin)
+	meta_vb.add_child(meta_g2)
+
+	# 확장 트리거 조건 (DEFENSE_WON / BOSS_DEFEATED / HERO_RECRUITED)
+	var meta_g3 := GridContainer.new()
+	meta_g3.columns = 4
+	meta_g3.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	meta_g3.add_theme_constant_override("h_separation", 8)
+	meta_g3.add_theme_constant_override("v_separation", 4)
+	_story_trigger_wave_spin = _make_spin(0, 100, 1, 0)
+	_story_trigger_wave_spin.tooltip_text = "DEFENSE_WON 트리거: 지정 웨이브 승리 시 발동 (0이면 연/계절/일자 조건만 적용)"
+	_story_trigger_boss_count_spin = _make_spin(0, 50, 1, 0)
+	_story_trigger_boss_count_spin.tooltip_text = "BOSS_DEFEATED 트리거: 누적 N번째 보스 격파 직후 발동 (0=무관)"
+	_story_trigger_dungeon_option = OptionButton.new()
+	_story_trigger_dungeon_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_story_trigger_dungeon_option.tooltip_text = "BOSS_DEFEATED 트리거: 특정 던전 보스 격파 시 발동"
+	_story_trigger_hero_option = OptionButton.new()
+	_story_trigger_hero_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_story_trigger_hero_option.tooltip_text = "HERO_RECRUITED 트리거: 지정 영웅이 합류할 때 발동"
+	_add_labeled_control(meta_g3, "방어 웨이브(0=무관)", _story_trigger_wave_spin)
+	_add_labeled_control(meta_g3, "N번째 보스(0=무관)", _story_trigger_boss_count_spin)
+	_add_labeled_control(meta_g3, "대상 던전(보스)", _story_trigger_dungeon_option)
+	_add_labeled_control(meta_g3, "합류 트리거 영웅", _story_trigger_hero_option)
+	meta_vb.add_child(meta_g3)
+
+	# 선행 플래그 / 우선순위 / 1회 재생
+	var flag_hb := HBoxContainer.new()
+	flag_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	flag_hb.add_theme_constant_override("separation", 8)
+	var flag_lbl := Label.new()
+	flag_lbl.text = "선행 플래그 (require_flag):"
+	flag_hb.add_child(flag_lbl)
+	_story_require_flag_edit = LineEdit.new()
+	_story_require_flag_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_story_require_flag_edit.placeholder_text = "예: prologue_focus_defense (비우면 조건 없음)"
+	flag_hb.add_child(_story_require_flag_edit)
+	var prio_lbl := Label.new()
+	prio_lbl.text = "우선순위:"
+	flag_hb.add_child(prio_lbl)
+	_story_priority_spin = _make_spin(-100, 200, 1, 0)
+	flag_hb.add_child(_story_priority_spin)
 	_story_play_once_check = CheckButton.new()
-	_story_play_once_check.text = "1회 재생 (play_once)"
+	_story_play_once_check.text = "1회 재생"
 	_story_play_once_check.button_pressed = true
-	_add_labeled_control(meta_g, "스토리 ID", _story_id_edit)
-	_add_labeled_control(meta_g, "제목", _story_title_edit)
-	_add_labeled_control(meta_g, "트리거", _story_trigger_type_option)
-	_add_labeled_control(meta_g, "계절", _story_trigger_season_option)
-	_add_labeled_control(meta_g, "연차(0=무관)", _story_trigger_year_spin)
-	_add_labeled_control(meta_g, "일자(0=무관)", _story_trigger_day_spin)
-	right_v.add_child(meta_g)
-	right_v.add_child(_story_play_once_check)
+	flag_hb.add_child(_story_play_once_check)
+	meta_vb.add_child(flag_hb)
+
+	right_v.add_child(meta_panel)
+
+	# 원클릭 스텝 삽입 툴바
+	var builder_panel := PanelContainer.new()
+	builder_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	builder_panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.10, 0.12, 0.19, 0.94), Color(0.42, 0.56, 0.78, 0.8), 8, 1, 7)
+	)
+	var builder_vb := VBoxContainer.new()
+	builder_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	builder_vb.add_theme_constant_override("separation", 5)
+	builder_panel.add_child(builder_vb)
+
+	var hero_pick_hb := HBoxContainer.new()
+	hero_pick_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero_pick_hb.add_theme_constant_override("separation", 8)
+	var step_lbl := Label.new()
+	step_lbl.text = "스텝 원클릭 삽입 · 대상 영웅:"
+	step_lbl.add_theme_font_size_override("font_size", 12)
+	hero_pick_hb.add_child(step_lbl)
+	_story_step_hero_option = OptionButton.new()
+	_story_step_hero_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero_pick_hb.add_child(_story_step_hero_option)
+	builder_vb.add_child(hero_pick_hb)
+
+	var insert_flow := HFlowContainer.new()
+	insert_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	insert_flow.add_theme_constant_override("h_separation", 6)
+	insert_flow.add_theme_constant_override("v_separation", 4)
+
+	var b_dlg := Button.new()
+	b_dlg.text = "[+ 대사]"
+	AssetManager.style_cta_button(b_dlg, "azure", 5)
+	b_dlg.pressed.connect(_on_story_insert_step.bind("DIALOGUE"))
+	insert_flow.add_child(b_dlg)
+
+	var b_nar := Button.new()
+	b_nar.text = "[+ 나레이션]"
+	AssetManager.style_cta_button(b_nar, "slate", 5)
+	b_nar.pressed.connect(_on_story_insert_step.bind("NARRATION"))
+	insert_flow.add_child(b_nar)
+
+	var b_ch := Button.new()
+	b_ch.text = "[+ 선택지 분기]"
+	AssetManager.style_cta_button(b_ch, "slate", 5)
+	b_ch.pressed.connect(_on_story_insert_step.bind("CHOICE"))
+	insert_flow.add_child(b_ch)
+
+	var b_rec := Button.new()
+	b_rec.text = "[+ 영웅 합류 EFFECT]"
+	AssetManager.style_cta_button(b_rec, "gold", 5)
+	b_rec.pressed.connect(_on_story_insert_step.bind("RECRUIT_HERO"))
+	insert_flow.add_child(b_rec)
+
+	var b_rew := Button.new()
+	b_rew.text = "[+ 플래그/자원 보상]"
+	AssetManager.style_cta_button(b_rew, "emerald", 5)
+	b_rew.pressed.connect(_on_story_insert_step.bind("REWARD_FLAG"))
+	insert_flow.add_child(b_rew)
+
+	builder_vb.add_child(insert_flow)
+	right_v.add_child(builder_panel)
 
 	var steps_lbl := Label.new()
 	steps_lbl.text = "스토리 steps JSON 배열 편집 후 저장 또는 테스트 재생:"
+	steps_lbl.add_theme_font_size_override("font_size", 12)
 	right_v.add_child(steps_lbl)
+
 	_story_detail_text = TextEdit.new()
 	_story_detail_text.editable = true
+	_story_detail_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_story_detail_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_story_detail_text.custom_minimum_size = Vector2(0, 150)
 	right_v.add_child(_story_detail_text)
 
 	_story_status_label = Label.new()
+	_story_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_story_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_v.add_child(_story_status_label)
 
 	var btn_hb := HBoxContainer.new()
@@ -1980,6 +2339,358 @@ func _build_story_tab(tab_ctrl: TabContainer) -> void:
 	right_v.add_child(btn_hb)
 
 	tab_ctrl.add_child(story_tab)
+	_populate_story_editor_dropdowns()
+	_refresh_story_timeline()
+
+
+func _populate_story_editor_dropdowns(select_dungeon_id: String = "", select_trigger_hero_id: String = "", select_step_hero_id: String = "") -> void:
+	if _story_trigger_dungeon_option != null:
+		var prev_dun: String = select_dungeon_id
+		if prev_dun.is_empty() and _story_trigger_dungeon_option.selected >= 0 and _story_trigger_dungeon_option.item_count > 0:
+			prev_dun = str(_story_trigger_dungeon_option.get_item_metadata(_story_trigger_dungeon_option.selected))
+		_story_trigger_dungeon_option.clear()
+		_story_trigger_dungeon_option.add_item("(던전 무관)")
+		_story_trigger_dungeon_option.set_item_metadata(0, "")
+		var sel_d: int = 0
+		for d in DataManager.dungeons:
+			var did: String = str(d.get("id", ""))
+			var dname: String = str(d.get("name", did))
+			var dtype: String = str(d.get("dungeon_type", "FIELD_GRID"))
+			var idx: int = _story_trigger_dungeon_option.item_count
+			_story_trigger_dungeon_option.add_item("[%s] %s (%s)" % [dtype, dname, did])
+			_story_trigger_dungeon_option.set_item_metadata(idx, did)
+			if not prev_dun.is_empty() and did == prev_dun:
+				sel_d = idx
+		_story_trigger_dungeon_option.select(sel_d)
+
+	if _story_trigger_hero_option != null:
+		var prev_th: String = select_trigger_hero_id
+		if prev_th.is_empty() and _story_trigger_hero_option.selected >= 0 and _story_trigger_hero_option.item_count > 0:
+			prev_th = str(_story_trigger_hero_option.get_item_metadata(_story_trigger_hero_option.selected))
+		_story_trigger_hero_option.clear()
+		_story_trigger_hero_option.add_item("(영웅 무관)")
+		_story_trigger_hero_option.set_item_metadata(0, "")
+		var sel_h: int = 0
+		for h in DataManager.heroes:
+			var hid: String = str(h.get("id", ""))
+			if hid.is_empty() or hid == "hero_test123":
+				continue
+			var r: String = DataManager.normalize_rarity(h.get("rarity", "N"))
+			var st_mark: String = "★" if DataManager.hero_has_obtain_type(h, "STORY") else ""
+			var idx: int = _story_trigger_hero_option.item_count
+			_story_trigger_hero_option.add_item("%s[%s] %s (%s)" % [st_mark, r, str(h.get("name", hid)), hid])
+			_story_trigger_hero_option.set_item_metadata(idx, hid)
+			if not prev_th.is_empty() and hid == prev_th:
+				sel_h = idx
+		_story_trigger_hero_option.select(sel_h)
+
+	if _story_step_hero_option != null:
+		var prev_sh: String = select_step_hero_id
+		if prev_sh.is_empty() and _story_step_hero_option.selected >= 0 and _story_step_hero_option.item_count > 0:
+			prev_sh = str(_story_step_hero_option.get_item_metadata(_story_step_hero_option.selected))
+		_story_step_hero_option.clear()
+		# 스토리 획득 영웅을 상단에 우선 정렬해 원클릭 합류 삽입이 편리하도록 구성
+		var sorted_heroes: Array[Dictionary] = []
+		for h in DataManager.heroes:
+			var hid: String = str(h.get("id", ""))
+			if hid.is_empty() or hid == "hero_test123":
+				continue
+			sorted_heroes.append(h)
+		sorted_heroes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var sa: int = 1 if DataManager.hero_has_obtain_type(a, "STORY") else 0
+			var sb: int = 1 if DataManager.hero_has_obtain_type(b, "STORY") else 0
+			if sa != sb:
+				return sa > sb
+			var na: int = 1 if bool(a.get("is_named", false)) else 0
+			var nb: int = 1 if bool(b.get("is_named", false)) else 0
+			if na != nb:
+				return na > nb
+			return str(a.get("name", "")) < str(b.get("name", ""))
+		)
+		var sel_sh: int = 0
+		for h in sorted_heroes:
+			var hid: String = str(h.get("id", ""))
+			var r: String = DataManager.normalize_rarity(h.get("rarity", "N"))
+			var ot_short: String = DataManager.format_obtain_types_korean(h, false)
+			var idx: int = _story_step_hero_option.item_count
+			_story_step_hero_option.add_item("[%s] %s · %s (%s)" % [r, str(h.get("name", hid)), ot_short, hid])
+			_story_step_hero_option.set_item_metadata(idx, hid)
+			if not prev_sh.is_empty() and hid == prev_sh:
+				sel_sh = idx
+		if _story_step_hero_option.item_count > 0:
+			_story_step_hero_option.select(sel_sh)
+
+
+func _on_story_insert_step(step_kind: String) -> void:
+	if _story_detail_text == null:
+		return
+	var steps_arr: Array = []
+	var raw_txt: String = _story_detail_text.text.strip_edges()
+	if not raw_txt.is_empty():
+		var parsed: Variant = JSON.parse_string(raw_txt)
+		if parsed is Array:
+			steps_arr = parsed
+		elif parsed is Dictionary and parsed.has("steps") and parsed["steps"] is Array:
+			steps_arr = parsed["steps"]
+		else:
+			_set_editor_status(_story_status_label, "오류: 현재 steps JSON 구문이 손상되어 스텝을 삽입할 수 없습니다.", false)
+			return
+
+	var sel_hero_id: String = ""
+	var sel_hero_name: String = "지휘관"
+	if _story_step_hero_option != null and _story_step_hero_option.selected >= 0 and _story_step_hero_option.item_count > 0:
+		sel_hero_id = str(_story_step_hero_option.get_item_metadata(_story_step_hero_option.selected))
+		var htpl: Dictionary = DataManager.get_hero_template(sel_hero_id)
+		if not htpl.is_empty():
+			var h_title: String = str(htpl.get("named_title", "")).strip_edges()
+			sel_hero_name = "%s «%s»" % [str(htpl.get("name", sel_hero_id)), h_title] if not h_title.is_empty() else str(htpl.get("name", sel_hero_id))
+
+	var new_step: Dictionary = {}
+	var status_msg: String = ""
+	match step_kind:
+		"DIALOGUE":
+			new_step = {
+				"type": "DIALOGUE",
+				"speaker": sel_hero_name,
+				"portrait_id": sel_hero_id,
+				"side": "LEFT",
+				"text": "대사를 입력하세요.",
+			}
+			status_msg = "대사(DIALOGUE) 스텝을 추가했습니다."
+		"NARRATION":
+			new_step = {
+				"type": "NARRATION",
+				"bg_key": "town_bg",
+				"text": "상황 나레이션을 입력하세요.",
+			}
+			status_msg = "나레이션(NARRATION) 스텝을 추가했습니다."
+		"CHOICE":
+			new_step = {
+				"type": "CHOICE",
+				"speaker": "지휘관",
+				"portrait_id": sel_hero_id,
+				"side": "LEFT",
+				"text": "선택을 내리십시오.",
+				"options": [
+					{
+						"label": "선택지 A (골드 +30, 플래그 기록)",
+						"deltas": {"gold": 30},
+						"set_flag": "story_choice_a",
+					},
+					{
+						"label": "선택지 B (사기 +5, 플래그 기록)",
+						"deltas": {"morale": 5},
+						"set_flag": "story_choice_b",
+					},
+				],
+			}
+			status_msg = "선택지 분기(CHOICE) 스텝을 추가했습니다."
+		"RECRUIT_HERO":
+			if sel_hero_id.is_empty():
+				_set_editor_status(_story_status_label, "오류: 상단 드롭다운에서 합류시킬 영웅을 먼저 선택하세요.", false)
+				return
+			new_step = {
+				"type": "EFFECT",
+				"recruit_hero_id": sel_hero_id,
+				"deltas": {"morale": 3},
+				"set_flag": "story_recruited_" + sel_hero_id,
+			}
+			status_msg = "★ 영웅 합류 EFFECT 스텝을 추가했습니다 (%s)." % sel_hero_name
+		"REWARD_FLAG":
+			new_step = {
+				"type": "EFFECT",
+				"deltas": {"gold": 40, "materials": 15, "morale": 3},
+				"set_flag": "story_flag_completed",
+			}
+			status_msg = "플래그/자원 보상 EFFECT 스텝을 추가했습니다."
+		_:
+			return
+
+	steps_arr.append(new_step)
+	_story_detail_text.text = JSON.stringify(steps_arr, "\t")
+	_story_detail_text.set_caret_line(maxi(0, _story_detail_text.get_line_count() - 1))
+	_set_editor_status(_story_status_label, status_msg)
+
+
+func _get_story_timeline_sort_key(st: Dictionary) -> Array:
+	var tt: String = str(st.get("trigger_type", "MANUAL"))
+	var type_order: int = 5
+	match tt:
+		"NEW_GAME_START":
+			type_order = 0
+		"DAY_PHASE":
+			type_order = 1
+		"DEFENSE_WON":
+			type_order = 2
+		"BOSS_DEFEATED":
+			type_order = 3
+		"HERO_RECRUITED":
+			type_order = 4
+		_:
+			type_order = 5
+	var season_map: Dictionary = {"": 0, "SPRING": 1, "SUMMER": 2, "AUTUMN": 3, "WINTER": 4}
+	var phase_map: Dictionary = {"": 0, "MANAGEMENT": 1, "TOWN": 2, "DUNGEON": 3, "DEFENSE": 4, "SETTLEMENT": 5}
+	var y: int = int(st.get("trigger_year", 0))
+	var s: int = int(season_map.get(str(st.get("trigger_season", "")), 0))
+	var d: int = int(st.get("trigger_day", 0))
+	var p: int = int(phase_map.get(str(st.get("trigger_phase", "")), 0))
+	var w: int = int(st.get("trigger_wave", 0))
+	var bc: int = int(st.get("trigger_boss_count", 0))
+	var prio: int = -int(st.get("priority", 0))
+	return [type_order, y, s, d, w, bc, p, prio, str(st.get("id", ""))]
+
+
+func _format_story_trigger_summary(st: Dictionary) -> String:
+	var tt: String = str(st.get("trigger_type", "MANUAL"))
+	var season_kr: Dictionary = {"SPRING": "봄", "SUMMER": "여름", "AUTUMN": "가을", "WINTER": "겨울"}
+	var date_parts: PackedStringArray = []
+	var y: int = int(st.get("trigger_year", 0))
+	var s: String = str(st.get("trigger_season", ""))
+	var d: int = int(st.get("trigger_day", 0))
+	var ph: String = str(st.get("trigger_phase", ""))
+	if y > 0:
+		date_parts.append("%d년차" % y)
+	if not s.is_empty():
+		date_parts.append(str(season_kr.get(s, s)))
+	if d > 0:
+		date_parts.append("%d일" % d)
+	if not ph.is_empty():
+		date_parts.append(ph)
+	var date_str: String = " ".join(date_parts)
+
+	match tt:
+		"NEW_GAME_START":
+			return "▶ 새 게임 시작" + (" (%s)" % date_str if not date_str.is_empty() else "")
+		"DAY_PHASE":
+			return "📅 %s" % (date_str if not date_str.is_empty() else "날짜·페이즈 조건")
+		"DEFENSE_WON":
+			var w: int = int(st.get("trigger_wave", 0))
+			var w_txt: String = "Wave %d 승리" % w if w > 0 else "방어전 승리"
+			return "🛡 %s%s" % [w_txt, (" · " + date_str) if not date_str.is_empty() else ""]
+		"BOSS_DEFEATED":
+			var parts: PackedStringArray = []
+			var bc: int = int(st.get("trigger_boss_count", 0))
+			var did: String = str(st.get("trigger_dungeon_id", ""))
+			if bc > 0:
+				parts.append("%d번째 보스" % bc)
+			if not did.is_empty():
+				var d_tpl: Dictionary = DataManager.get_dungeon(did)
+				parts.append(str(d_tpl.get("name", did)) if not d_tpl.is_empty() else did)
+			if parts.is_empty():
+				parts.append("던전 보스 격파")
+			return "⚔ 보스 격파 (%s)" % " · ".join(parts)
+		"HERO_RECRUITED":
+			var hid: String = str(st.get("trigger_hero_id", ""))
+			var htpl: Dictionary = DataManager.get_hero_template(hid)
+			var hname: String = str(htpl.get("name", hid)) if not htpl.is_empty() else (hid if not hid.is_empty() else "영웅")
+			return "🤝 영웅 합류 시 (%s)" % hname
+		_:
+			return "📌 수동 호출 (MANUAL)"
+
+
+func _refresh_story_timeline() -> void:
+	if _story_timeline_vbox == null:
+		return
+	GlobalData.clear_children(_story_timeline_vbox)
+	if DataManager.stories.is_empty():
+		var empty_lbl := Label.new()
+		empty_lbl.text = "등록된 스토리 스크립트가 없습니다."
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		empty_lbl.modulate = Color(0.65, 0.70, 0.78)
+		_story_timeline_vbox.add_child(empty_lbl)
+		return
+
+	var sorted_stories: Array[Dictionary] = DataManager.stories.duplicate()
+	sorted_stories.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ka: Array = _get_story_timeline_sort_key(a)
+		var kb: Array = _get_story_timeline_sort_key(b)
+		for i in range(mini(ka.size(), kb.size())):
+			if ka[i] != kb[i]:
+				return ka[i] < kb[i]
+		return false
+	)
+
+	for st in sorted_stories:
+		var spath: String = str(st.get("_file_path", ""))
+		var is_sel: bool = (not _selected_story_path.is_empty() and spath == _selected_story_path)
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		card.add_theme_stylebox_override(
+			"panel",
+			AssetManager.make_panel_style(
+				Color(0.15, 0.21, 0.33, 0.96) if is_sel else Color(0.10, 0.12, 0.19, 0.92),
+				Color(0.95, 0.80, 0.38, 0.95) if is_sel else Color(0.28, 0.35, 0.48, 0.75),
+				6,
+				2 if is_sel else 1,
+				7
+			)
+		)
+
+		var cv := VBoxContainer.new()
+		cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cv.add_theme_constant_override("separation", 3)
+		card.add_child(cv)
+
+		var trig_lbl := Label.new()
+		trig_lbl.text = _format_story_trigger_summary(st)
+		trig_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		trig_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		trig_lbl.add_theme_font_size_override("font_size", 11)
+		trig_lbl.add_theme_color_override("font_color", Color(0.62, 0.86, 1.0))
+		cv.add_child(trig_lbl)
+
+		var title_btn := Button.new()
+		title_btn.flat = true
+		title_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		title_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title_btn.add_theme_font_size_override("font_size", 12)
+		title_btn.text = "%s (%d스텝)" % [str(st.get("title", st.get("id", ""))), (st.get("steps", []) as Array).size()]
+		title_btn.pressed.connect(_select_story_by_path.bind(spath))
+		cv.add_child(title_btn)
+
+		var req_flag: String = str(st.get("require_flag", "")).strip_edges()
+		if not req_flag.is_empty():
+			var fl_lbl := Label.new()
+			fl_lbl.text = "🔑 선행 플래그: %s" % req_flag
+			fl_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			fl_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			fl_lbl.add_theme_font_size_override("font_size", 10)
+			fl_lbl.add_theme_color_override("font_color", Color(0.82, 0.72, 0.98))
+			cv.add_child(fl_lbl)
+
+		var recruit_ids: Array[String] = DataManager.extract_story_recruit_hero_ids(st)
+		if not recruit_ids.is_empty():
+			var badge_parts: PackedStringArray = []
+			for rid in recruit_ids:
+				var htpl: Dictionary = DataManager.get_hero_template(rid)
+				if not htpl.is_empty():
+					badge_parts.append("★합류:[%s] %s" % [DataManager.normalize_rarity(htpl.get("rarity", "R")), str(htpl.get("name", rid))])
+				else:
+					badge_parts.append("★합류:%s" % rid)
+			var rec_lbl := Label.new()
+			rec_lbl.text = "  ".join(badge_parts)
+			rec_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			rec_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rec_lbl.add_theme_font_size_override("font_size", 11)
+			rec_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.42))
+			cv.add_child(rec_lbl)
+
+		_story_timeline_vbox.add_child(card)
+
+
+func _select_story_by_path(target_path: String) -> void:
+	var st: Dictionary = _find_entry_by_key(DataManager.stories, "_file_path", target_path)
+	if st.is_empty():
+		return
+	if _story_list != null:
+		for i in range(_story_list.item_count):
+			if str(_story_list.get_item_metadata(i)) == target_path:
+				_story_list.select(i)
+				break
+	_load_story_into_form(st)
 
 
 func _populate_story_dropdown(opt: OptionButton, select_story_id: String = "") -> void:
@@ -2055,29 +2766,44 @@ func _on_story_preview_selected(index: int) -> void:
 	var st: Dictionary = _find_entry_by_key(DataManager.stories, "_file_path", target_path)
 	if st.is_empty():
 		return
-	_selected_story_path = str(st.get("_file_path", target_path))
+	_load_story_into_form(st)
+
+
+func _load_story_into_form(st: Dictionary) -> void:
+	_selected_story_path = str(st.get("_file_path", ""))
 	if _story_id_edit != null:
 		_story_id_edit.text = str(st.get("id", ""))
 	if _story_title_edit != null:
 		_story_title_edit.text = str(st.get("title", ""))
 	if _story_trigger_type_option != null:
-		var tt: String = str(st.get("trigger_type", "MANUAL"))
-		for i in range(_story_trigger_type_option.item_count):
-			if _story_trigger_type_option.get_item_text(i) == tt:
-				_story_trigger_type_option.select(i)
-				break
+		_select_option_by_meta(_story_trigger_type_option, str(st.get("trigger_type", "MANUAL")))
+	if _story_trigger_phase_option != null:
+		_select_option_by_meta(_story_trigger_phase_option, str(st.get("trigger_phase", "")))
 	if _story_trigger_season_option != null:
 		_select_option_by_meta(_story_trigger_season_option, str(st.get("trigger_season", "")))
 	if _story_trigger_year_spin != null:
 		_story_trigger_year_spin.value = int(st.get("trigger_year", 0))
 	if _story_trigger_day_spin != null:
 		_story_trigger_day_spin.value = int(st.get("trigger_day", 0))
+	if _story_trigger_wave_spin != null:
+		_story_trigger_wave_spin.value = int(st.get("trigger_wave", 0))
+	if _story_trigger_boss_count_spin != null:
+		_story_trigger_boss_count_spin.value = int(st.get("trigger_boss_count", 0))
+	_populate_story_editor_dropdowns(
+		str(st.get("trigger_dungeon_id", "")),
+		str(st.get("trigger_hero_id", ""))
+	)
+	if _story_require_flag_edit != null:
+		_story_require_flag_edit.text = str(st.get("require_flag", ""))
+	if _story_priority_spin != null:
+		_story_priority_spin.value = int(st.get("priority", 0))
 	if _story_play_once_check != null:
 		_story_play_once_check.button_pressed = bool(st.get("play_once", true))
 	if _story_detail_text != null:
 		_story_detail_text.text = JSON.stringify(st.get("steps", []), "\t")
 	if _story_delete_button != null:
 		_story_delete_button.disabled = false
+	_refresh_story_timeline()
 	_set_editor_status(_story_status_label, "불러옴: %s" % _selected_story_path.get_file())
 
 
@@ -2091,18 +2817,33 @@ func _clear_story_form() -> void:
 		_story_title_edit.text = ""
 	if _story_trigger_type_option != null:
 		_story_trigger_type_option.select(0)
+	if _story_trigger_phase_option != null:
+		_story_trigger_phase_option.select(0)
 	if _story_trigger_season_option != null:
 		_story_trigger_season_option.select(0)
 	if _story_trigger_year_spin != null:
 		_story_trigger_year_spin.value = 0
 	if _story_trigger_day_spin != null:
 		_story_trigger_day_spin.value = 0
+	if _story_trigger_wave_spin != null:
+		_story_trigger_wave_spin.value = 0
+	if _story_trigger_boss_count_spin != null:
+		_story_trigger_boss_count_spin.value = 0
+	if _story_trigger_dungeon_option != null and _story_trigger_dungeon_option.item_count > 0:
+		_story_trigger_dungeon_option.select(0)
+	if _story_trigger_hero_option != null and _story_trigger_hero_option.item_count > 0:
+		_story_trigger_hero_option.select(0)
+	if _story_require_flag_edit != null:
+		_story_require_flag_edit.text = ""
+	if _story_priority_spin != null:
+		_story_priority_spin.value = 0
 	if _story_play_once_check != null:
 		_story_play_once_check.button_pressed = true
 	if _story_detail_text != null:
-		_story_detail_text.text = JSON.stringify([{"speaker": "내레이션", "text": "새 스토리 대사를 입력하세요."}], "\t")
+		_story_detail_text.text = JSON.stringify([{"type": "NARRATION", "bg_key": "town_bg", "text": "새 스토리 나레이션을 입력하세요."}], "\t")
 	if _story_delete_button != null:
 		_story_delete_button.disabled = true
+	_refresh_story_timeline()
 	_set_editor_status(_story_status_label, "새 스토리 작성 모드입니다.")
 
 
@@ -2123,15 +2864,27 @@ func _on_story_save_pressed() -> void:
 		else:
 			_set_editor_status(_story_status_label, "오류: steps JSON 배열 형식이 올바르지 않습니다.", false)
 			return
-	var ttype: String = _story_trigger_type_option.get_item_text(_story_trigger_type_option.selected) if _story_trigger_type_option != null else "MANUAL"
+	var ttype: String = str(_story_trigger_type_option.get_item_metadata(_story_trigger_type_option.selected)) if _story_trigger_type_option != null and _story_trigger_type_option.selected >= 0 else "MANUAL"
+	var tphase: String = str(_story_trigger_phase_option.get_item_metadata(_story_trigger_phase_option.selected)) if _story_trigger_phase_option != null and _story_trigger_phase_option.selected >= 0 else ""
 	var tseason: String = str(_story_trigger_season_option.get_item_metadata(_story_trigger_season_option.selected)) if _story_trigger_season_option != null and _story_trigger_season_option.selected >= 0 else ""
+	var tdungeon: String = str(_story_trigger_dungeon_option.get_item_metadata(_story_trigger_dungeon_option.selected)) if _story_trigger_dungeon_option != null and _story_trigger_dungeon_option.selected >= 0 else ""
+	var thero: String = str(_story_trigger_hero_option.get_item_metadata(_story_trigger_hero_option.selected)) if _story_trigger_hero_option != null and _story_trigger_hero_option.selected >= 0 else ""
+	var prev_st: Dictionary = _find_entry_by_key(DataManager.stories, "_file_path", _selected_story_path) if not _selected_story_path.is_empty() else {}
 	var payload: Dictionary = {
 		"id": sid,
 		"title": title_str,
+		"description": str(prev_st.get("description", "")),
 		"trigger_type": ttype,
+		"trigger_phase": tphase,
 		"trigger_season": tseason,
 		"trigger_year": int(_story_trigger_year_spin.value) if _story_trigger_year_spin != null else 0,
 		"trigger_day": int(_story_trigger_day_spin.value) if _story_trigger_day_spin != null else 0,
+		"trigger_wave": int(_story_trigger_wave_spin.value) if _story_trigger_wave_spin != null else 0,
+		"trigger_dungeon_id": tdungeon,
+		"trigger_boss_count": int(_story_trigger_boss_count_spin.value) if _story_trigger_boss_count_spin != null else 0,
+		"trigger_hero_id": thero,
+		"require_flag": _story_require_flag_edit.text.strip_edges() if _story_require_flag_edit != null else "",
+		"priority": int(_story_priority_spin.value) if _story_priority_spin != null else 0,
 		"play_once": _story_play_once_check.button_pressed if _story_play_once_check != null else true,
 		"steps": steps_arr,
 	}
@@ -2155,13 +2908,27 @@ func _on_story_delete_pressed() -> void:
 	var fname: String = _selected_story_path.get_file()
 	if DataManager.delete_data_file(_selected_story_path):
 		_clear_story_form()
+		_refresh_lists()
 		_set_editor_status(_story_status_label, "삭제 완료: %s" % fname)
 	else:
 		_set_editor_status(_story_status_label, "삭제 실패: 파일을 찾을 수 없습니다.", false)
 
 
 func _on_play_selected_story_pressed() -> void:
-	if _story_list == null or _story_preview_overlay == null:
+	if _story_preview_overlay == null:
+		return
+	# 현재 편집 중인 steps JSON이 유효하면 즉시 미리보기, 아니면 선택된 저장 스토리 재생
+	if _story_detail_text != null and not _story_detail_text.text.strip_edges().is_empty():
+		var parsed: Variant = JSON.parse_string(_story_detail_text.text.strip_edges())
+		if parsed is Array and not (parsed as Array).is_empty():
+			var preview_story: Dictionary = {
+				"id": _story_id_edit.text.strip_edges() if _story_id_edit != null else "preview",
+				"title": _story_title_edit.text.strip_edges() if _story_title_edit != null and not _story_title_edit.text.strip_edges().is_empty() else "스토리 미리보기",
+				"steps": parsed,
+			}
+			_story_preview_overlay.play_story(preview_story)
+			return
+	if _story_list == null:
 		return
 	var sel := _story_list.get_selected_items()
 	if sel.is_empty():
@@ -2252,6 +3019,7 @@ func _on_reload_all_pressed() -> void:
 	_set_editor_status(item_status_label, "아이템 %d개를 다시 불러왔습니다." % DataManager.items.size())
 	_set_editor_status(_res_status_label, "연구 %d개를 다시 불러왔습니다." % DataManager.researches.size())
 	_set_editor_status(_story_status_label, "스토리 %d개를 다시 불러왔습니다." % DataManager.stories.size())
+	_set_editor_status(_race_status_label, "종족 %d개를 다시 불러왔습니다." % DataManager.races.size())
 
 
 func _refresh_lists() -> void:
@@ -2259,12 +3027,13 @@ func _refresh_lists() -> void:
 	hero_list.clear()
 	for hero in DataManager.heroes:
 		var elem_name: String = DataManager.get_element_name(str(hero.get("element", "FIRE")))
+		var race_name: String = DataManager.get_race_name(str(hero.get("race", "human")))
 		var rarity: String = DataManager.normalize_rarity(hero.get("rarity", "N"))
 		var is_named_h: bool = bool(hero.get("is_named", false))
 		var src_tag: String = "[스토리]" if (is_named_h and str(hero.get("named_source", "NON_STORY")) == "STORY") else ("[스토리외]" if is_named_h else "")
 		var named_mark: String = ("★" + src_tag) if is_named_h else ""
-		var display_text: String = "%s[%s] %s [%s·%s / %s / %s]" % [
-			named_mark, rarity, hero.get("name", "영웅"),
+		var display_text: String = "%s[%s] %s [%s] [%s·%s / %s / %s]" % [
+			named_mark, rarity, hero.get("name", "영웅"), race_name,
 			DataManager.normalize_role_category(str(hero.get("role_category", "전위")), str(hero.get("job_class", ""))),
 			hero.get("job_class", "탱커"), elem_name, hero.get("offense_rank", "전열"),
 		]
@@ -2306,7 +3075,9 @@ func _refresh_lists() -> void:
 		for st in DataManager.stories:
 			var sid: String = str(st.get("id", ""))
 			var ttype: String = str(st.get("trigger_type", "MANUAL"))
-			var txt: String = "[%s] %s (%s)" % [ttype, str(st.get("title", sid)), sid]
+			var rec_ids: Array[String] = DataManager.extract_story_recruit_hero_ids(st)
+			var rec_tag: String = " ★합류" if not rec_ids.is_empty() else ""
+			var txt: String = "[%s]%s %s (%s)" % [ttype, rec_tag, str(st.get("title", sid)), sid]
 			if not q_st.is_empty() and txt.to_lower().find(q_st) == -1:
 				continue
 			var s_idx: int = _story_list.add_item(txt)
@@ -2315,6 +3086,8 @@ func _refresh_lists() -> void:
 			if not _selected_story_path.is_empty() and spath == _selected_story_path:
 				_story_list.select(s_idx)
 		_update_list_count_title("story", _story_list.item_count, DataManager.stories.size())
+		_populate_story_editor_dropdowns()
+		_refresh_story_timeline()
 
 	var q_sk: String = _get_search_query("skill")
 	skill_list.clear()
@@ -2383,7 +3156,10 @@ func _refresh_lists() -> void:
 		var did: String = str(d.get("id", ""))
 		var dtype: String = str(d.get("dungeon_type", "FIELD_GRID"))
 		var drop_cnt: int = (d.get("drop_equipment_ids", []) as Array).size()
-		var txt: String = "[%s +%.2f] %s (드랍 %d종)" % [dtype, float(d.get("difficulty_bonus", 0.0)), str(d.get("name", did)), drop_cnt]
+		var txt: String = "[%s %d~%d단계 +%.2f] %s (드랍 %d종)" % [
+			dtype, int(d.get("min_stage", 1)), int(d.get("max_stage", 99)),
+			float(d.get("difficulty_bonus", 0.0)), str(d.get("name", did)), drop_cnt,
+		]
 		if not q_dun.is_empty() and (txt + " " + did).to_lower().find(q_dun) == -1:
 			continue
 		var idx: int = dungeon_list.add_item(txt)
@@ -2460,8 +3236,24 @@ func _refresh_lists() -> void:
 			if not _selected_research_id.is_empty() and rid == _selected_research_id:
 				_res_list.select(idx)
 		_update_list_count_title("research", _res_list.item_count, DataManager.researches.size())
+		var keep_prereq: String = _get_selected_dropdown_skill_id(_res_prereq_option) if _res_prereq_option != null else ""
 		_rebuild_research_unlock_checkboxes()
-		_populate_research_prereq_options("")
+		_populate_research_prereq_options(keep_prereq)
+
+	if _race_list != null:
+		var q_rc: String = _get_search_query("race")
+		_race_list.clear()
+		for r in DataManager.races:
+			var rid: String = str(r.get("id", "human"))
+			var rname: String = str(r.get("name", rid))
+			var txt: String = "[%s] %s — %s" % [rid, rname, str(r.get("pros_text", ""))]
+			if not q_rc.is_empty() and txt.to_lower().find(q_rc) == -1:
+				continue
+			var idx: int = _race_list.add_item(txt)
+			_race_list.set_item_metadata(idx, rid)
+			if not _selected_race_id.is_empty() and rid == _selected_race_id:
+				_race_list.select(idx)
+		_update_list_count_title("race", _race_list.item_count, DataManager.races.size())
 
 
 # ==========================================
@@ -2478,6 +3270,11 @@ func _on_hero_selected(index: int) -> void:
 	hero_file_label.text = "파일: %s" % _selected_hero_path.get_file()
 
 	hero_name_edit.text = str(hero.get("name", ""))
+	if hero_race_option != null:
+		_populate_hero_race_options(str(hero.get("race", "human")))
+	var h_obtain_types: Array[String] = DataManager.get_hero_obtain_types(hero)
+	for ot_key in _hero_obtain_type_checks:
+		(_hero_obtain_type_checks[ot_key] as CheckBox).button_pressed = h_obtain_types.has(str(ot_key))
 	hero_named_check.button_pressed = bool(hero.get("is_named", false))
 	var src_idx: int = DataManager.NAMED_SOURCES.find(str(hero.get("named_source", "NONE")))
 	hero_named_source_option.select(maxi(0, src_idx))
@@ -2486,6 +3283,8 @@ func _on_hero_selected(index: int) -> void:
 	_populate_hero_sig_equip_options(str(hero.get("signature_equip_id", "")))
 	var r_idx: int = DataManager.RARITIES.find(DataManager.normalize_rarity(hero.get("rarity", "N")))
 	hero_rarity_option.select(maxi(0, r_idx))
+	if hero_deploy_cost_spin != null:
+		hero_deploy_cost_spin.value = DataManager.normalize_deploy_cost(hero.get("deploy_cost", null), DataManager.normalize_rarity(hero.get("rarity", "N")))
 
 	var hier: Dictionary = DataManager.normalize_class_hierarchy(
 		str(hero.get("class_group", "")),
@@ -2567,12 +3366,18 @@ func _clear_hero_form() -> void:
 	hero_list.deselect_all()
 	hero_file_label.text = "파일: (새 파일로 저장됨)"
 	hero_name_edit.text = ""
+	if hero_race_option != null:
+		_populate_hero_race_options("human")
+	for ot_key in _hero_obtain_type_checks:
+		(_hero_obtain_type_checks[ot_key] as CheckBox).button_pressed = (str(ot_key) == "GACHA")
 	hero_named_check.button_pressed = false
 	hero_named_source_option.select(0)
 	hero_named_title_edit.text = ""
 	hero_lore_edit.text = ""
 	_populate_hero_sig_equip_options("")
 	hero_rarity_option.select(0)
+	if hero_deploy_cost_spin != null:
+		hero_deploy_cost_spin.value = DataManager.get_default_deploy_cost("N")
 	hero_category_option.select(0)
 	_populate_job_options(DataManager.ROLE_CATEGORIES[0])
 	_populate_element_options()
@@ -2639,7 +3444,9 @@ func _on_hero_save_pressed() -> void:
 		var cb: CheckBox = _hero_fixed_temp_checks[tid]
 		if cb.button_pressed:
 			fixed_temps_save.append(str(tid))
-	var lock_temp_save: bool = (hero_lock_temp_check.button_pressed if hero_lock_temp_check != null else false) or is_named_hero or not fixed_temps_save.is_empty()
+	var lock_temp_save: bool = hero_lock_temp_check.button_pressed if hero_lock_temp_check != null else (is_named_hero or not fixed_temps_save.is_empty())
+	var prev_hero_entry: Dictionary = _find_entry_by_key(DataManager.heroes, "_file_path", _selected_hero_path) if not _selected_hero_path.is_empty() else {}
+	var existing_sprite_path: String = str(prev_hero_entry.get("sprite_path", "")).strip_edges()
 	var pas_id: String = _get_selected_dropdown_skill_id(hero_passive_option) if hero_passive_option != null else _get_existing_hero_passive_skill_id(_selected_hero_path)
 
 	var h_ad_s: int = int(hero_atk_spin.value)
@@ -2647,8 +3454,16 @@ func _on_hero_save_pressed() -> void:
 	var h_apts_save: Dictionary = {}
 	for ak in _hero_apt_spins:
 		h_apts_save[ak] = int((_hero_apt_spins[ak] as SpinBox).value)
+	var obtain_types_save: Array[String] = []
+	for ot_key in DataManager.OBTAIN_TYPES:
+		if _hero_obtain_type_checks.has(ot_key) and (_hero_obtain_type_checks[ot_key] as CheckBox).button_pressed:
+			obtain_types_save.append(ot_key)
+	if obtain_types_save.is_empty():
+		obtain_types_save.append("GACHA")
 	var payload: Dictionary = {
 		"name": h_name,
+		"race": _get_selected_hero_race_id(),
+		"obtain_type": obtain_types_save,
 		"is_named": is_named_hero,
 		"named_source": named_source_val,
 		"named_title": hero_named_title_edit.text.strip_edges(),
@@ -2657,6 +3472,7 @@ func _on_hero_save_pressed() -> void:
 		"fixed_temperaments": fixed_temps_save,
 		"lock_general_temperaments": lock_temp_save,
 		"rarity": rarity,
+		"deploy_cost": int(hero_deploy_cost_spin.value) if hero_deploy_cost_spin != null else DataManager.get_default_deploy_cost(rarity),
 		"role_category": cat,
 		"class_group": cg if not cg.is_empty() else DataManager.get_class_group_for_sub_class(job),
 		"sub_class": job,
@@ -2686,6 +3502,7 @@ func _on_hero_save_pressed() -> void:
 		"passive_skill_id": pas_id,
 		"skill_description": hero_skill_edit.text.strip_edges(),
 		"portrait_path": hero_portrait_path_edit.text.strip_edges() if hero_portrait_path_edit != null else "",
+		"sprite_path": existing_sprite_path,
 	}
 
 	var saved_path: String = DataManager.save_hero(payload, _selected_hero_path)
@@ -3547,6 +4364,8 @@ func _clear_dun_choice_inputs() -> void:
 		dun_ev_reward_wood_spin.value = 0
 	if dun_ev_reward_stone_spin != null:
 		dun_ev_reward_stone_spin.value = 0
+	if dun_ev_reward_fine_food_spin != null:
+		dun_ev_reward_fine_food_spin.value = 0
 	if dun_ev_reward_pop_spin != null:
 		dun_ev_reward_pop_spin.value = 0
 	if dun_ev_reward_unrest_spin != null:
@@ -3606,6 +4425,8 @@ func _on_dun_choice_selected(index: int) -> void:
 		dun_ev_reward_wood_spin.value = int(rewards.get("wood", 0))
 	if dun_ev_reward_stone_spin != null:
 		dun_ev_reward_stone_spin.value = int(rewards.get("stone", 0))
+	if dun_ev_reward_fine_food_spin != null:
+		dun_ev_reward_fine_food_spin.value = int(rewards.get("fine_food", 0))
 	if dun_ev_reward_pop_spin != null:
 		dun_ev_reward_pop_spin.value = int(rewards.get("population", 0))
 	if dun_ev_reward_unrest_spin != null:
@@ -3654,6 +4475,8 @@ func _read_dun_choice_from_form() -> Dictionary:
 		rewards["wood"] = int(dun_ev_reward_wood_spin.value)
 	if dun_ev_reward_stone_spin != null and int(dun_ev_reward_stone_spin.value) != 0:
 		rewards["stone"] = int(dun_ev_reward_stone_spin.value)
+	if dun_ev_reward_fine_food_spin != null and int(dun_ev_reward_fine_food_spin.value) > 0:
+		rewards["fine_food"] = int(dun_ev_reward_fine_food_spin.value)
 	if dun_ev_reward_pop_spin != null and int(dun_ev_reward_pop_spin.value) != 0:
 		rewards["population"] = int(dun_ev_reward_pop_spin.value)
 	if dun_ev_reward_unrest_spin != null and int(dun_ev_reward_unrest_spin.value) != 0:
@@ -3800,6 +4623,15 @@ func _on_dungeon_selected(index: int) -> void:
 	dungeon_depth_spin.value = int(d.get("depth", 5))
 	if dungeon_diff_bonus_spin != null:
 		dungeon_diff_bonus_spin.value = float(d.get("difficulty_bonus", 0.0))
+	if dungeon_min_stage_spin != null:
+		dungeon_min_stage_spin.value = int(d.get("min_stage", 1))
+	if dungeon_max_stage_spin != null:
+		dungeon_max_stage_spin.value = int(d.get("max_stage", 99))
+	if dungeon_feature_tag_edit != null:
+		dungeon_feature_tag_edit.text = str(d.get("feature_tag", ""))
+	var pref_s: Array = d.get("preferred_seasons", ["SPRING", "SUMMER", "AUTUMN", "WINTER"])
+	for sk in _dungeon_season_checks:
+		(_dungeon_season_checks[sk] as CheckBox).button_pressed = pref_s.has(sk)
 	dungeon_desc_edit.text = str(d.get("description", ""))
 	_apply_dungeon_drop_checks(d.get("drop_equipment_ids", []))
 	dungeon_delete_button.disabled = false
@@ -3832,6 +4664,14 @@ func _clear_dungeon_form() -> void:
 	dungeon_depth_spin.value = 5
 	if dungeon_diff_bonus_spin != null:
 		dungeon_diff_bonus_spin.value = 0.0
+	if dungeon_min_stage_spin != null:
+		dungeon_min_stage_spin.value = 1
+	if dungeon_max_stage_spin != null:
+		dungeon_max_stage_spin.value = 99
+	if dungeon_feature_tag_edit != null:
+		dungeon_feature_tag_edit.text = ""
+	for sk in _dungeon_season_checks:
+		(_dungeon_season_checks[sk] as CheckBox).button_pressed = true
 	dungeon_desc_edit.text = ""
 	_apply_dungeon_drop_checks([])
 	dungeon_delete_button.disabled = true
@@ -3849,10 +4689,22 @@ func _on_dungeon_save_pressed() -> void:
 			drop_ids.append(str(eq_id))
 
 	var dtype: String = str(dungeon_type_option.get_item_metadata(dungeon_type_option.selected))
+	var sel_seasons: Array[String] = []
+	for sk in ["SPRING", "SUMMER", "AUTUMN", "WINTER"]:
+		if _dungeon_season_checks.has(sk) and (_dungeon_season_checks[sk] as CheckBox).button_pressed:
+			sel_seasons.append(sk)
+	if sel_seasons.is_empty():
+		sel_seasons = ["SPRING", "SUMMER", "AUTUMN", "WINTER"]
+	var min_st_val: int = int(dungeon_min_stage_spin.value) if dungeon_min_stage_spin != null else 1
+	var max_st_val: int = maxi(min_st_val, int(dungeon_max_stage_spin.value) if dungeon_max_stage_spin != null else 99)
 	var payload: Dictionary = {
 		"name": d_name,
 		"dungeon_type": dtype,
 		"description": dungeon_desc_edit.text.strip_edges(),
+		"min_stage": min_st_val,
+		"max_stage": max_st_val,
+		"preferred_seasons": sel_seasons,
+		"feature_tag": dungeon_feature_tag_edit.text.strip_edges() if dungeon_feature_tag_edit != null else "",
 		"grid_width": int(dungeon_width_spin.value),
 		"grid_height": int(dungeon_height_spin.value),
 		"depth": int(dungeon_depth_spin.value),
@@ -4416,14 +5268,14 @@ func _on_research_selected(index: int) -> void:
 		var sp: SpinBox = _res_pb_spins[pb_key] as SpinBox
 		if sp != null:
 			sp.value = float(pbs.get(pb_key, 0.0))
-	var ut: Array = res.get("unlock_towers", [])
+	var ut: Array = res.get("unlock_tower_ids", res.get("unlock_towers", []))
 	for tid in _res_tower_checks:
 		if tid == "_container":
 			continue
 		var cb: CheckBox = _res_tower_checks[tid] as CheckBox
 		if cb != null:
 			cb.button_pressed = ut.has(tid)
-	var ue: Array = res.get("unlock_equips", [])
+	var ue: Array = res.get("unlock_equip_ids", res.get("unlock_equips", []))
 	for eid in _res_equip_checks:
 		if eid == "_container":
 			continue
@@ -4501,8 +5353,8 @@ func _on_research_save_pressed() -> void:
 			"materials": int(_res_cost_mat_spin.value),
 		},
 		"prerequisite_id": prereq,
-		"unlock_towers": ut,
-		"unlock_equips": ue,
+		"unlock_tower_ids": ut,
+		"unlock_equip_ids": ue,
 		"passive_bonuses": pbs,
 	}
 	var saved_id: String = DataManager.save_research(payload, _selected_research_id)
@@ -4526,3 +5378,369 @@ func _on_research_delete_pressed() -> void:
 		_set_editor_status(_res_status_label, "삭제 완료: %s" % target_id)
 	else:
 		_set_editor_status(_res_status_label, "삭제 실패: 연구 항목을 찾을 수 없습니다.", false)
+
+
+# ==========================================
+# 영웅 종족 드롭다운 헬퍼 & 13. 종족 편집기 (data/races.json)
+# ==========================================
+func _populate_hero_race_options(select_race_id: String = "human") -> void:
+	if hero_race_option == null:
+		return
+	hero_race_option.clear()
+	var target_id: String = DataManager.normalize_race_id(select_race_id)
+	var sel_idx: int = 0
+	for i in range(DataManager.races.size()):
+		var r: Dictionary = DataManager.races[i]
+		var rid: String = str(r.get("id", "human"))
+		hero_race_option.add_item("%s (%s)" % [str(r.get("name", rid)), rid])
+		hero_race_option.set_item_metadata(i, rid)
+		if rid == target_id:
+			sel_idx = i
+	if hero_race_option.item_count > 0:
+		hero_race_option.select(sel_idx)
+	_update_hero_race_preview()
+
+
+func _get_selected_hero_race_id() -> String:
+	if hero_race_option == null or hero_race_option.item_count == 0:
+		return "human"
+	return DataManager.normalize_race_id(hero_race_option.get_item_metadata(maxi(0, hero_race_option.selected)))
+
+
+func _update_hero_race_preview() -> void:
+	if hero_race_preview_label == null:
+		return
+	var r: Dictionary = DataManager.get_race(_get_selected_hero_race_id())
+	hero_race_preview_label.text = "▲ %s  |  ▼ %s" % [str(r.get("pros_text", "없음")), str(r.get("cons_text", "없음"))]
+
+
+func _build_race_tab(tab_ctrl: TabContainer) -> void:
+	var tab := HBoxContainer.new()
+	tab.name = "13. 종족 편집기"
+	tab.add_theme_constant_override("separation", 14)
+
+	var left_vb := VBoxContainer.new()
+	left_vb.custom_minimum_size = Vector2(320, 0)
+	left_vb.add_theme_constant_override("separation", 8)
+	tab.add_child(left_vb)
+	var l_title := Label.new()
+	l_title.text = "종족 목록 (data/races.json)"
+	left_vb.add_child(l_title)
+	_race_list = ItemList.new()
+	_race_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_race_list.item_selected.connect(_on_race_selected)
+	left_vb.add_child(_race_list)
+
+	var right_vb := VBoxContainer.new()
+	right_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_vb.add_theme_constant_override("separation", 8)
+	tab.add_child(right_vb)
+
+	_race_id_label = Label.new()
+	_race_id_label.text = "종족 ID: (새 종족으로 저장됨)"
+	right_vb.add_child(_race_id_label)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = false
+	right_vb.add_child(scroll)
+
+	var form_vb := VBoxContainer.new()
+	form_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	form_vb.add_theme_constant_override("separation", 10)
+	scroll.add_child(form_vb)
+
+	var g_basic := GridContainer.new()
+	g_basic.columns = 6
+	g_basic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g_basic.add_theme_constant_override("h_separation", 8)
+	_race_id_edit = LineEdit.new()
+	_race_id_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_race_id_edit.placeholder_text = "영문 소문자 ID (예: halfling)"
+	_race_name_edit = LineEdit.new()
+	_race_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_race_name_edit.placeholder_text = "표시명 (예: 하플링)"
+	_race_color_picker = ColorPickerButton.new()
+	_race_color_picker.custom_minimum_size = Vector2(72, 30)
+	_race_color_picker.color = Color.from_string("#9cc4e4", Color(0.61, 0.77, 0.89))
+	_add_labeled_control(g_basic, "종족 ID", _race_id_edit)
+	_add_labeled_control(g_basic, "종족명", _race_name_edit)
+	_add_labeled_control(g_basic, "배지색", _race_color_picker)
+	form_vb.add_child(g_basic)
+
+	var g_txt := GridContainer.new()
+	g_txt.columns = 2
+	g_txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g_txt.add_theme_constant_override("h_separation", 8)
+	g_txt.add_theme_constant_override("v_separation", 6)
+	_race_pros_edit = LineEdit.new()
+	_race_pros_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_race_pros_edit.placeholder_text = "예: AP +5% · 던전 매복 확률 추가 -10% 경감"
+	_race_cons_edit = LineEdit.new()
+	_race_cons_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_race_cons_edit.placeholder_text = "예: 최대 HP -5%"
+	_add_labeled_control(g_txt, "장점 요약(UI):", _race_pros_edit)
+	_add_labeled_control(g_txt, "단점 요약(UI):", _race_cons_edit)
+	form_vb.add_child(g_txt)
+
+	var desc_lbl := Label.new()
+	desc_lbl.text = "종족 세계관 설명:"
+	form_vb.add_child(desc_lbl)
+	_race_desc_edit = TextEdit.new()
+	_race_desc_edit.custom_minimum_size = Vector2(0, 64)
+	_race_desc_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	form_vb.add_child(_race_desc_edit)
+
+	var sm_hdr := Label.new()
+	sm_hdr.text = "■ 기본 스탯 보정 (비율은 0.05 = +5% / -0.05 = -5%, 기본 SPD는 -1~+1 및 [5~15] 클램프)"
+	sm_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sm_hdr.modulate = Color(0.96, 0.85, 0.48)
+	form_vb.add_child(sm_hdr)
+
+	var g_sm := GridContainer.new()
+	g_sm.columns = 6
+	g_sm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g_sm.add_theme_constant_override("h_separation", 8)
+	_race_stat_spins.clear()
+	for sm_def in [
+		["max_hp_pct", "최대HP%", -0.50, 0.50, 0.01],
+		["max_mana_pct", "최대MP%", -0.50, 0.50, 0.01],
+		["ad_pct", "AD%", -0.50, 0.50, 0.01],
+		["ap_pct", "AP%", -0.50, 0.50, 0.01],
+		["def_pct", "DEF%", -0.50, 0.50, 0.01],
+		["speed_flat", "기본SPD(±1)", -1.0, 1.0, 1.0],
+	]:
+		var sp := _make_spin(float(sm_def[2]), float(sm_def[3]), float(sm_def[4]), 0.0)
+		_race_stat_spins[str(sm_def[0])] = sp
+		_add_labeled_control(g_sm, str(sm_def[1]), sp)
+	form_vb.add_child(g_sm)
+
+	var cm_hdr := Label.new()
+	cm_hdr.text = "■ 조건부 · 탐험 · 육성 보정 (0.10 = 10%, 기준 0이면 미적용)"
+	cm_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cm_hdr.modulate = Color(0.56, 0.88, 1.0)
+	form_vb.add_child(cm_hdr)
+
+	var g_cm := GridContainer.new()
+	g_cm.columns = 6
+	g_cm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g_cm.add_theme_constant_override("h_separation", 8)
+	_race_cond_spins.clear()
+	for cm_def in [
+		["exp_gain_pct", "획득EXP%", -0.50, 0.50, 0.01],
+		["high_morale_threshold", "고사기 기준", 0.0, 100.0, 5.0],
+		["high_morale_all_stats_pct", "고사기 스탯%", 0.0, 0.30, 0.01],
+		["ambush_chance_reduce_pct", "매복경감%", 0.0, 0.50, 0.01],
+		["gather_hunt_bonus_pct", "채집·사냥%", 0.0, 0.50, 0.01],
+		["low_hp_threshold", "저체력 기준", 0.0, 1.0, 0.05],
+		["low_hp_dmg_bonus_pct", "저체력피해%", 0.0, 0.50, 0.01],
+		["inn_heal_cost_pct", "여관치료비%", -0.50, 0.50, 0.01],
+	]:
+		var sp := _make_spin(float(cm_def[2]), float(cm_def[3]), float(cm_def[4]), 0.0)
+		_race_cond_spins[str(cm_def[0])] = sp
+		_add_labeled_control(g_cm, str(cm_def[1]), sp)
+	_race_resist_burn_spin = _make_spin(0.0, 0.80, 0.05, 0.0)
+	_race_resist_poison_spin = _make_spin(0.0, 0.80, 0.05, 0.0)
+	_add_labeled_control(g_cm, "화상저항%", _race_resist_burn_spin)
+	_add_labeled_control(g_cm, "독저항%", _race_resist_poison_spin)
+	form_vb.add_child(g_cm)
+
+	var w_hdr := Label.new()
+	w_hdr.text = "■ 술집 모집 8대 병과별 종족 출현 가중치"
+	w_hdr.modulate = Color(0.62, 0.94, 0.72)
+	form_vb.add_child(w_hdr)
+
+	var g_w := GridContainer.new()
+	g_w.columns = 8
+	g_w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g_w.add_theme_constant_override("h_separation", 8)
+	_race_weight_spins.clear()
+	for cg in DataManager.CLASS_GROUPS:
+		var wsp := _make_spin(0.0, 200.0, 1.0, 15.0)
+		_race_weight_spins[cg] = wsp
+		_add_labeled_control(g_w, cg, wsp)
+	form_vb.add_child(g_w)
+
+	_race_status_label = Label.new()
+	_race_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right_vb.add_child(_race_status_label)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 10)
+	var b_new := Button.new()
+	b_new.text = "새 종족"
+	AssetManager.style_cta_button(b_new, "slate", 6)
+	b_new.pressed.connect(_clear_race_form)
+	var b_dup := Button.new()
+	b_dup.text = "현재 항목 복제"
+	AssetManager.style_cta_button(b_dup, "gold", 6)
+	b_dup.pressed.connect(_on_race_duplicate_pressed)
+	var b_save := Button.new()
+	b_save.text = "races.json 저장"
+	AssetManager.style_cta_button(b_save, "emerald", 6)
+	b_save.pressed.connect(_on_race_save_pressed)
+	_race_delete_button = Button.new()
+	_race_delete_button.text = "삭제"
+	AssetManager.style_cta_button(_race_delete_button, "crimson", 6)
+	_race_delete_button.pressed.connect(_on_race_delete_pressed)
+	btn_row.add_child(b_new)
+	btn_row.add_child(b_dup)
+	btn_row.add_child(b_save)
+	btn_row.add_child(_race_delete_button)
+	right_vb.add_child(btn_row)
+
+	tab_ctrl.add_child(tab)
+	_clear_race_form()
+
+
+func _on_race_selected(index: int) -> void:
+	if _race_list == null or index < 0 or index >= _race_list.item_count:
+		return
+	var rid: String = str(_race_list.get_item_metadata(index))
+	var r: Dictionary = DataManager.get_race(rid)
+	if r.is_empty():
+		return
+	_selected_race_id = rid
+	_race_id_label.text = "종족 ID: %s (data/races.json)" % rid
+	_race_id_edit.text = rid
+	_race_id_edit.editable = false
+	_race_name_edit.text = str(r.get("name", rid))
+	_race_color_picker.color = DataManager.get_race_badge_color(rid)
+	_race_pros_edit.text = str(r.get("pros_text", ""))
+	_race_cons_edit.text = str(r.get("cons_text", ""))
+	_race_desc_edit.text = str(r.get("description", ""))
+	var sm: Dictionary = r.get("stat_modifiers", {})
+	for k in _race_stat_spins:
+		(_race_stat_spins[k] as SpinBox).value = float(sm.get(k, 0.0))
+	var cm: Dictionary = r.get("conditional_modifiers", {})
+	for k in _race_cond_spins:
+		(_race_cond_spins[k] as SpinBox).value = float(cm.get(k, 0.0))
+	var sr: Dictionary = cm.get("status_resist", {})
+	_race_resist_burn_spin.value = float(sr.get("BURN", 0.0))
+	_race_resist_poison_spin.value = float(sr.get("POISON", 0.0))
+	var wm: Dictionary = r.get("class_group_weights", {})
+	for cg in _race_weight_spins:
+		(_race_weight_spins[cg] as SpinBox).value = float(wm.get(cg, 10.0))
+	_race_delete_button.disabled = (rid == "human")
+	_set_editor_status(_race_status_label, "기본 종족(human)은 폴백 보장을 위해 삭제할 수 없습니다." if rid == "human" else "")
+
+
+func _clear_race_form() -> void:
+	_selected_race_id = ""
+	if _race_list != null:
+		_race_list.deselect_all()
+	if _race_id_label != null:
+		_race_id_label.text = "종족 ID: (새 종족으로 저장됨)"
+	if _race_id_edit != null:
+		_race_id_edit.text = ""
+		_race_id_edit.editable = true
+	if _race_name_edit != null:
+		_race_name_edit.text = ""
+	if _race_color_picker != null:
+		_race_color_picker.color = Color.from_string("#9cc4e4", Color(0.61, 0.77, 0.89))
+	if _race_pros_edit != null:
+		_race_pros_edit.text = ""
+	if _race_cons_edit != null:
+		_race_cons_edit.text = "없음"
+	if _race_desc_edit != null:
+		_race_desc_edit.text = ""
+	for k in _race_stat_spins:
+		(_race_stat_spins[k] as SpinBox).value = 0.0
+	for k in _race_cond_spins:
+		(_race_cond_spins[k] as SpinBox).value = 0.0
+	if _race_resist_burn_spin != null:
+		_race_resist_burn_spin.value = 0.0
+	if _race_resist_poison_spin != null:
+		_race_resist_poison_spin.value = 0.0
+	for cg in _race_weight_spins:
+		(_race_weight_spins[cg] as SpinBox).value = 15.0
+	if _race_delete_button != null:
+		_race_delete_button.disabled = true
+
+
+func _on_race_duplicate_pressed() -> void:
+	if _selected_race_id.is_empty():
+		_set_editor_status(_race_status_label, "복제할 종족을 먼저 선택하세요.", false)
+		return
+	_selected_race_id = ""
+	_race_list.deselect_all()
+	_race_id_edit.editable = true
+	_race_id_edit.text = _race_id_edit.text.strip_edges() + "_sub"
+	_race_name_edit.text = _race_name_edit.text.strip_edges() + " 아종"
+	_race_id_label.text = "종족 ID: (복제본 — 새 종족으로 저장됨)"
+	_race_delete_button.disabled = true
+	_set_editor_status(_race_status_label, "현재 종족 설정을 복제했습니다. ID/이름 수정 후 저장하세요.")
+
+
+func _on_race_save_pressed() -> void:
+	var r_name: String = _race_name_edit.text.strip_edges()
+	if r_name.is_empty():
+		_set_editor_status(_race_status_label, "오류: 종족명을 입력하세요.", false)
+		return
+	var sm: Dictionary = {}
+	for k in _race_stat_spins:
+		if k == "speed_flat":
+			sm[k] = clampi(roundi((_race_stat_spins[k] as SpinBox).value), -1, 1)
+		else:
+			sm[k] = snappedf((_race_stat_spins[k] as SpinBox).value, 0.001)
+	var sr: Dictionary = {}
+	var prev_race: Dictionary = DataManager.get_race(_selected_race_id) if not _selected_race_id.is_empty() else {}
+	var prev_cm: Variant = prev_race.get("conditional_modifiers", {})
+	if typeof(prev_cm) == TYPE_DICTIONARY:
+		var prev_sr: Variant = (prev_cm as Dictionary).get("status_resist", {})
+		if typeof(prev_sr) == TYPE_DICTIONARY:
+			for rk in (prev_sr as Dictionary):
+				var rk_up: String = str(rk).strip_edges().to_upper()
+				if rk_up != "BURN" and rk_up != "POISON":
+					sr[rk_up] = float((prev_sr as Dictionary)[rk])
+	if _race_resist_burn_spin.value > 0.001:
+		sr["BURN"] = snappedf(_race_resist_burn_spin.value, 0.001)
+	if _race_resist_poison_spin.value > 0.001:
+		sr["POISON"] = snappedf(_race_resist_poison_spin.value, 0.001)
+	var cm: Dictionary = {"status_resist": sr}
+	for k in _race_cond_spins:
+		if k == "high_morale_threshold":
+			cm[k] = int((_race_cond_spins[k] as SpinBox).value)
+		else:
+			cm[k] = snappedf((_race_cond_spins[k] as SpinBox).value, 0.001)
+	var wm: Dictionary = {}
+	for cg in _race_weight_spins:
+		wm[cg] = int((_race_weight_spins[cg] as SpinBox).value)
+	var payload: Dictionary = {
+		"id": _race_id_edit.text.strip_edges().to_lower(),
+		"name": r_name,
+		"badge_color": "#" + _race_color_picker.color.to_html(false),
+		"description": _race_desc_edit.text.strip_edges(),
+		"pros_text": _race_pros_edit.text.strip_edges(),
+		"cons_text": _race_cons_edit.text.strip_edges(),
+		"stat_modifiers": sm,
+		"conditional_modifiers": cm,
+		"class_group_weights": wm,
+	}
+	var saved_id: String = DataManager.save_race(payload, _selected_race_id)
+	if saved_id.is_empty():
+		_set_editor_status(_race_status_label, "저장 실패: data/races.json 쓰기 권한을 확인하세요.", false)
+		return
+	_selected_race_id = saved_id
+	_race_id_edit.text = saved_id
+	_race_id_edit.editable = false
+	_race_id_label.text = "종족 ID: %s (data/races.json)" % saved_id
+	_race_delete_button.disabled = (saved_id == "human")
+	_refresh_lists()
+	_populate_hero_race_options(_get_selected_hero_race_id())
+	_set_editor_status(_race_status_label, "저장 완료: %s (%s)" % [DataManager.RACES_FILE, saved_id])
+
+
+func _on_race_delete_pressed() -> void:
+	if _selected_race_id.is_empty() or _selected_race_id == "human":
+		_set_editor_status(_race_status_label, "기본 종족(human)은 삭제할 수 없습니다.", false)
+		return
+	var target_id: String = _selected_race_id
+	if DataManager.delete_race(target_id):
+		_clear_race_form()
+		_set_editor_status(_race_status_label, "삭제 완료: %s" % target_id)
+	else:
+		_set_editor_status(_race_status_label, "삭제 실패: 종족을 찾을 수 없습니다.", false)

@@ -222,85 +222,30 @@ func _on_calendar_button_pressed() -> void:
 
 
 func _build_territory_detail_overlay() -> void:
-	if _territory_detail_overlay != null:
-		return
-	_territory_detail_overlay = ColorRect.new()
-	_territory_detail_overlay.name = "TerritoryDetailOverlay"
-	_territory_detail_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_territory_detail_overlay.color = Color(0.02, 0.03, 0.06, 0.78)
-	_territory_detail_overlay.visible = false
-	_territory_detail_overlay.z_index = 40
-	add_child(_territory_detail_overlay)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_territory_detail_overlay.add_child(center)
-
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(700, 460)
-	panel.add_theme_stylebox_override(
-		"panel",
-		AssetManager.make_panel_style(Color(0.09, 0.11, 0.17, 0.98), AssetManager.COL_BORDER_GOLD, 10, 2, 0)
-	)
-	center.add_child(panel)
-
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_top", 18)
-	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_bottom", 18)
-	panel.add_child(margin)
-
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
-	margin.add_child(vb)
-
-	var title_lbl := Label.new()
-	title_lbl.text = "영지 내정 · 야간 정산 상세 내역"
-	title_lbl.add_theme_font_size_override("font_size", 19)
-	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_lbl.modulate = Color(0.98, 0.86, 0.48)
-	vb.add_child(title_lbl)
-
-	vb.add_child(HSeparator.new())
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = false
-	vb.add_child(scroll)
-
-	var body_vb := VBoxContainer.new()
-	body_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(body_vb)
-
-	_territory_detail_body_label = Label.new()
-	_territory_detail_body_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_territory_detail_body_label.add_theme_font_size_override("font_size", 14)
-	_territory_detail_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body_vb.add_child(_territory_detail_body_label)
-
-	var close_btn := Button.new()
-	close_btn.custom_minimum_size = Vector2(0, 40)
-	close_btn.text = "닫기"
-	AssetManager.style_cta_button(close_btn, "slate", 7)
-	close_btn.pressed.connect(func() -> void: _territory_detail_overlay.visible = false)
-	vb.add_child(close_btn)
+	# 공용 GlobalData.show_detail_popup()으로 통합됨
+	pass
 
 
 func _open_territory_detail_overlay() -> void:
-	if _territory_detail_overlay == null:
-		_build_territory_detail_overlay()
-	if _territory_detail_body_label != null:
-		var extra: String = "\n\n■ 단계 · 위협 정보\n• 현재 이벤트 단계: %d단계  |  위험 배율: %s\n• 전초기지 약화: %d스택  |  다음 디펜스 예상 속성: [%s]" % [
-			TimeManager.get_event_stage(),
-			GlobalData.format_effective_difficulty_text(0.0),
-			GlobalData.outpost_weakened_stacks,
-			GlobalData.get_upcoming_defense_elements_text(),
-		]
-		_territory_detail_body_label.text = GlobalData.build_territory_detail_text() + extra
-	_territory_detail_overlay.visible = true
+	var extra: String = "\n\n■ 단계 · 위협 정보\n• 현재 이벤트 단계: %d단계  |  위험 배율: %s\n• 전초기지 약화: %d스택  |  다음 디펜스 예상 속성: [%s]" % [
+		TimeManager.get_event_stage(),
+		GlobalData.format_effective_difficulty_text(0.0),
+		GlobalData.outpost_weakened_stacks,
+		GlobalData.get_upcoming_defense_elements_text(),
+	]
+	var sub: String = "%d일차  |  인구 %d/%d  |  사기 %d" % [
+		GlobalData.current_day,
+		GlobalData.population,
+		GlobalData.max_population,
+		GlobalData.citizen_morale,
+	]
+	GlobalData.show_detail_popup(
+		"영지 내정 · 야간 정산 상세 내역",
+		sub,
+		GlobalData.build_territory_detail_text() + extra,
+		AssetManager.COL_BORDER_GOLD,
+		"내정"
+	)
 
 
 func _on_phase_changed(new_phase: GlobalData.GamePhase) -> void:
@@ -603,20 +548,37 @@ func start_management_phase() -> void:
 	if _last_processed_day == GlobalData.current_day:
 		return
 	_last_processed_day = GlobalData.current_day
-	GlobalData.last_management_day = GlobalData.current_day
-	if _refugee_status_label != null:
-		_refugee_status_label.visible = false
-	GlobalData.maybe_roll_daily_refugee_arrival()
-	GlobalData.maybe_update_traveling_merchant_for_day()
-	GlobalData.last_forecast_result_banner = ""
-	GlobalData.resolve_due_short_term_forecast()
-	GlobalData.maybe_roll_short_term_forecast()
+	var first_visit_today: bool = (GlobalData.last_management_day != GlobalData.current_day)
+	if first_visit_today:
+		GlobalData.last_management_day = GlobalData.current_day
+		if _refugee_status_label != null:
+			_refugee_status_label.visible = false
+		GlobalData.maybe_roll_daily_refugee_arrival()
+		GlobalData.maybe_update_traveling_merchant_for_day()
+		GlobalData.last_forecast_result_banner = ""
+		GlobalData.resolve_due_short_term_forecast()
+		GlobalData.maybe_roll_short_term_forecast()
 	_refresh_defense_day_banner()
 	_refresh_merchant_banner()
 	_refresh_refugee_banner()
 	_refresh_forecast_and_unity_banner()
 	_refresh_production_forecast_label()
-	_present_next_policy_event()
+	if GlobalData.last_policy_event_resolved_day == GlobalData.current_day:
+		_event_resolved = true
+		_current_event = {}
+		event_title_label.text = "오늘의 내정 정책 처리 완료"
+		event_title_label.modulate = Color(0.70, 0.92, 0.78)
+		event_desc_label.text = "오늘(%d일차)의 내정 정책 결정을 이미 마쳤습니다. 하단 버튼을 눌러 마을 관리 페이즈로 이동하세요." % GlobalData.current_day
+		option_a_button.disabled = true
+		option_b_button.disabled = true
+		if option_c_button != null:
+			option_c_button.disabled = true
+			option_c_button.visible = false
+		event_result_label.text = "오늘의 내정 정책이 이미 반영되었습니다."
+		event_result_label.modulate = Color(0.55, 0.95, 0.65)
+		offense_button.disabled = false
+	else:
+		_present_next_policy_event()
 
 
 func _refresh_forecast_and_unity_banner() -> void:
@@ -660,15 +622,20 @@ func _present_next_policy_event() -> void:
 	_event_resolved = false
 	var cur_stage: int = TimeManager.get_event_stage()
 	var scale_mult: float = TimeManager.get_event_scale_multiplier(cur_stage)
+	var is_rogue: bool = GlobalData.is_roguelike_mode()
 	var is_crisis: bool = GlobalData.roll_rebellion_event_trigger()
+	if not is_crisis and is_rogue and GlobalData.current_day >= 5 and (GlobalData.citizen_morale < 55 or GlobalData.get_rebellion_risk_display() >= 3.0) and randf() < 0.12:
+		is_crisis = true
 	var is_def_day_prep: bool = (not is_crisis and TimeManager.is_defense_day() and not DEFENSE_DAY_PREP_EVENTS.is_empty())
+	var caravan_cooldown: int = 1 if is_rogue else 2
+	var caravan_chance: float = 0.42 if is_rogue else 0.26
 	var is_supply_caravan: bool = (
 		not is_crisis
 		and not is_def_day_prep
 		and not EXTERNAL_SUPPLY_EVENTS.is_empty()
 		and GlobalData.current_day >= 2
-		and (GlobalData.current_day - GlobalData.last_supply_caravan_day) >= 2
-		and randf() < 0.26
+		and (GlobalData.current_day - GlobalData.last_supply_caravan_day) >= caravan_cooldown
+		and randf() < caravan_chance
 	)
 
 	if is_def_day_prep:
@@ -744,10 +711,13 @@ func _pick_next_shuffled_event(cur_stage: int, crisis_mode: bool, forced_rebelli
 
 	var stage_pool: Array[Dictionary] = []
 	var fallback_pool: Array[Dictionary] = []
+	var is_rogue_mode: bool = GlobalData.is_roguelike_mode()
 	for ev in all_events:
 		if str(ev.get("event_category", "NORMAL")) == "REBELLION":
 			continue
 		var ev_id: String = str(ev.get("id", ev.get("title", "")))
+		if is_rogue_mode and _is_event_excluded_in_roguelike(ev, ev_id):
+			continue
 		if bool(ev.get("once", false)) and GlobalData.has_resolved_once_event(ev_id):
 			continue
 		fallback_pool.append(ev)
@@ -787,6 +757,22 @@ func _pick_next_shuffled_event(cur_stage: int, crisis_mode: bool, forced_rebelli
 	return by_id.get(picked_id, use_pool[0])
 
 
+func _is_event_excluded_in_roguelike(ev: Dictionary, ev_id: String) -> bool:
+	if ev_id.begins_with("event_story_"):
+		return true
+	for opt_key in ["option_a", "option_b", "option_c"]:
+		var raw_opt: Variant = ev.get(opt_key, {})
+		if typeof(raw_opt) != TYPE_DICTIONARY:
+			continue
+		var rec_id: String = str((raw_opt as Dictionary).get("recruit_hero_id", "")).strip_edges()
+		if rec_id.is_empty():
+			continue
+		var h_tpl: Dictionary = DataManager.get_hero_template(rec_id)
+		if h_tpl.is_empty() or DataManager.hero_has_obtain_type(h_tpl, "STORY") or bool(h_tpl.get("is_named", false)):
+			return true
+	return false
+
+
 func _scale_event_deltas(raw_deltas: Dictionary, scale_mult: float) -> Dictionary:
 	var out: Dictionary = {}
 	for key in raw_deltas:
@@ -815,6 +801,7 @@ func _on_option_selected(option_key: String) -> void:
 		return
 
 	_event_resolved = true
+	GlobalData.last_policy_event_resolved_day = GlobalData.current_day
 	var chosen: Dictionary = _current_event.get(option_key, {})
 	if chosen.is_empty():
 		_event_resolved = false

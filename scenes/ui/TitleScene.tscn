@@ -32,63 +32,197 @@ grow_vertical = 2
 
 [node name="MainMenuPanel" type="PanelContainer" parent="CenterContainer"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(580, 0)
+custom_minimum_size = Vector2(960, 0)
 layout_mode = 2
 
 [node name="MarginContainer" type="MarginContainer" parent="CenterContainer/MainMenuPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 32
-theme_override_constants/margin_top = 32
-theme_override_constants/margin_right = 32
-theme_override_constants/margin_bottom = 32
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
 
 [node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/MainMenuPanel/MarginContainer"]
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 14
 
-[node name="TitleCrest" type="TextureRect" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(72, 72)
+[node name="HeaderHBox" type="HBoxContainer" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer"]
 layout_mode = 2
-size_flags_horizontal = 4
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="TitleCrest" type="TextureRect" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/HeaderHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_vertical = 4
 expand_mode = 1
 stretch_mode = 5
 
-[node name="GameTitle" type="Label" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer"]
+[node name="TitleTextVBox" type="VBoxContainer" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/HeaderHBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="GameTitle" type="Label" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/HeaderHBox/TitleTextVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.85, 0.48, 1)
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 36
 text = "성벽과 던전"
-horizontal_alignment = 1
 
-[node name="GameSubtitle" type="Label" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer"]
+[node name="GameSubtitle" type="Label" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/HeaderHBox/TitleTextVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.78, 0.88, 1)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 14
 text = "CITADEL & ABYSS  ·  성벽 디펜스 · 3x3 던전 오펜스 · 내정 경영"
+
+[node name="AccountSummaryLabel" type="Label" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.90, 0.93, 0.98, 1)
+theme_override_font_sizes/font_size = 13
+text = "💎 소환석 1,500  |  🧩 영웅 조각 0  |  보유 영웅 5명  |  원정 덱 5/12 (선발대 3/3)"
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="HSeparator" type="HSeparator" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer"]
 layout_mode = 2
 
-[node name="StartGameButton" type="Button" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 52)
+[node name="ModeCardsHBox" type="HBoxContainer" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "게임 시작"
+theme_override_constants/separation = 16
 
-[node name="SettingsButton" type="Button" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer"]
+[node name="ScenarioCardPanel" type="PanelContainer" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "설정"
+size_flags_horizontal = 3
+
+[node name="Margin" type="MarginContainer" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox/ScenarioCardPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox/ScenarioCardPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Badge" type="Label" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox/ScenarioCardPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.84, 0.44, 1)
+theme_override_font_sizes/font_size = 12
+text = "CAMPAIGN  ·  360일 정통 시나리오"
+
+[node name="Title" type="Label" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox/ScenarioCardPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
+theme_override_font_sizes/font_size = 22
+text = "3년차 시나리오 모드"
+
+[node name="Desc" type="Label" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox/ScenarioCardPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.78, 0.83, 0.92, 1)
+theme_override_font_sizes/font_size = 13
+text = "메인 스토리와 3년(12개월 · 360일) 장기 영지 경영, 연구·성벽 확장·네임드 영입을 거쳐 최후 결전까지 도전하는 정통 캠페인입니다."
+autowrap_mode = 3
+
+[node name="ScenarioStartButton" type="Button" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox/ScenarioCardPanel/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "3년차 시나리오 시작"
+
+[node name="RoguelikeCardPanel" type="PanelContainer" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Margin" type="MarginContainer" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox/RoguelikeCardPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox/RoguelikeCardPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Badge" type="Label" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox/RoguelikeCardPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.48, 0.94, 0.68, 1)
+theme_override_font_sizes/font_size = 12
+text = "ROGUELIKE  ·  사계절 120일 압축 원정"
+
+[node name="Title" type="Label" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox/RoguelikeCardPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 1, 0.92, 1)
+theme_override_font_sizes/font_size = 22
+text = "1년차 로그라이크 모드"
+
+[node name="Desc" type="Label" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox/RoguelikeCardPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.78, 0.83, 0.92, 1)
+theme_override_font_sizes/font_size = 13
+text = "봄·여름·가을·겨울 120일 동안 로비에서 육성한 영웅과 직접 편성한 원정 덱 풀(최대 12명) · 선발대 3인으로 돌파하는 압축 원정 모드입니다."
+autowrap_mode = 3
+
+[node name="RoguelikeLoadoutSummaryLabel" type="Label" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox/RoguelikeCardPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.68, 0.92, 0.78, 1)
+theme_override_font_sizes/font_size = 12
+text = "현재 편성: 초기 선발대 3/3명  ·  원정 덱 풀 5/12명"
+autowrap_mode = 3
+
+[node name="RoguelikeStartButton" type="Button" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/ModeCardsHBox/RoguelikeCardPanel/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "1년차 로그라이크 출정"
+
+[node name="HSeparator2" type="HSeparator" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="BottomActionsHBox" type="HBoxContainer" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LobbyMetaButton" type="Button" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/BottomActionsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 2.0
+theme_override_font_sizes/font_size = 17
+text = "🏰 로비 정비소 (가챠 · 영웅 육성 · 원정 덱)"
+
+[node name="ContinueSlotsButton" type="Button" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/BottomActionsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 50)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "시나리오 슬롯"
+
+[node name="SettingsButton" type="Button" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/BottomActionsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 50)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "환경 설정"
 
 [node name="SaveSlotsPanel" type="PanelContainer" parent="CenterContainer"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(860, 0)
+custom_minimum_size = Vector2(900, 0)
 layout_mode = 2
 
 [node name="MarginContainer" type="MarginContainer" parent="CenterContainer/SaveSlotsPanel"]
@@ -100,20 +234,40 @@ theme_override_constants/margin_bottom = 24
 
 [node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/SaveSlotsPanel/MarginContainer"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14
 
 [node name="SaveTitle" type="Label" parent="CenterContainer/SaveSlotsPanel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "저장 데이터 선택 (최대 3개 슬롯)"
 horizontal_alignment = 1
 
+[node name="SaveModeHintLabel" type="Label" parent="CenterContainer/SaveSlotsPanel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.75, 0.82, 0.92, 1)
+theme_override_font_sizes/font_size = 13
+text = "빈 슬롯에서 새 게임을 시작하거나 기존 저장 슬롯을 불러올 수 있습니다."
+horizontal_alignment = 1
+autowrap_mode = 3
+
 [node name="HSeparator" type="HSeparator" parent="CenterContainer/SaveSlotsPanel/MarginContainer/VBoxContainer"]
 layout_mode = 2
 
-[node name="SlotsVBox" type="VBoxContainer" parent="CenterContainer/SaveSlotsPanel/MarginContainer/VBoxContainer"]
+[node name="SlotsScroll" type="ScrollContainer" parent="CenterContainer/SaveSlotsPanel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 290)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="SlotsVBox" type="VBoxContainer" parent="CenterContainer/SaveSlotsPanel/MarginContainer/VBoxContainer/SlotsScroll"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
 [node name="SaveBackButton" type="Button" parent="CenterContainer/SaveSlotsPanel/MarginContainer/VBoxContainer"]
@@ -232,9 +386,11 @@ text = "전체 화면 모드"
 [node name="SettingsStatusLabel" type="Label" parent="CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.55, 0.95, 0.65, 1)
 theme_override_font_sizes/font_size = 13
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="ButtonsHBox" type="HBoxContainer" parent="CenterContainer/SettingsPanel/MarginContainer/VBoxContainer"]
 layout_mode = 2
@@ -253,3 +409,608 @@ custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "뒤로 가기"
+
+[node name="RoguelikePrepOverlay" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="DimRect" type="ColorRect" parent="RoguelikePrepOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.06, 0.78)
+
+[node name="Margin" type="MarginContainer" parent="RoguelikePrepOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 80
+theme_override_constants/margin_top = 44
+theme_override_constants/margin_right = 80
+theme_override_constants/margin_bottom = 44
+
+[node name="RoguelikePrepPanel" type="PanelContainer" parent="RoguelikePrepOverlay/Margin"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="InnerMargin" type="MarginContainer" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="VBox" type="VBoxContainer" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PrepTitle" type="Label" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.96, 0.72, 1)
+theme_override_font_sizes/font_size = 24
+text = "⚔ 1년차 로그라이크 원정 출정 확인 (120일)"
+horizontal_alignment = 1
+
+[node name="PrepValidationLabel" type="Label" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "초기 선발대 3명과 원정 덱 풀이 준비되었습니다."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="PrepActiveRunPanel" type="PanelContainer" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox/PrepActiveRunPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
+
+[node name="PrepActiveRunLabel" type="Label" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox/PrepActiveRunPanel/Margin"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.74, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "진행 중인 로그라이크 원정이 있습니다."
+autowrap_mode = 3
+
+[node name="HSeparator" type="HSeparator" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox"]
+layout_mode = 2
+
+[node name="VanguardLbl" type="Label" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.85, 0.48, 1)
+theme_override_font_sizes/font_size = 15
+text = "1일차 즉시 합류 · 초기 선발대 (최대 3명)"
+
+[node name="PrepVanguardHBox" type="HBoxContainer" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DeckLbl" type="Label" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.86, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "인게임 술집 모집 후보 · 원정 덱 풀 (최대 12명)"
+
+[node name="PrepDeckScroll" type="ScrollContainer" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="PrepDeckGrid" type="GridContainer" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox/PrepDeckScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 4
+
+[node name="PrepButtonsHBox" type="HBoxContainer" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PrepCancelButton" type="Button" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox/PrepButtonsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 46)
+layout_mode = 2
+text = "취소"
+
+[node name="PrepEditDeckButton" type="Button" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox/PrepButtonsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "덱 · 선발대 수정"
+
+[node name="PrepContinueButton" type="Button" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox/PrepButtonsHBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(190, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "▶ 원정 이어하기"
+
+[node name="PrepProceedButton" type="Button" parent="RoguelikePrepOverlay/Margin/RoguelikePrepPanel/InnerMargin/VBox/PrepButtonsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(190, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "⚔ 새 원정 출정"
+
+[node name="LobbyOverlay" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="LobbyDimRect" type="ColorRect" parent="LobbyOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.06, 0.82)
+
+[node name="LobbyOuterMargin" type="MarginContainer" parent="LobbyOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 20
+
+[node name="LobbyPanel" type="PanelContainer" parent="LobbyOverlay/LobbyOuterMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="LobbyInnerMargin" type="MarginContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="LobbyVBox" type="VBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LobbyHeaderHBox" type="HBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LobbyTitle" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyHeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.98, 0.85, 0.48, 1)
+theme_override_font_sizes/font_size = 22
+text = "🏰 로비 정비소 · 계정 영구 메타"
+
+[node name="LobbyCurrencyLabel" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyHeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.45, 1)
+theme_override_font_sizes/font_size = 15
+text = "💎 소환석: 1,500"
+
+[node name="LobbyShardsLabel" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyHeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.86, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "🧩 조각: 0"
+
+[node name="LobbyCollectionLabel" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyHeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.94, 0.74, 1)
+theme_override_font_sizes/font_size = 15
+text = "★ 영웅: 5 / 42"
+
+[node name="LobbyCloseButton" type="Button" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyHeaderHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(148, 38)
+layout_mode = 2
+text = "타이틀로 닫기"
+
+[node name="LobbyTabContainer" type="TabContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+current_tab = 0
+
+[node name="① 영웅 소환 (가챠)" type="VBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+metadata/_tab_index = 0
+
+[node name="GachaBannerPanel" type="PanelContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaBannerPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="HBox" type="HBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaBannerPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="InfoVBox" type="VBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaBannerPanel/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="BannerTitle" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaBannerPanel/Margin/HBox/InfoVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.50, 1)
+theme_override_font_sizes/font_size = 18
+text = "✦ 영웅 소환 제단 (상시 영웅 풀)"
+
+[node name="GachaInfoLabel" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaBannerPanel/Margin/HBox/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.76, 0.82, 0.92, 1)
+theme_override_font_sizes/font_size = 12
+text = "확률: SSR 3% · SR 17% · R 45% · N 35%  |  10회 소환 시 SR 이상 1명 확정  |  50회 SSR 확정 천장  |  중복 조각 (N:5/R:15/SR:40/SSR:100)"
+autowrap_mode = 3
+
+[node name="GachaPityLabel" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaBannerPanel/Margin/HBox/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.86, 0.44, 1)
+theme_override_font_sizes/font_size = 13
+text = "✦ SSR 확정 천장: 50회 남음 (누적 0 / 50)"
+autowrap_mode = 3
+
+[node name="GachaStatusLabel" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaBannerPanel/Margin/HBox/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.64, 0.94, 0.76, 1)
+theme_override_font_sizes/font_size = 13
+text = "소환 버튼을 눌러 새로운 영웅을 해금하거나 잠재력 육성 조각을 획득하세요. (카드 우클릭/ⓘ 상세 보기)"
+autowrap_mode = 3
+
+[node name="ButtonsHBox" type="HBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaBannerPanel/Margin/HBox"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 10
+
+[node name="GachaRoll1Button" type="Button" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaBannerPanel/Margin/HBox/ButtonsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(148, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "1회 소환
+💎 150"
+
+[node name="GachaRoll10Button" type="Button" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaBannerPanel/Margin/HBox/ButtonsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(184, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "10회 소환 (SR+ 확정)
+💎 1,500"
+
+[node name="GachaSubViewHBox" type="HBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="GachaViewResultsButton" type="Button" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaSubViewHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "✦ 소환 결과"
+
+[node name="GachaViewCodexButton" type="Button" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaSubViewHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(190, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "📖 영웅 도감 (미보유 포함)"
+
+[node name="GachaCodexSummaryLabel" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaSubViewHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.76, 0.88, 0.98, 1)
+theme_override_font_sizes/font_size = 12
+text = "전체 보유율: 5 / 42명 (12%)"
+horizontal_alignment = 2
+autowrap_mode = 3
+
+[node name="GachaResultsScroll" type="ScrollContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="GachaResultsGrid" type="GridContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/① 영웅 소환 (가챠)/GachaResultsScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+columns = 5
+
+[node name="② 영웅 잠재력 육성" type="HBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 14
+metadata/_tab_index = 1
+
+[node name="LeftListVBox" type="VBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/② 영웅 잠재력 육성"]
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.25
+theme_override_constants/separation = 8
+
+[node name="ListHeaderHBox" type="HBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/② 영웅 잠재력 육성/LeftListVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ListTitle" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/② 영웅 잠재력 육성/LeftListVBox/ListHeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.98, 0.85, 0.48, 1)
+theme_override_font_sizes/font_size = 15
+text = "보유 영웅 목록 (좌클릭 선택 · 우클릭/ⓘ 상세)"
+
+[node name="PotentialFilterHBox" type="HBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/② 영웅 잠재력 육성/LeftListVBox/ListHeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PotentialHeroScroll" type="ScrollContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/② 영웅 잠재력 육성/LeftListVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="PotentialHeroListVBox" type="VBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/② 영웅 잠재력 육성/LeftListVBox/PotentialHeroScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="RightDetailPanel" type="PanelContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/② 영웅 잠재력 육성"]
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DetailMargin" type="MarginContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/② 영웅 잠재력 육성/RightDetailPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="PotentialDetailScroll" type="ScrollContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/② 영웅 잠재력 육성/RightDetailPanel/DetailMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="PotentialDetailVBox" type="VBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/② 영웅 잠재력 육성/RightDetailPanel/DetailMargin/PotentialDetailScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="③ 로그라이크 원정 덱 편성" type="VBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+metadata/_tab_index = 2
+
+[node name="VanguardSectionPanel" type="PanelContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/VanguardSectionPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/VanguardSectionPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TopRow" type="HBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/VanguardSectionPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="VanguardHeaderLabel" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/VanguardSectionPanel/Margin/VBox/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.98, 0.85, 0.48, 1)
+theme_override_font_sizes/font_size = 15
+text = "⚔ 초기 선발대 (1일차 시작 파티 · 3 / 3)"
+autowrap_mode = 3
+
+[node name="DeckValidationPillLabel" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/VanguardSectionPanel/Margin/VBox/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.96, 0.72, 1)
+theme_override_font_sizes/font_size = 13
+text = "✓ 출정 준비 완료 (자동 저장)"
+
+[node name="DeckAutoFillButton" type="Button" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/VanguardSectionPanel/Margin/VBox/TopRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(138, 32)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "✦ 추천 자동 편성"
+
+[node name="DeckClearButton" type="Button" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/VanguardSectionPanel/Margin/VBox/TopRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 32)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "전체 해제"
+
+[node name="DeckRoleSummaryLabel" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/VanguardSectionPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.76, 0.88, 0.98, 1)
+theme_override_font_sizes/font_size = 12
+text = "원정 덱 역할 비율: 🛡 전위 2명 · ⚔ 중위 1명 · 🏹 후위 2명  |  선발대: 전위 1 · 중위 0 · 후위 2"
+autowrap_mode = 3
+
+[node name="VanguardSlotsHBox" type="HBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/VanguardSectionPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DeckSplitHBox" type="HBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="DeckPoolSectionPanel" type="PanelContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/DeckSplitHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Margin" type="MarginContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/DeckSplitHBox/DeckPoolSectionPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/DeckSplitHBox/DeckPoolSectionPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DeckPoolHeaderLabel" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/DeckSplitHBox/DeckPoolSectionPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.66, 0.86, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "📜 원정 덱 풀 (술집 모집 후보 · 5 / 12)"
+autowrap_mode = 3
+
+[node name="DeckPoolScroll" type="ScrollContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/DeckSplitHBox/DeckPoolSectionPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="DeckPoolListVBox" type="VBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/DeckSplitHBox/DeckPoolSectionPanel/Margin/VBox/DeckPoolScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="OwnedPoolSectionPanel" type="PanelContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/DeckSplitHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Margin" type="MarginContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/DeckSplitHBox/OwnedPoolSectionPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/DeckSplitHBox/OwnedPoolSectionPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="OwnedPoolHeaderLabel" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/DeckSplitHBox/OwnedPoolSectionPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.84, 0.90, 0.98, 1)
+theme_override_font_sizes/font_size = 15
+text = "📦 보유 영웅 보관함 (덱 풀에 추가)"
+autowrap_mode = 3
+
+[node name="OwnedPoolScroll" type="ScrollContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/DeckSplitHBox/OwnedPoolSectionPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="OwnedDeckCandidatesVBox" type="VBoxContainer" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성/DeckSplitHBox/OwnedPoolSectionPanel/Margin/VBox/OwnedPoolScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="DeckStatusLabel" type="Label" parent="LobbyOverlay/LobbyOuterMargin/LobbyPanel/LobbyInnerMargin/LobbyVBox/LobbyTabContainer/③ 로그라이크 원정 덱 편성"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.68, 0.92, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "덱 풀과 선발대 변경 사항은 즉시 계정 데이터(AccountManager)에 영구 저장됩니다."
+autowrap_mode = 3

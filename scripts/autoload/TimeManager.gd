@@ -17,6 +17,15 @@ const EVENT_STAGE_NAMES: Dictionary = {
 	6: "6단계 · 결전기 (3년차 가을·겨울~)",
 }
 
+const ROGUELIKE_EVENT_STAGE_NAMES: Dictionary = {
+	1: "1단계 · 초반 개척 (1~20일 · 봄)",
+	2: "2단계 · 전선 확장 (21~40일 · 봄~여름)",
+	3: "3단계 · 중반 격전 (41~60일 · 여름)",
+	4: "4단계 · 가을 공세 (61~80일 · 가을)",
+	5: "5단계 · 겨울 위기 (81~100일 · 가을~겨울)",
+	6: "6단계 · 최후 결전 (101~120일 · 겨울)",
+}
+
 enum Season {
 	SPRING,
 	SUMMER,
@@ -60,26 +69,35 @@ func is_defense_day(day: int = current_day_of_month) -> bool:
 	return day > 0 and (day % DEFENSE_INTERVAL_DAYS) == 0
 
 
-## 3년차 마지막 디펜스 데이(3년차 4계절/겨울 30일차 또는 총 360일차 디펜스 데이) 여부를 반환합니다.
+## 현재 게임 모드(3년차 시나리오 360일 / 1년차 로그라이크 120일)의 최종 결전 디펜스 데이 여부를 반환합니다.
 func is_final_battle_day() -> bool:
 	if GlobalData.is_endless_mode or GlobalData.victory_achieved:
 		return false
-	var is_y3_last_day: bool = (
-		current_year == FINAL_YEAR
+	var target_year: int = GlobalData.get_target_final_year()
+	var target_total_day: int = GlobalData.get_target_final_day()
+	var is_target_last_day: bool = (
+		current_year == target_year
 		and current_season == Season.WINTER
 		and current_day_of_month == DAYS_PER_MONTH
 	)
-	var is_past_final_def: bool = (GlobalData.current_day >= FINAL_TOTAL_DAY and is_defense_day())
-	return is_y3_last_day or is_past_final_def
+	var is_past_final_def: bool = (GlobalData.current_day >= target_total_day and is_defense_day())
+	return is_target_last_day or is_past_final_def
 
 
-## 현재 진행 월(1년차 1월~3년차 12월+)을 총 6단계 시기(1~6)로 반환합니다.
-func get_event_stage(month: int = current_month) -> int:
-	return clampi(int((maxi(1, month) - 1) / 2) + 1, 1, 6)
+## 현재 진행 시기를 총 6단계(1~6)로 반환합니다.
+## - 3년차 시나리오: 2개월 단위 (1~12월 → 1~6단계)
+## - 1년차 로그라이크: 20일 단위 압축 (1~120일 → 1~6단계, 후반 던전·고등급 장비·이벤트 정상 해금)
+func get_event_stage(month: int = -1) -> int:
+	if month < 0 and GlobalData != null and GlobalData.is_roguelike_mode():
+		return clampi(floori(float(maxi(1, GlobalData.current_day) - 1) / 20.0) + 1, 1, 6)
+	var eff_month: int = current_month if month < 0 else month
+	return clampi(floori(float(maxi(1, eff_month) - 1) / 2.0) + 1, 1, 6)
 
 
 func get_event_stage_label(stage: int = -1) -> String:
 	var s: int = get_event_stage() if stage < 1 else clampi(stage, 1, 6)
+	if GlobalData != null and GlobalData.is_roguelike_mode():
+		return str(ROGUELIKE_EVENT_STAGE_NAMES.get(s, "%d단계 · 원정" % s))
 	return str(EVENT_STAGE_NAMES.get(s, "%d단계" % s))
 
 
@@ -125,30 +143,30 @@ func get_season_enemy_multipliers() -> Dictionary:
 	match current_season:
 		Season.SUMMER:
 			return {
-				"hp": 1.15,
-				"atk": 1.18,
+				"hp": 1.08,
+				"atk": 1.10,
 				"def": 1.00,
-				"speed": 1.15,
+				"speed": 1.10,
 				"bonus_effect": "BURN",
-				"trait_label": "여름 열파 (계절 HP×1.15, ATK×1.18, 속도+15% / 실효 %s / 화상 특성)" % eff_text,
+				"trait_label": "여름 열파 (계절 HP×1.08, ATK×1.10, 속도+10% / 실효 %s / 화상 특성)" % eff_text,
 			}
 		Season.AUTUMN:
 			return {
-				"hp": 1.30,
-				"atk": 1.25,
-				"def": 1.15,
-				"speed": 1.10,
+				"hp": 1.14,
+				"atk": 1.14,
+				"def": 1.10,
+				"speed": 1.06,
 				"bonus_effect": "DEF_DOWN",
-				"trait_label": "가을 침공 (계절 HP×1.30, ATK×1.25, DEF×1.15 / 실효 %s / 파쇄 특성)" % eff_text,
+				"trait_label": "가을 침공 (계절 HP×1.14, ATK×1.14, DEF×1.10 / 실효 %s / 파쇄 특성)" % eff_text,
 			}
 		Season.WINTER:
 			return {
-				"hp": 1.50,
-				"atk": 1.30,
-				"def": 1.35,
+				"hp": 1.22,
+				"atk": 1.18,
+				"def": 1.18,
 				"speed": 1.00,
 				"bonus_effect": "SLOW",
-				"trait_label": "겨울 혹한 (계절 HP×1.50, ATK×1.30, DEF×1.35 / 실효 %s / 빙결 감속)" % eff_text,
+				"trait_label": "겨울 혹한 (계절 HP×1.22, ATK×1.18, DEF×1.18 / 실효 %s / 빙결 감속)" % eff_text,
 			}
 		_:
 			return {

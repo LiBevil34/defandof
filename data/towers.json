@@ -4,18 +4,18 @@
 		{
 			"id": "tower_flame_mortar",
 			"name": "작렬 화염 박격포",
-			"description": "화염 속성 대형 광역(AOE_LARGE) 포격을 가해 화상을 입히는 화력 타워입니다.",
+			"description": "화염 속성 대형 광역(AOE_LARGE) 고화력 포격과 강력한 화상을 입히는 순수 화력 특화 타워입니다.",
 			"element": "FIRE",
 			"tower_role": "ATTACK",
-			"atk": 26,
-			"attack_interval": 2.2,
+			"atk": 32,
+			"attack_interval": 2.1,
 			"target_scope": "AOE_LARGE",
 			"on_hit_effect_id": "skill_tower_flame_burn",
 			"build_cost": {
 				"wood": 12,
 				"stone": 12,
 				"materials": 20,
-				"gold": 40
+				"gold": 45
 			}
 		},
 		{
@@ -38,92 +38,93 @@
 		{
 			"id": "tower_ballista_pierce",
 			"name": "철갑 파쇄 발리스타",
-			"description": "빠른 속도로 단일 적을 저격하고 방어력 감소(DEF_DOWN)를 부여합니다.",
+			"description": "빠른 속도로 단일 적을 저격해 방어력 감소(DEF_DOWN)를 부여하며, 보스·공성병기에게 +30% 추가 피해를 입힙니다.",
 			"element": "EARTH",
 			"tower_role": "ATTACK",
-			"atk": 32,
-			"attack_interval": 1.15,
+			"atk": 38,
+			"attack_interval": 1.1,
+			"boss_siege_bonus": 0.3,
 			"target_scope": "SINGLE_FRONT",
 			"on_hit_effect_id": "skill_tower_shatter_def",
 			"build_cost": {
 				"wood": 14,
 				"stone": 6,
 				"materials": 14,
-				"gold": 30
+				"gold": 35
 			}
 		},
 		{
 			"id": "tower_storm_beacon",
 			"name": "천둥 폭풍 첨탑",
-			"description": "전장 전체(ALL_ENEMIES) 적에게 번개 마법 타격을 가하는 고급 광역 타워입니다.",
+			"description": "전장 전체(ALL_ENEMIES) 적에게 번개 타격과 감전(받는 피해 +10%)을 부여하는 최상위 광역 시너지 타워입니다.",
 			"element": "LIGHTNING",
 			"tower_role": "ATTACK",
-			"atk": 20,
-			"attack_interval": 2.6,
+			"atk": 22,
+			"attack_interval": 2.7,
 			"target_scope": "ALL_ENEMIES",
-			"on_hit_effect_id": "",
+			"on_hit_effect_id": "skill_tower_storm_shock",
 			"build_cost": {
 				"wood": 16,
 				"stone": 18,
 				"materials": 28,
-				"gold": 60
+				"gold": 68
 			}
 		},
 		{
 			"id": "tower_sanctuary_totem",
 			"name": "성역 수호 토템",
-			"description": "주기적으로 배치된 아군 영웅을 치유하고 보호막과 방어 버프를 부여하며 성벽을 조금씩 보수하는 지원형 타워입니다.",
+			"description": "주기적으로 배치된 아군 영웅을 치유하고 보호막과 방어 버프를 부여하며 성벽을 보수하는 지원형 타워입니다.",
 			"element": "LIGHT",
 			"tower_role": "SUPPORT",
 			"atk": 0,
-			"attack_interval": 3.0,
+			"attack_interval": 4.2,
 			"target_scope": "ALL_ALLIES",
 			"on_hit_effect_id": "skill_tower_sanctuary_blessing",
-			"support_heal": 16,
-			"support_shield": 24,
-			"wall_repair": 3,
+			"support_heal": 14,
+			"support_shield": 18,
+			"wall_repair": 2,
 			"build_cost": {
 				"wood": 12,
 				"stone": 16,
 				"materials": 22,
-				"gold": 48
+				"gold": 52
 			}
 		},
 		{
 			"id": "tower_oil_catapult",
 			"name": "유황 맹화 투석기",
-			"description": "유황 화염탄을 대형 광역(AOE_LARGE)으로 투척해 화상과 방어력 붕괴를 동시에 일으킵니다.",
+			"description": "유황 화염탄을 대형 광역(AOE_LARGE)으로 투척해 화상과 방어력 붕괴(-25%)를 동시에 일으키는 디버프 특화 타워입니다.",
 			"element": "DARK",
 			"tower_role": "ATTACK",
-			"atk": 34,
-			"attack_interval": 2.5,
+			"atk": 22,
+			"attack_interval": 2.7,
 			"target_scope": "AOE_LARGE",
 			"on_hit_effect_id": "skill_tower_acid_oil",
 			"build_cost": {
 				"wood": 18,
 				"stone": 14,
 				"materials": 26,
-				"gold": 55
+				"gold": 60
 			}
 		},
 		{
 			"id": "tower_war_horn_spire",
 			"name": "전술 공명 첨탑",
-			"description": "배치된 전 아군에게 보호막과 공격력·공격속도 버프를 지속적으로 울려 퍼뜨리는 지휘 지원 타워입니다.",
+			"description": "배치된 전 아군에게 주기적으로 보호막과 공격력(+18%)·공격속도(+12%) 버프를 부여하는 지휘 지원 타워입니다.",
 			"element": "WIND",
 			"tower_role": "SUPPORT",
 			"atk": 0,
-			"attack_interval": 2.8,
+			"attack_interval": 5.0,
 			"target_scope": "ALL_ALLIES",
 			"on_hit_effect_id": "skill_tower_war_horn",
 			"support_heal": 0,
-			"support_shield": 14,
+			"support_shield": 10,
 			"wall_repair": 0,
 			"build_cost": {
 				"wood": 14,
 				"stone": 12,
 				"materials": 24,
-				"gold": 52
+				"gold": 58
 			}
 		}
 	]

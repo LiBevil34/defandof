@@ -105,6 +105,7 @@ var _has_moved_this_turn: bool = false
 var _pending_item_id: String = ""
 var _prep_target_hero_uid: int = -1
 var _auto_turn_seq: int = 0
+var _is_ally_auto_pending: bool = false
 var _floating_layer: Control = null
 var _element_chart_overlay: ColorRect = null
 var _battle_detail_overlay: ColorRect = null
@@ -140,7 +141,12 @@ func _ready() -> void:
 	auto_battle_button.pressed.connect(_on_auto_battle_pressed)
 	speed_button.pressed.connect(_on_speed_pressed)
 	GlobalData.battle_settings_changed.connect(_sync_battle_control_buttons)
-	restart_button.pressed.connect(func() -> void: start_battle(_is_boss_battle, _atk_bonus, _hp_bonus, _is_elite_battle, _encounter_type, _enemy_stat_mult))
+	restart_button.pressed.connect(func() -> void:
+		if get_tree().current_scene != self:
+			return
+		start_battle(_is_boss_battle, _atk_bonus, _hp_bonus, _is_elite_battle, _encounter_type, _enemy_stat_mult)
+	)
+	restart_button.visible = (get_tree().current_scene == self)
 	finish_phase_button.pressed.connect(_on_finish_phase_pressed)
 
 	_build_grid_ui(Team.ALLY, ally_grid)
@@ -326,7 +332,8 @@ func _build_grid_ui(team: Team, grid_container: GridContainer) -> void:
 	for row in range(GRID_ROWS):
 		for rank in col_ranks:
 			var slot_root := Control.new()
-			slot_root.custom_minimum_size = Vector2(228, 152)
+			slot_root.custom_minimum_size = Vector2(174, 134)
+			slot_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 			var bg_rect := Panel.new()
 			bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -495,6 +502,8 @@ func start_battle(is_boss: bool = false, atk_bonus: int = 0, hp_bonus: int = 0, 
 	_ranger_danger_sense_active = bool(GlobalData.get_party_exploration_bonuses().get("danger_sense", false))
 	_battle_over = false
 	_is_busy = false
+	_is_ally_auto_pending = false
+	_auto_turn_seq += 1
 	_next_unit_id = 1
 	_hovered_team = -1
 	_hovered_slot = Vector2i(-1, -1)
@@ -800,10 +809,11 @@ func _spawn_enemies_from_data() -> void:
 		var e_role_cat: String = "후위" if rank_int == Rank.BACK else ("중위" if rank_int == Rank.MIDDLE else "전위")
 		var active_ids: Array = tpl.get("active_skill_ids", [])
 		var passive_ids: Array = tpl.get("passive_skill_ids", [])
+		var first_week_hp_relief: float = 0.85 if (total_days <= 5 and not _is_boss_battle and not _is_elite_battle) else 1.0
 		var scaled: Dictionary = DataManager.compute_enemy_combat_stats(
 			tpl,
 			cal_mult,
-			float(s_mults.get("hp", 1.0)) * _enemy_stat_mult * early_inv,
+			float(s_mults.get("hp", 1.0)) * _enemy_stat_mult * early_inv * first_week_hp_relief,
 			float(s_mults.get("atk", 1.0)) * _enemy_stat_mult * early_inv,
 			float(s_mults.get("def", 1.0)),
 			spd_mult
@@ -1237,6 +1247,8 @@ func _rebuild_turn_queue() -> void:
 
 
 func _advance_turn() -> void:
+	_auto_turn_seq += 1
+	_is_ally_auto_pending = false
 	_skill_targeting_mode = false
 	_item_targeting_mode = false
 	_move_targeting_mode = false
@@ -1307,8 +1319,11 @@ func _advance_turn() -> void:
 
 func _skip_stunned_turn() -> void:
 	_is_busy = true
+	_is_ally_auto_pending = false
+	_auto_turn_seq += 1
+	var my_seq: int = _auto_turn_seq
 	await get_tree().create_timer(_get_step_delay(0.45)).timeout
-	if not is_inside_tree() or _battle_over:
+	if not is_inside_tree() or _battle_over or my_seq != _auto_turn_seq:
 		return
 	_is_busy = false
 	_advance_turn()
@@ -1489,6 +1504,7 @@ func _on_skill_slot_pressed(slot_name: String) -> void:
 		return
 	var can_interrupt_auto_ult: bool = (
 		_is_busy
+		and _is_ally_auto_pending
 		and slot_name == "ultimate"
 		and GlobalData.auto_battle_mode == GlobalData.AutoBattleMode.AUTO_SAVE_ULT
 	)
@@ -1511,6 +1527,7 @@ func _on_skill_slot_pressed(slot_name: String) -> void:
 
 	if can_interrupt_auto_ult:
 		_auto_turn_seq += 1
+		_is_ally_auto_pending = false
 		_is_busy = false
 		var smart_target: Dictionary = _pick_smart_target_for_skill(_active_unit, skill)
 		_execute_skill(_active_unit, skill, smart_target, slot_name)
@@ -1580,10 +1597,11 @@ func _on_slot_pressed(team: Team, rank: Rank, row: int) -> void:
 
 	if _skill_targeting_mode:
 		var skill: Dictionary = _get_active_unit_skill(_selected_skill_slot)
-		if skill.is_empty():
+		var sk_effects: Array = skill.get("effects", []) if not skill.is_empty() else []
+		if skill.is_empty() or sk_effects.is_empty():
 			_skill_targeting_mode = false
 			return
-		var primary_scope: String = str(skill["effects"][0].get("target_scope", "SINGLE_FRONT"))
+		var primary_scope: String = str(sk_effects[0].get("target_scope", "SINGLE_FRONT"))
 		if not _is_valid_skill_click_target(target, primary_scope):
 			return
 		_execute_skill(_active_unit, skill, target, _selected_skill_slot)
@@ -1715,6 +1733,8 @@ func _execute_skill(caster: Dictionary, skill: Dictionary, clicked_target: Dicti
 	var mage_mana_bonus_done: bool = false
 
 	for eff in effects:
+		if int(caster.get("hp", 0)) <= 0:
+			break
 		var eff_type: String = str(eff.get("effect_type", "DAMAGE"))
 		var scope: String = str(eff.get("target_scope", "SINGLE_FRONT"))
 		var mult: float = float(eff.get("multiplier", 1.0))
@@ -1730,6 +1750,8 @@ func _execute_skill(caster: Dictionary, skill: Dictionary, clicked_target: Dicti
 			continue
 
 		for target in targets:
+			if int(caster.get("hp", 0)) <= 0:
+				break
 			if int(target["hp"]) <= 0:
 				continue
 			if eff_type == "DAMAGE":
@@ -1995,10 +2017,13 @@ func _spawn_brood_minions(parent_unit: Dictionary) -> int:
 
 func _run_enemy_turn() -> void:
 	_is_busy = true
+	_is_ally_auto_pending = false
+	_auto_turn_seq += 1
+	var my_seq: int = _auto_turn_seq
 	_refresh_ui()
 
 	await get_tree().create_timer(_get_step_delay(0.45)).timeout
-	if not is_inside_tree() or _battle_over:
+	if not is_inside_tree() or _battle_over or my_seq != _auto_turn_seq or _active_unit.is_empty() or _active_unit["team"] != Team.ENEMY:
 		return
 
 	var used_skill: bool = false
@@ -2241,6 +2266,7 @@ func _predict_enemy_action(enemy: Dictionary) -> Dictionary:
 # ==========================================
 func _run_ally_auto_turn() -> void:
 	_is_busy = true
+	_is_ally_auto_pending = true
 	_auto_turn_seq += 1
 	var my_seq: int = _auto_turn_seq
 	_refresh_ui()
@@ -2248,6 +2274,7 @@ func _run_ally_auto_turn() -> void:
 	await get_tree().create_timer(_get_step_delay(0.32)).timeout
 	if not is_inside_tree() or _battle_over or my_seq != _auto_turn_seq:
 		return
+	_is_ally_auto_pending = false
 	if GlobalData.auto_battle_mode == GlobalData.AutoBattleMode.MANUAL or _active_unit.is_empty() or _active_unit["team"] != Team.ALLY:
 		_is_busy = false
 		_refresh_ui()
@@ -2612,71 +2639,6 @@ func _check_battle_end() -> bool:
 	var allies_alive: int = _get_living_units(Team.ALLY).size()
 	var enemies_alive: int = _get_living_units(Team.ENEMY).size()
 
-	if enemies_alive == 0:
-		_battle_over = true
-		_last_victory = true
-		_active_unit = {}
-		_sync_ally_hp_to_global()
-		GlobalData.apply_party_battle_fatigue()
-		var svc_logs: PackedStringArray = _finalize_hero_service_and_traumas(true)
-		var surviving_uids: Array[int] = []
-		for au in _units:
-			if au["team"] == Team.ALLY and int(au.get("hp", 0)) > 0:
-				var h_uid: int = int(au.get("hero_uid", -1))
-				if h_uid > 0:
-					surviving_uids.append(h_uid)
-		var reward_mult: float = maxf(1.0, GlobalData.get_calendar_difficulty_mult())
-		var base_exp: int = 75 if _is_boss_battle else (45 if _is_elite_battle else 25)
-		var exp_gain: int = maxi(1, roundi(float(base_exp) * reward_mult))
-		var exp_reports: Array[Dictionary] = GlobalData.grant_party_exp(surviving_uids, exp_gain)
-		var gold_mult: float = float(GlobalData.get_party_exploration_bonuses().get("gold_bonus_mult", 1.0))
-		var base_gold: int = 70 if _is_boss_battle else (50 if _is_elite_battle else 30)
-		var base_mat: int = 25 if _is_boss_battle else (18 if _is_elite_battle else 10)
-		var fine_food_gain: int = 0
-		if _is_boss_battle:
-			fine_food_gain = 2 if randf() < 0.45 else 1
-		elif _is_elite_battle:
-			fine_food_gain = 1 if randf() < 0.50 else 0
-		else:
-			fine_food_gain = 1 if randf() < 0.22 else 0
-		var reward: Dictionary = {
-			"gold": maxi(1, roundi(float(base_gold) * gold_mult * reward_mult)),
-			"materials": base_mat,
-			"fine_food": fine_food_gain,
-			"exp_gained": exp_gain,
-			"exp_reports": exp_reports,
-		}
-		var delta_payload: Dictionary = {"gold": reward["gold"], "materials": reward["materials"]}
-		if fine_food_gain > 0:
-			delta_payload["fine_food"] = fine_food_gain
-		GlobalData.apply_deltas(delta_payload)
-		var lv_ups: PackedStringArray = []
-		for rep in exp_reports:
-			if bool(rep.get("leveled_up", false)):
-				lv_ups.append("★ %s Lv.%d 달성!" % [str(rep["hero_name"]), int(rep["new_level"])])
-		var lv_str: String = (" | " + ", ".join(lv_ups)) if not lv_ups.is_empty() else ""
-		var fine_str: String = (", 고급 식량 +%d" % fine_food_gain) if fine_food_gain > 0 else ""
-		var win_msg: String = "승리! 모든 적을 섬멸했습니다! (전리품: 골드 +%d, 자재 +%d%s, EXP +%d%s / 직군별 전투 피로도 누적)" % [
-			reward["gold"], reward["materials"], fine_str, exp_gain, lv_str
-		]
-		if not svc_logs.is_empty():
-			win_msg += "\n" + "\n".join(svc_logs)
-		_set_log(win_msg)
-		finish_phase_button.disabled = false
-		skill_action_button.disabled = true
-		skill2_action_button.disabled = true
-		ultimate_action_button.disabled = true
-		guard_action_button.disabled = true
-		move_action_button.disabled = true
-		item_action_button.disabled = true
-		item_overlay.visible = false
-		if embedded_in_map:
-			finish_phase_button.text = "던전 맵으로 복귀"
-		_refresh_ui()
-		_show_victory_popup(reward)
-		battle_finished.emit(true)
-		return true
-
 	if allies_alive == 0:
 		_battle_over = true
 		_last_victory = false
@@ -2708,6 +2670,74 @@ func _check_battle_end() -> bool:
 		_refresh_ui()
 		_show_defeat_retreat_popup(wipe_info)
 		battle_finished.emit(false)
+		return true
+
+	if enemies_alive == 0:
+		_battle_over = true
+		_last_victory = true
+		_active_unit = {}
+		_sync_ally_hp_to_global()
+		GlobalData.apply_party_battle_fatigue()
+		var svc_logs: PackedStringArray = _finalize_hero_service_and_traumas(true)
+		var surviving_uids: Array[int] = []
+		for au in _units:
+			if au["team"] == Team.ALLY and int(au.get("hp", 0)) > 0:
+				var h_uid: int = int(au.get("hero_uid", -1))
+				if h_uid > 0:
+					surviving_uids.append(h_uid)
+		var reward_mult: float = maxf(1.0, GlobalData.get_calendar_difficulty_mult())
+		var base_exp: int = 75 if _is_boss_battle else (45 if _is_elite_battle else 25)
+		var exp_gain: int = maxi(1, roundi(float(base_exp) * reward_mult))
+		var exp_reports: Array[Dictionary] = GlobalData.grant_party_exp(surviving_uids, exp_gain)
+		var loot_mult: float = GlobalData.get_mode_dungeon_loot_mult()
+		var threat_loot_mult: float = maxf(1.0, GlobalData.dungeon_threat_loot_mult)
+		var gold_mult: float = float(GlobalData.get_party_exploration_bonuses().get("gold_bonus_mult", 1.0))
+		var base_gold: int = 70 if _is_boss_battle else (50 if _is_elite_battle else 30)
+		var base_mat: int = 25 if _is_boss_battle else (18 if _is_elite_battle else 10)
+		var fine_food_gain: int = 0
+		if _is_boss_battle:
+			fine_food_gain = 2 if randf() < minf(0.95, 0.45 * loot_mult) else 1
+		elif _is_elite_battle:
+			fine_food_gain = 1 if randf() < minf(0.95, 0.50 * loot_mult) else 0
+		else:
+			fine_food_gain = 1 if randf() < minf(0.95, 0.22 * loot_mult) else 0
+		var reward: Dictionary = {
+			"gold": maxi(1, roundi(float(base_gold) * gold_mult * reward_mult * loot_mult * threat_loot_mult)),
+			"materials": maxi(1, roundi(float(base_mat) * loot_mult)),
+			"fine_food": fine_food_gain,
+			"exp_gained": maxi(1, roundi(float(exp_gain) * GlobalData.get_mode_exp_mult())),
+			"exp_reports": exp_reports,
+		}
+		var delta_payload: Dictionary = {"gold": reward["gold"], "materials": reward["materials"]}
+		if fine_food_gain > 0:
+			delta_payload["fine_food"] = fine_food_gain
+		GlobalData.apply_deltas(delta_payload)
+		var lv_ups: PackedStringArray = []
+		for rep in exp_reports:
+			if bool(rep.get("leveled_up", false)):
+				lv_ups.append("★ %s Lv.%d 달성!" % [str(rep["hero_name"]), int(rep["new_level"])])
+		var lv_str: String = (" | " + ", ".join(lv_ups)) if not lv_ups.is_empty() else ""
+		var fine_str: String = (", 고급 식량 +%d" % fine_food_gain) if fine_food_gain > 0 else ""
+		var threat_gold_str: String = (" [고위협 골드+%d%%]" % roundi((threat_loot_mult - 1.0) * 100.0)) if threat_loot_mult > 1.01 else ""
+		var win_msg: String = "승리! 모든 적을 섬멸했습니다! (전리품: 골드 +%d%s, 자재 +%d%s, EXP +%d%s / 직군별 전투 피로도 누적)" % [
+			reward["gold"], threat_gold_str, reward["materials"], fine_str, int(reward["exp_gained"]), lv_str
+		]
+		if not svc_logs.is_empty():
+			win_msg += "\n" + "\n".join(svc_logs)
+		_set_log(win_msg)
+		finish_phase_button.disabled = false
+		skill_action_button.disabled = true
+		skill2_action_button.disabled = true
+		ultimate_action_button.disabled = true
+		guard_action_button.disabled = true
+		move_action_button.disabled = true
+		item_action_button.disabled = true
+		item_overlay.visible = false
+		if embedded_in_map:
+			finish_phase_button.text = "던전 맵으로 복귀"
+		_refresh_ui()
+		_show_victory_popup(reward)
+		battle_finished.emit(true)
 		return true
 
 	return false
@@ -2752,6 +2782,8 @@ func _on_finish_phase_pressed() -> void:
 func _on_retreat_pressed() -> void:
 	if _battle_over:
 		return
+	_auto_turn_seq += 1
+	_is_ally_auto_pending = false
 	_battle_over = true
 	_is_busy = false
 	_skill_targeting_mode = false
@@ -2808,71 +2840,8 @@ func _on_battle_header_gui_input(event: InputEvent) -> void:
 
 
 func _build_battle_detail_overlay() -> void:
-	if _battle_detail_overlay != null:
-		return
-	_battle_detail_overlay = ColorRect.new()
-	_battle_detail_overlay.name = "BattleDetailOverlay"
-	_battle_detail_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_battle_detail_overlay.color = Color(0.02, 0.03, 0.06, 0.80)
-	_battle_detail_overlay.visible = false
-	_battle_detail_overlay.z_index = 65
-	add_child(_battle_detail_overlay)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_battle_detail_overlay.add_child(center)
-
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(760, 520)
-	panel.add_theme_stylebox_override(
-		"panel",
-		AssetManager.make_panel_style(Color(0.09, 0.11, 0.17, 0.98), AssetManager.COL_BORDER_GOLD, 10, 2, 0)
-	)
-	center.add_child(panel)
-
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_top", 18)
-	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_bottom", 18)
-	panel.add_child(margin)
-
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
-	margin.add_child(vb)
-
-	var hdr := Label.new()
-	hdr.text = "전투 상세 · 데미지 공식 및 패시브·버프 현황"
-	hdr.add_theme_font_size_override("font_size", 19)
-	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hdr.modulate = Color(0.98, 0.86, 0.48)
-	vb.add_child(hdr)
-
-	vb.add_child(HSeparator.new())
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = false
-	vb.add_child(scroll)
-
-	var body_vb := VBoxContainer.new()
-	body_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(body_vb)
-
-	_battle_detail_body_label = Label.new()
-	_battle_detail_body_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_battle_detail_body_label.add_theme_font_size_override("font_size", 13)
-	_battle_detail_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body_vb.add_child(_battle_detail_body_label)
-
-	var close_btn := Button.new()
-	close_btn.custom_minimum_size = Vector2(0, 40)
-	close_btn.text = "닫기 (ESC)"
-	AssetManager.style_cta_button(close_btn, "slate", 7)
-	close_btn.pressed.connect(func() -> void: _battle_detail_overlay.visible = false)
-	vb.add_child(close_btn)
+	# 공용 GlobalData.show_detail_popup()으로 통합됨
+	pass
 
 
 func _format_unit_effects_detailed(unit: Dictionary) -> String:
@@ -2951,13 +2920,22 @@ func _open_battle_detail_overlay() -> void:
 			_format_unit_effects_detailed(u),
 		])
 
-	if _battle_detail_body_label != null:
-		_battle_detail_body_label.text = "\n".join(lines)
-	_battle_detail_overlay.visible = true
+	var sub_txt: String = "라운드 %d  |  아군 %d명 vs 적군 %d기" % [
+		_round_number,
+		_get_living_units(Team.ALLY).size(),
+		_get_living_units(Team.ENEMY).size(),
+	]
+	GlobalData.show_detail_popup(
+		"전투 상세 · 데미지 공식 및 패시브·버프 현황",
+		sub_txt,
+		"\n".join(lines),
+		AssetManager.COL_BORDER_GOLD,
+		"전투"
+	)
 
 
 func _build_unit_hover_tooltip(unit: Dictionary, team: Team, active_skill: Dictionary) -> String:
-	var elem_name: String = DataManager.get_element_name(str(unit.get("element", "")))
+	var elem: String = str(unit.get("element", ""))
 	var rank_name: String = RANK_NAMES.get(int(unit.get("rank", 0)), "")
 	var eff_ad: int = roundi(StatusEffectManager.get_effective_stat(unit, "ad"))
 	var eff_ap: int = roundi(StatusEffectManager.get_effective_stat(unit, "ap"))
@@ -2988,8 +2966,8 @@ func _build_unit_hover_tooltip(unit: Dictionary, team: Team, active_skill: Dicti
 				lines.append("장비패시브 [%s]: %s" % [str(sk.get("name", "")), str(sk.get("description", ""))])
 	else:
 		var aff: Dictionary = DataManager.get_element_weaknesses_and_resistances(elem)
-		var weak_arr: Array = aff.get("weaknesses", [])
-		var res_arr: Array = aff.get("resistances", [])
+		var weak_arr: Array = aff.get("weak_to", [])
+		var res_arr: Array = aff.get("resists", [])
 		var weak_names: PackedStringArray = []
 		for we in weak_arr:
 			weak_names.append(DataManager.get_element_badge_text(str(we)))
@@ -3329,11 +3307,18 @@ func _update_single_skill_button(btn: Button, slot_name: String) -> void:
 	var cur_mp: int = int(_active_unit.get("mana", 0))
 	var mp_tag: String = " (MP %d)" % m_cost if m_cost > 0 else ""
 	var eff_parts: PackedStringArray = []
+	var primary_scope_lbl: String = ""
 	for eff in skill.get("effects", []):
-		eff_parts.append("%s(×%.2f)" % [StatusEffectManager.get_effect_label(str(eff.get("effect_type", ""))), float(eff.get("multiplier", 1.0))])
-	btn.tooltip_text = "%s [%s | MP %d | CD %d턴]\n%s\n효과 계수: %s" % [
+		if primary_scope_lbl.is_empty():
+			primary_scope_lbl = DataManager.format_target_scope_korean(str(eff.get("target_scope", "SINGLE_FRONT")))
+		var et_str: String = str(eff.get("effect_type", ""))
+		var et_lbl: String = "피해" if et_str == "DAMAGE" else StatusEffectManager.get_effect_label(et_str)
+		eff_parts.append("%s(×%.2f · %s)" % [et_lbl, float(eff.get("multiplier", 1.0)), DataManager.format_target_scope_korean(str(eff.get("target_scope", "SINGLE_FRONT")), true)])
+	var scope_tag: String = " | 범위: %s" % primary_scope_lbl if not primary_scope_lbl.is_empty() else ""
+	btn.tooltip_text = "%s [%s%s | MP %d | CD %d턴]\n%s\n효과 계수: %s" % [
 		str(skill.get("name", "")),
 		DataManager.get_skill_damage_type(skill),
+		scope_tag,
 		m_cost,
 		int(skill.get("cooldown", 1)),
 		str(skill.get("description", "")),
@@ -3732,25 +3717,38 @@ func _on_item_action_pressed() -> void:
 	else:
 		for it in owned:
 			var iid: String = str(it.get("id", ""))
+			var it_copy: Dictionary = it
+			var r_col: Color = DataManager.get_rarity_color(DataManager.normalize_rarity(it.get("rarity", "N")))
+			var card := PanelContainer.new()
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			card.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.11, 0.13, 0.19, 0.96), r_col.darkened(0.25), 8, 1, 8))
 			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 10)
+			row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_theme_constant_override("separation", 8)
+			card.add_child(row)
 			var lbl := Label.new()
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			lbl.add_theme_font_size_override("font_size", 13)
-			lbl.text = "[%s] %s (보유 %d개)\n%s" % [
+			lbl.text = "[%s] %s  |  보유 %d개  |  범위: %s" % [
 				str(it.get("rarity", "N")),
 				str(it.get("name", iid)),
 				int(it.get("count", 0)),
-				str(it.get("description", "")),
+				DataManager.format_target_scope_korean(str(it.get("target_scope", "SINGLE_ALLY"))),
 			]
 			row.add_child(lbl)
+			var inspect_cb := func() -> void: GlobalData.show_item_detail_popup(it_copy, false)
+			GlobalData.bind_inspect_interaction(card, inspect_cb)
+			row.add_child(GlobalData.create_inspect_icon_button(inspect_cb))
 			var btn := Button.new()
-			btn.custom_minimum_size = Vector2(120, 40)
+			btn.custom_minimum_size = Vector2(96, 36)
 			btn.text = "사용"
+			AssetManager.style_cta_button(btn, "emerald", 6)
 			btn.pressed.connect(_on_combat_item_chosen.bind(iid))
 			row.add_child(btn)
-			combat_items_vbox.add_child(row)
+			combat_items_vbox.add_child(card)
 
 	item_overlay.visible = true
 
@@ -3881,13 +3879,15 @@ func _execute_combat_item(caster: Dictionary, item: Dictionary, target: Dictiona
 		"STUN_ENEMIES":
 			var targets: Array[Dictionary] = [target] if (str(item.get("target_scope", "")) == "SINGLE_ENEMY" and not target.is_empty()) else _get_living_units(Team.ENEMY)
 			var dmg_amt: int = maxi(1, int(round(pwr)))
+			var stun_logs: PackedStringArray = ["[아이템: %s] 적 %d기에게 %d 피해 + 감속/기절 함정 발동!" % [iname, targets.size(), dmg_amt]]
 			for e in targets:
 				var it_res: Dictionary = StatusEffectManager.apply_damage_with_shield(e, dmg_amt)
 				StatusEffectManager.apply_effect(e, "SLOW", 0.35, dur, caster)
 				if randf() < 0.65:
 					StatusEffectManager.apply_effect(e, "STUN", 1.0, 1.0, caster)
+					_try_break_enemy_charge(e, stun_logs)
 				_spawn_unit_damage_float(e, dmg_amt, false, 1.0, int(it_res["shield_absorbed"]))
-			_set_log("[아이템: %s] 적 %d기에게 %d 피해 + 감속/기절 함정 발동!" % [iname, targets.size(), dmg_amt])
+			_set_log("\n".join(stun_logs))
 
 
 # ==========================================
@@ -3967,9 +3967,13 @@ func _refresh_post_prep_overlay() -> void:
 	GlobalData.clear_children(post_prep_items_vbox)
 
 	var party: Array[Dictionary] = GlobalData.get_active_party_heroes()
-	if _prep_target_hero_uid < 0 or GlobalData.get_hero_by_uid(_prep_target_hero_uid).is_empty():
-		if not party.is_empty():
-			_prep_target_hero_uid = int(party[0].get("uid", -1))
+	var prep_in_party: bool = false
+	for ph in party:
+		if int(ph.get("uid", -1)) == _prep_target_hero_uid:
+			prep_in_party = true
+			break
+	if not prep_in_party:
+		_prep_target_hero_uid = int(party[0].get("uid", -1)) if not party.is_empty() else -1
 
 	for h in party:
 		var uid: int = int(h.get("uid", -1))
@@ -3995,25 +3999,38 @@ func _refresh_post_prep_overlay() -> void:
 
 	for it in owned:
 		var iid: String = str(it.get("id", ""))
+		var it_copy: Dictionary = it
+		var r_col: Color = DataManager.get_rarity_color(DataManager.normalize_rarity(it.get("rarity", "N")))
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.11, 0.13, 0.19, 0.96), r_col.darkened(0.25), 8, 1, 8))
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 8)
+		card.add_child(row)
 		var lbl := Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lbl.add_theme_font_size_override("font_size", 13)
-		lbl.text = "[%s] %s (보유 %d개)\n%s" % [
+		lbl.text = "[%s] %s  |  보유 %d개  |  범위: %s" % [
 			str(it.get("rarity", "N")),
 			str(it.get("name", iid)),
 			int(it.get("count", 0)),
-			str(it.get("description", "")),
+			DataManager.format_target_scope_korean(str(it.get("target_scope", "SINGLE_ALLY"))),
 		]
 		row.add_child(lbl)
+		var inspect_cb := func() -> void: GlobalData.show_item_detail_popup(it_copy, false)
+		GlobalData.bind_inspect_interaction(card, inspect_cb)
+		row.add_child(GlobalData.create_inspect_icon_button(inspect_cb))
 		var use_btn := Button.new()
-		use_btn.custom_minimum_size = Vector2(140, 40)
+		use_btn.custom_minimum_size = Vector2(104, 36)
 		use_btn.text = "사용"
+		AssetManager.style_cta_button(use_btn, "emerald", 6)
 		use_btn.pressed.connect(_on_prep_use_item_pressed.bind(iid))
 		row.add_child(use_btn)
-		post_prep_items_vbox.add_child(row)
+		post_prep_items_vbox.add_child(card)
 
 
 func _on_prep_hero_selected(uid: int) -> void:

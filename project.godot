@@ -22,6 +22,7 @@ GlobalData="*res://scripts/autoload/GlobalData.gd"
 TimeManager="*res://scripts/autoload/TimeManager.gd"
 SaveManager="*res://scripts/autoload/SaveManager.gd"
 DataManager="*res://scripts/autoload/DataManager.gd"
+AccountManager="*res://scripts/autoload/AccountManager.gd"
 StatusEffectManager="*res://scripts/autoload/StatusEffectManager.gd"
 CombatCalculator="*res://scripts/autoload/CombatCalculator.gd"
 DebugCheats="*res://scripts/autoload/DebugCheats.gd"
@@ -32,6 +33,10 @@ window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/export_data_copier/plugin.cfg")
 
 [physics]
 

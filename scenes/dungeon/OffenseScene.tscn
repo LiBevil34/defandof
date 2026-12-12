@@ -215,66 +215,69 @@ alignment = 1
 
 [node name="SkillActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(185, 52)
+custom_minimum_size = Vector2(148, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 disabled = true
 text = "액티브1: 없음"
+autowrap_mode = 3
 
 [node name="Skill2ActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(185, 52)
+custom_minimum_size = Vector2(148, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 disabled = true
 text = "액티브2: 없음"
+autowrap_mode = 3
 
 [node name="UltimateActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(185, 52)
+custom_minimum_size = Vector2(148, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 disabled = true
 text = "궁극기: 없음"
+autowrap_mode = 3
 
 [node name="GuardActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(105, 52)
+custom_minimum_size = Vector2(90, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 disabled = true
 text = "방어"
 
 [node name="MoveActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(115, 52)
+custom_minimum_size = Vector2(96, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 disabled = true
 text = "위치 이동"
 
 [node name="ItemActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(125, 52)
+custom_minimum_size = Vector2(104, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 disabled = true
-text = "아이템 (포션)"
+text = "아이템"
 
 [node name="RestartButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(145, 42)
+custom_minimum_size = Vector2(128, 42)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "전투 초기화 (재배치)"
+theme_override_font_sizes/font_size = 13
+text = "전투 초기화"
 
 [node name="FinishPhaseButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(160, 42)
+custom_minimum_size = Vector2(132, 42)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 disabled = true
 text = "정산으로 이동"
 
@@ -320,7 +323,10 @@ horizontal_alignment = 1
 
 [node name="Scroll" type="ScrollContainer" parent="ItemOverlay/CenterContainer/Panel/Margin/VBox"]
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
 
 [node name="CombatItemsVBox" type="VBoxContainer" parent="ItemOverlay/CenterContainer/Panel/Margin/VBox/Scroll"]
 unique_name_in_owner = true
@@ -456,7 +462,10 @@ theme_override_constants/separation = 8
 
 [node name="Scroll" type="ScrollContainer" parent="PostPrepOverlay/CenterContainer/Panel/Margin/VBox"]
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
 
 [node name="PostPrepItemsVBox" type="VBoxContainer" parent="PostPrepOverlay/CenterContainer/Panel/Margin/VBox/Scroll"]
 unique_name_in_owner = true

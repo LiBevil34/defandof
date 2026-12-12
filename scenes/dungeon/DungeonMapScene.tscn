@@ -49,68 +49,77 @@ theme_override_constants/separation = 6
 
 [node name="TopHBox" type="HBoxContainer" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="TitleLabel" type="Label" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 18
 text = "이중 던전 탐험 (OFFENSE)"
-
-[node name="ModeBadgeLabel" type="Label" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 1
-theme_override_font_sizes/font_size = 14
-text = "[외곽 그리드]"
-clip_text = true
+autowrap_mode = 3
 
 [node name="ExploreDetailButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(82, 32)
+custom_minimum_size = Vector2(70, 32)
 layout_mode = 2
 text = "ⓘ 상세"
 
+[node name="MinimapToggleButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 32)
+layout_mode = 2
+text = "미니맵(Tab)"
+
+[node name="FieldCampButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(78, 32)
+layout_mode = 2
+text = "현장 야영"
+
 [node name="DungeonBagButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(92, 32)
+custom_minimum_size = Vector2(76, 32)
 layout_mode = 2
 text = "가방(B)"
 
 [node name="CalendarButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(92, 32)
+custom_minimum_size = Vector2(62, 32)
 layout_mode = 2
-text = "달력 확인"
+text = "달력"
 
 [node name="CenterCameraButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(92, 32)
+custom_minimum_size = Vector2(88, 32)
 layout_mode = 2
 text = "내 위치(M)"
 
-[node name="RegenerateButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(104, 32)
-layout_mode = 2
-text = "새 던전 생성"
-
 [node name="ReturnButton" type="Button" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/TopHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(68, 32)
+custom_minimum_size = Vector2(62, 32)
 layout_mode = 2
 text = "귀환"
 
 [node name="InfoHBox" type="HBoxContainer" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 12
+
+[node name="ModeBadgeLabel" type="Label" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/InfoHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.25
+mouse_filter = 1
+theme_override_font_sizes/font_size = 13
+text = "[외곽 그리드]"
+autowrap_mode = 3
 
 [node name="ThreatLabel" type="Label" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox/InfoHBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.15
+size_flags_stretch_ratio = 1.05
 mouse_filter = 1
 theme_override_font_sizes/font_size = 13
 text = "위협도 0/100  |  위험 ×1.00  |  전초기지 -0"
@@ -120,6 +129,7 @@ autowrap_mode = 3
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.95
 mouse_filter = 1
 theme_override_font_sizes/font_size = 13
 text = "버프 ATK+0 · SPD+0 · HP+0  |  식량 50 · 골드 100"
@@ -129,7 +139,8 @@ autowrap_mode = 3
 [node name="StatusLabel" type="Label" parent="MapRoot/HeaderPanel/HeaderMargin/HeaderVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
 text = "안내"
 autowrap_mode = 3
 
@@ -214,12 +225,14 @@ theme_override_constants/separation = 4
 layout_mode = 2
 mouse_filter = 1
 tooltip_text = "피로도 80 이상: [지침] ATK·SPD -15% | 피로도 100: [탈진] 출전 불가"
-theme_override_font_sizes/font_size = 13
-text = "출정 파티 상태 (카드 호버: 패시브·스탯·피로 규칙)"
+theme_override_font_sizes/font_size = 12
+text = "출정 파티 상태 (클릭/우클릭: 영웅 상세 팝업 · 휠: 지도 확대/축소 · Tab: 미니맵 토글)"
 
 [node name="PartyStatusScroll" type="ScrollContainer" parent="MapRoot/PartyHudPanel/PartyHudMargin/PartyHudVBox"]
 custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
+size_flags_horizontal = 3
+follow_focus = false
 vertical_scroll_mode = 0
 
 [node name="PartyStatusHBox" type="HBoxContainer" parent="MapRoot/PartyHudPanel/PartyHudMargin/PartyHudVBox/PartyStatusScroll"]
@@ -247,7 +260,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="EventPanel" type="PanelContainer" parent="EventOverlay/CenterContainer"]
-custom_minimum_size = Vector2(740, 0)
+custom_minimum_size = Vector2(720, 0)
 layout_mode = 2
 
 [node name="EventMargin" type="MarginContainer" parent="EventOverlay/CenterContainer/EventPanel"]
@@ -268,18 +281,32 @@ theme_override_font_sizes/font_size = 20
 text = "이벤트"
 horizontal_alignment = 1
 
-[node name="EventDescLabel" type="Label" parent="EventOverlay/CenterContainer/EventPanel/EventMargin/EventVBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(680, 0)
+[node name="EventBodyScroll" type="ScrollContainer" parent="EventOverlay/CenterContainer/EventPanel/EventMargin/EventVBox"]
+custom_minimum_size = Vector2(660, 210)
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="EventBodyVBox" type="VBoxContainer" parent="EventOverlay/CenterContainer/EventPanel/EventMargin/EventVBox/EventBodyScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="EventDescLabel" type="Label" parent="EventOverlay/CenterContainer/EventPanel/EventMargin/EventVBox/EventBodyScroll/EventBodyVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 17
 text = "내용"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="EventChoicesVBox" type="VBoxContainer" parent="EventOverlay/CenterContainer/EventPanel/EventMargin/EventVBox"]
+[node name="EventChoicesVBox" type="VBoxContainer" parent="EventOverlay/CenterContainer/EventPanel/EventMargin/EventVBox/EventBodyScroll/EventBodyVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
 [node name="EventConfirmButton" type="Button" parent="EventOverlay/CenterContainer/EventPanel/EventMargin/EventVBox"]
@@ -309,7 +336,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="BagPanel" type="PanelContainer" parent="BagOverlay/CenterContainer"]
-custom_minimum_size = Vector2(780, 560)
+custom_minimum_size = Vector2(760, 500)
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="BagOverlay/CenterContainer/BagPanel"]
@@ -331,8 +358,10 @@ horizontal_alignment = 1
 
 [node name="TargetLabel" type="Label" parent="BagOverlay/CenterContainer/BagPanel/Margin/VBox"]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
 text = "단일 회복 대상 영웅 선택 (전체 효과 아이템은 즉시 전체 적용):"
+autowrap_mode = 3
 
 [node name="BagHeroHBox" type="HBoxContainer" parent="BagOverlay/CenterContainer/BagPanel/Margin/VBox"]
 unique_name_in_owner = true
@@ -341,7 +370,10 @@ theme_override_constants/separation = 8
 
 [node name="Scroll" type="ScrollContainer" parent="BagOverlay/CenterContainer/BagPanel/Margin/VBox"]
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
 
 [node name="BagItemsVBox" type="VBoxContainer" parent="BagOverlay/CenterContainer/BagPanel/Margin/VBox/Scroll"]
 unique_name_in_owner = true
@@ -352,8 +384,10 @@ theme_override_constants/separation = 8
 [node name="BagStatusLabel" type="Label" parent="BagOverlay/CenterContainer/BagPanel/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
 text = ""
+autowrap_mode = 3
 
 [node name="BagCloseButton" type="Button" parent="BagOverlay/CenterContainer/BagPanel/Margin/VBox"]
 unique_name_in_owner = true

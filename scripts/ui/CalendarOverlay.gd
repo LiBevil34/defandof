@@ -9,8 +9,23 @@ extends Control
 
 
 func _ready() -> void:
+	GlobalData.register_blocking_overlay(self)
 	cal_close_button.pressed.connect(close_calendar)
+	gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			close_calendar()
+	)
 	visible = false
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey:
+		var ke: InputEventKey = event
+		if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE:
+			close_calendar()
+		get_viewport().set_input_as_handled()
 
 
 func open_calendar() -> void:
@@ -32,11 +47,22 @@ func refresh_calendar() -> void:
 	var scale_mult: float = TimeManager.get_event_scale_multiplier(stage)
 	var days_left: int = TimeManager.get_days_until_defense()
 
-	cal_title_label.text = "%d년차 %d월 (%s) — 영지 달력 (매 5일 주기 디펜스 데이)" % [
-		cur_year,
-		cur_month,
-		season_name,
-	]
+	var is_rogue: bool = GlobalData.is_roguelike_mode()
+	if is_rogue:
+		var d_left_final: int = maxi(0, GlobalData.get_target_final_day() - GlobalData.current_day)
+		var d_tag: String = "D-Day" if d_left_final == 0 else "D-%d" % d_left_final
+		cal_title_label.text = "1년차 %d월 (%s) — 로그라이크 원정 달력 [%s · %d / 120일]" % [
+			cur_month,
+			season_name,
+			d_tag,
+			GlobalData.current_day,
+		]
+	else:
+		cal_title_label.text = "%d년차 %d월 (%s) — 영지 달력 (매 5일 주기 디펜스 데이)" % [
+			cur_year,
+			cur_month,
+			season_name,
+		]
 
 	var d_day_str: String = "오늘 밤 방어전 (D-Day)" if days_left == 0 else "D-%d (%d일 후)" % [days_left, days_left]
 	var debuff_str: String = GlobalData.get_territory_debuff_summary()
@@ -85,9 +111,17 @@ func refresh_calendar() -> void:
 			top_lbl.modulate = Color(0.65, 0.96, 1.0)
 		vb.add_child(top_lbl)
 
+		var is_final_cell: bool = (
+			d == TimeManager.DAYS_PER_MONTH
+			and TimeManager.current_season == TimeManager.Season.WINTER
+			and cur_year == GlobalData.get_target_final_year()
+		)
 		var tag_lbl := Label.new()
 		tag_lbl.add_theme_font_size_override("font_size", 12)
-		if is_def:
+		if is_final_cell:
+			tag_lbl.text = "★ 최종 보스 결전 (D-Day)"
+			tag_lbl.modulate = Color(1.0, 0.86, 0.34)
+		elif is_def:
 			tag_lbl.text = "⚔ 5일 디펜스 데이"
 			tag_lbl.modulate = Color(1.0, 0.72, 0.52) if not is_past else Color(0.75, 0.55, 0.55)
 		else:
@@ -100,5 +134,8 @@ func refresh_calendar() -> void:
 	var stage_parts: PackedStringArray = []
 	for s in range(1, 7):
 		var marker: String = "▶" if s == stage else ""
-		stage_parts.append("%s%d단계(%d~%d월)" % [marker, s, (s - 1) * 2 + 1, s * 2])
-	cal_stage_label.text = "3년차 6단계 로드맵: " + "  →  ".join(stage_parts)
+		if is_rogue:
+			stage_parts.append("%s%d단계(%d~%d일)" % [marker, s, (s - 1) * 20 + 1, s * 20])
+		else:
+			stage_parts.append("%s%d단계(%d~%d월)" % [marker, s, (s - 1) * 2 + 1, s * 2])
+	cal_stage_label.text = ("1년차 120일 6단계 로드맵: " if is_rogue else "3년차 6단계 로드맵: ") + "  →  ".join(stage_parts)

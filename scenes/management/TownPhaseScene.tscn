@@ -138,33 +138,42 @@ theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 10
 
-[node name="VBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin"]
+[node name="PartyPresetScroll" type="ScrollContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin"]
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/PartyPresetScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="PresetHeaderLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/VBox"]
+[node name="PresetHeaderLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/PartyPresetScroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "오펜스 파티 편성 (1~5번 · 최대 5명)"
 
-[node name="PresetButtonsHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/VBox"]
+[node name="PresetButtonsHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/PartyPresetScroll/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="PresetHintLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/VBox"]
+[node name="PresetHintLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/PartyPresetScroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "영웅 선택 후 칸 클릭=배치 · 동일 영웅/빈 선택 클릭=해제"
 autowrap_mode = 3
 
-[node name="GridColumnsLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/VBox"]
+[node name="GridColumnsLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/PartyPresetScroll/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "후열(피해+18%/치유+15%) | 중열(공+12%/속+3) | 전열(HP+15%/방+25%)"
 horizontal_alignment = 1
+autowrap_mode = 3
 
-[node name="PartyFormationGrid" type="GridContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/VBox"]
+[node name="PartyFormationGrid" type="GridContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/PartyPresetScroll/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
@@ -173,25 +182,25 @@ theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 6
 columns = 3
 
-[node name="PresetActionsHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/VBox"]
+[node name="PresetActionsHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/PartyPresetScroll/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="QuickFormationButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/VBox/PresetActionsHBox"]
+[node name="QuickFormationButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/PartyPresetScroll/VBox/PresetActionsHBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "빠른 편성"
 
-[node name="ClearPresetButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/VBox/PresetActionsHBox"]
+[node name="ClearPresetButton" type="Button" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/PartyPresetScroll/VBox/PresetActionsHBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "파티 비우기"
 
-[node name="PresetStatusLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/VBox"]
+[node name="PresetStatusLabel" type="Label" parent="MarginContainer/MainVBox/TownTabContainer/여관/PartyPresetPanel/Margin/PartyPresetScroll/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
@@ -490,9 +499,18 @@ custom_minimum_size = Vector2(220, 38)
 layout_mode = 2
 text = "모집 목록 새로고침 (골드 5)"
 
-[node name="CandidatesHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/술집"]
+[node name="TavernCandidatesScroll" type="ScrollContainer" parent="MarginContainer/MainVBox/TownTabContainer/술집"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="CandidatesHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/술집/TavernCandidatesScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 14
 
@@ -904,6 +922,7 @@ theme_override_font_sizes/font_size = 12
 text = "ⓘ 제작 안내"
 
 [node name="BlacksmithScroll" type="ScrollContainer" parent="MarginContainer/MainVBox/TownTabContainer/대장간"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -911,6 +930,7 @@ follow_focus = false
 horizontal_scroll_mode = 0
 
 [node name="BlacksmithRootVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/TownTabContainer/대장간/BlacksmithScroll"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -965,6 +985,7 @@ layout_mode = 2
 theme_override_constants/separation = 6
 
 [node name="BlacksmithDisassembleCard" type="PanelContainer" parent="MarginContainer/MainVBox/TownTabContainer/대장간/BlacksmithScroll/BlacksmithRootVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="MarginContainer/MainVBox/TownTabContainer/대장간/BlacksmithScroll/BlacksmithRootVBox/BlacksmithDisassembleCard"]
