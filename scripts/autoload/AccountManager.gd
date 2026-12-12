@@ -41,6 +41,7 @@ const POTENTIAL_UPGRADE_SHARD_COSTS: Array[int] = [25, 50, 85, 130, 180]
 # --- 원정 덱 풀 / 초기 선발대 편성 상수 ---
 const MAX_EXPEDITION_DECK_POOL: int = 12
 const MAX_EXPEDITION_VANGUARD: int = 4
+const MAX_CHRONICLE_ENTRIES: int = 50
 
 # 신규 계정 기본 해금 N/R 핵심 영웅 5종
 const DEFAULT_STARTER_HERO_IDS: Array[String] = [
@@ -88,6 +89,8 @@ var owned_heroes: Dictionary = {}
 var expedition_deck_pool: Array[String] = []
 ## 1일차 시작 시 즉시 출발할 초기 선발대 (최대 3명, 반드시 expedition_deck_pool 포함)
 var expedition_vanguard: Array[String] = []
+## 회차 연대기 (전적 기록 — 최신순, 최대 MAX_CHRONICLE_ENTRIES건)
+var run_chronicle: Array[Dictionary] = []
 
 var _initialized: bool = false
 
@@ -129,6 +132,10 @@ func build_account_payload() -> Dictionary:
 	for hid in expedition_vanguard:
 		vanguard_copy.append(hid)
 
+	var chronicle_copy: Array[Dictionary] = []
+	for rec in run_chronicle:
+		chronicle_copy.append(_normalize_chronicle_entry(rec))
+
 	return {
 		"version": ACCOUNT_DATA_VERSION,
 		"updated_at": Time.get_datetime_string_from_system(false, true),
@@ -138,6 +145,7 @@ func build_account_payload() -> Dictionary:
 		"owned_heroes": serialized_heroes,
 		"expedition_deck_pool": deck_copy,
 		"expedition_vanguard": vanguard_copy,
+		"run_chronicle": chronicle_copy,
 	}
 
 
@@ -222,6 +230,15 @@ func apply_account_payload(data: Dictionary) -> void:
 				if expedition_vanguard.size() >= MAX_EXPEDITION_VANGUARD:
 					break
 
+	run_chronicle.clear()
+	var raw_chron: Variant = data.get("run_chronicle", [])
+	if typeof(raw_chron) == TYPE_ARRAY:
+		for item in (raw_chron as Array):
+			if typeof(item) == TYPE_DICTIONARY:
+				run_chronicle.append(_normalize_chronicle_entry(item as Dictionary))
+				if run_chronicle.size() >= MAX_CHRONICLE_ENTRIES:
+					break
+
 	_sanitize_expedition_loadout()
 	_emit_all_account_signals()
 
@@ -241,6 +258,7 @@ func _init_new_account_defaults() -> void:
 	owned_heroes.clear()
 	expedition_deck_pool.clear()
 	expedition_vanguard.clear()
+	run_chronicle.clear()
 
 	_ensure_starter_heroes_unlocked()
 
@@ -1633,3 +1651,67 @@ func grant_roguelike_run_rewards(run_summary: Dictionary) -> Dictionary:
 	breakdown["new_gacha_currency"] = gacha_currency
 	breakdown["new_upgrade_shards"] = upgrade_shards
 	return breakdown
+
+
+# ==========================================
+# 회차 연대기 (전적 기록) 영구 저장/조회
+# ==========================================
+func _normalize_chronicle_entry(raw: Dictionary) -> Dictionary:
+	var party_arr: Array[String] = []
+	var raw_party: Variant = raw.get("party_summary", [])
+	if typeof(raw_party) == TYPE_ARRAY:
+		for p in (raw_party as Array):
+			var ps: String = str(p).strip_edges()
+			if not ps.is_empty():
+				party_arr.append(ps)
+	var relic_arr: Array[String] = []
+	var raw_relics: Variant = raw.get("relic_names", [])
+	if typeof(raw_relics) == TYPE_ARRAY:
+		for r in (raw_relics as Array):
+			var rs: String = str(r).strip_edges()
+			if not rs.is_empty():
+				relic_arr.append(rs)
+	var mode_str: String = str(raw.get("game_mode", "SCENARIO")).strip_edges().to_upper()
+	if mode_str != "ROGUELIKE":
+		mode_str = "SCENARIO"
+	var out_str: String = str(raw.get("outcome", "DEFEAT")).strip_edges().to_upper()
+	if not (out_str in ["VICTORY", "DEFEAT", "ABANDON"]):
+		out_str = "DEFEAT"
+	return {
+		"recorded_at": str(raw.get("recorded_at", Time.get_datetime_string_from_system(false, true))),
+		"game_mode": mode_str,
+		"outcome": out_str,
+		"rank": str(raw.get("rank", "-")).strip_edges(),
+		"days_reached": maxi(1, int(raw.get("days_reached", 1))),
+		"date_label": str(raw.get("date_label", "")).strip_edges(),
+		"reason": str(raw.get("reason", "")).strip_edges(),
+		"party_summary": party_arr,
+		"roster_count": maxi(0, int(raw.get("roster_count", party_arr.size()))),
+		"bosses_defeated": maxi(0, int(raw.get("bosses_defeated", 0))),
+		"defenses_won": maxi(0, int(raw.get("defenses_won", 0))),
+		"relic_names": relic_arr,
+		"relic_count": maxi(relic_arr.size(), int(raw.get("relic_count", 0))),
+		"conquered_sectors": maxi(0, int(raw.get("conquered_sectors", 0))),
+		"total_sectors": maxi(0, int(raw.get("total_sectors", 0))),
+	}
+
+
+func record_run_chronicle(entry: Dictionary, auto_save: bool = true) -> Dictionary:
+	var clean: Dictionary = _normalize_chronicle_entry(entry)
+	run_chronicle.push_front(clean)
+	if run_chronicle.size() > MAX_CHRONICLE_ENTRIES:
+		run_chronicle.resize(MAX_CHRONICLE_ENTRIES)
+	if auto_save:
+		save_account_data()
+	account_data_changed.emit()
+	return clean
+
+
+func get_run_chronicle(mode_filter: String = "ALL") -> Array[Dictionary]:
+	var clean_filter: String = mode_filter.strip_edges().to_upper()
+	var out: Array[Dictionary] = []
+	for rec in run_chronicle:
+		if clean_filter != "ALL" and str(rec.get("game_mode", "")) != clean_filter:
+			continue
+		out.append(rec.duplicate(true))
+	return out

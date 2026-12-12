@@ -203,6 +203,12 @@ var _temp_summary_label: Label = null
 var hero_cure_trauma_button: Button = null
 var hero_promote_button: Button = null
 var hero_auto_equip_button: Button = null
+var hero_swap_equip_button: Button = null
+var _equip_swap_overlay: ColorRect = null
+var _equip_swap_title_label: Label = null
+var _equip_swap_subtitle_label: Label = null
+var _equip_swap_list_vbox: VBoxContainer = null
+var _batch_disassemble_confirm_dialog: ConfirmationDialog = null
 var _temp_cure_overlay: ColorRect = null
 var _temp_cure_title_label: Label = null
 var _temp_cure_subtitle_label: Label = null
@@ -285,6 +291,9 @@ var _beginner_goal_toggle_btn: Button = null
 var _beginner_goal_list_vbox: VBoxContainer = null
 var _beginner_goals_expanded: bool = false
 var _unity_forecast_banner_label: Label = null
+var _town_relic_bar_hbox: HBoxContainer = null
+var _wall_briefing_panel: PanelContainer = null
+var _wall_briefing_label: Label = null
 
 
 func _ready() -> void:
@@ -308,6 +317,7 @@ func _ready() -> void:
 	GlobalData.party_presets_changed.connect(_on_party_presets_changed)
 	GlobalData.towers_changed.connect(_on_facilities_changed)
 	GlobalData.research_changed.connect(_on_facilities_changed)
+	GlobalData.relics_changed.connect(_on_relics_changed)
 	GlobalData.dungeon_state_changed.connect(_on_global_changed)
 	GlobalData.beginner_goal_completed.connect(_on_beginner_goal_completed)
 	GlobalData.unity_buff_activated.connect(_on_unity_buff_activated)
@@ -366,6 +376,7 @@ func _ready() -> void:
 	_build_defense_deploy_popup()
 	_build_blacksmith_upgrade_and_batch_ui()
 	_build_blacksmith_slot_filter_ui()
+	_build_town_relic_and_wall_briefing_ui()
 	_apply_town_ui_polish()
 	if research_execute_button != null:
 		research_execute_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -471,6 +482,15 @@ func _on_facilities_changed() -> void:
 	_refresh_beginner_goals_and_banners()
 
 
+func _on_relics_changed() -> void:
+	if not is_node_ready():
+		return
+	_refresh_town_relic_bar()
+	_refresh_top_bar()
+	_refresh_facilities_ui()
+	_refresh_party_formation_ui()
+
+
 func _on_inventory_changed() -> void:
 	if not is_node_ready():
 		return
@@ -530,6 +550,48 @@ func _refresh_top_bar() -> void:
 		debuff_tag,
 	]
 	top_resources_label.tooltip_text = GlobalData.build_territory_detail_text()
+	_refresh_town_relic_bar()
+
+
+func _build_town_relic_and_wall_briefing_ui() -> void:
+	var top_vb: Node = top_resources_label.get_parent() if top_resources_label != null else null
+	if top_vb is VBoxContainer and _town_relic_bar_hbox == null:
+		var r_scroll := ScrollContainer.new()
+		r_scroll.name = "TownRelicBarScroll"
+		r_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r_scroll.custom_minimum_size = Vector2(0, 32)
+		r_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		r_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		r_scroll.follow_focus = false
+		_town_relic_bar_hbox = HBoxContainer.new()
+		_town_relic_bar_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_town_relic_bar_hbox.add_theme_constant_override("separation", 6)
+		r_scroll.add_child(_town_relic_bar_hbox)
+		top_vb.add_child(r_scroll)
+		_refresh_town_relic_bar()
+
+	var wall_tab: Node = get_node_or_null("MarginContainer/MainVBox/TownTabContainer/성벽")
+	if wall_tab is VBoxContainer and _wall_briefing_panel == null:
+		_wall_briefing_panel = PanelContainer.new()
+		_wall_briefing_panel.name = "WallDefenseBriefingPanel"
+		_wall_briefing_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_wall_briefing_panel.add_theme_stylebox_override(
+			"panel",
+			AssetManager.make_panel_style(Color(0.11, 0.13, 0.20, 0.96), Color(0.92, 0.64, 0.30, 0.92), 8, 2, 8)
+		)
+		_wall_briefing_label = Label.new()
+		_wall_briefing_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_wall_briefing_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_wall_briefing_label.add_theme_font_size_override("font_size", 13)
+		_wall_briefing_label.modulate = Color(0.98, 0.90, 0.72)
+		_wall_briefing_panel.add_child(_wall_briefing_label)
+		wall_tab.add_child(_wall_briefing_panel)
+		wall_tab.move_child(_wall_briefing_panel, mini(1, wall_tab.get_child_count() - 1))
+
+
+func _refresh_town_relic_bar() -> void:
+	if _town_relic_bar_hbox != null and is_instance_valid(_town_relic_bar_hbox):
+		GlobalData.populate_relic_hud_bar(_town_relic_bar_hbox, "보유 유물 없음 (보스 격파 시 획득)")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -558,6 +620,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if _class_promo_overlay != null and _class_promo_overlay.visible:
 			_class_promo_overlay.visible = false
+			get_viewport().set_input_as_handled()
+			return
+		if _equip_swap_overlay != null and _equip_swap_overlay.visible:
+			_equip_swap_overlay.visible = false
 			get_viewport().set_input_as_handled()
 			return
 		if dungeon_deploy_overlay != null and dungeon_deploy_overlay.visible:
@@ -1341,9 +1407,19 @@ func _build_temperament_ui() -> void:
 			hero_auto_equip_button.custom_minimum_size = Vector2(0, 38)
 			hero_auto_equip_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			hero_auto_equip_button.add_theme_font_size_override("font_size", 12)
-			hero_auto_equip_button.text = "추천 장비 자동 장착"
+			hero_auto_equip_button.text = "추천 장비 장착"
 			hero_auto_equip_button.pressed.connect(_on_hero_auto_equip_pressed)
 			adv_row.add_child(hero_auto_equip_button)
+
+			hero_swap_equip_button = Button.new()
+			hero_swap_equip_button.name = "HeroSwapEquipButton"
+			hero_swap_equip_button.custom_minimum_size = Vector2(0, 38)
+			hero_swap_equip_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			hero_swap_equip_button.add_theme_font_size_override("font_size", 12)
+			hero_swap_equip_button.text = "⇄ 장비 스왑"
+			AssetManager.style_cta_button(hero_swap_equip_button, "azure", 6)
+			hero_swap_equip_button.pressed.connect(_on_hero_swap_equip_pressed)
+			adv_row.add_child(hero_swap_equip_button)
 
 			detail_vbox.add_child(adv_row)
 			detail_vbox.move_child(adv_row, action_parent.get_index() + 1)
@@ -1871,6 +1947,8 @@ func _refresh_hero_action_buttons() -> void:
 			hero_promote_button.text = "영웅 승급"
 		if hero_auto_equip_button != null:
 			hero_auto_equip_button.disabled = true
+		if hero_swap_equip_button != null:
+			hero_swap_equip_button.disabled = true
 		hero_train_button.disabled = true
 		hero_train_button.text = "훈련 / 레벨업"
 		hero_dismiss_button.disabled = true
@@ -1979,6 +2057,10 @@ func _refresh_hero_action_buttons() -> void:
 	if hero_auto_equip_button != null:
 		hero_auto_equip_button.disabled = false
 		hero_auto_equip_button.tooltip_text = "현재 미장착 장비 중 직군에 맞는 최고 점수 장비를 자동 장착합니다."
+	if hero_swap_equip_button != null:
+		var can_swap: bool = GlobalData.hero_roster.size() > 1
+		hero_swap_equip_button.disabled = not can_swap
+		hero_swap_equip_button.tooltip_text = "다른 영웅과 장착 중인 무기·방어구·장신구를 통째로 맞바꿉니다. (1~3군 교대 편의)" if can_swap else "스왑할 다른 영웅이 없습니다."
 
 	var can_dismiss: bool = GlobalData.hero_roster.size() > 1
 	var refund_gold: int = GlobalData.get_hero_dismiss_refund(hero)
@@ -2544,6 +2626,242 @@ func _on_hero_auto_equip_pressed() -> void:
 		", ".join(names),
 	]
 	hero_action_status_label.modulate = Color(0.55, 0.95, 0.65)
+
+
+func _ensure_equip_swap_overlay() -> void:
+	if _equip_swap_overlay != null:
+		return
+	_equip_swap_overlay = ColorRect.new()
+	_equip_swap_overlay.name = "HeroEquipSwapOverlay"
+	_equip_swap_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_equip_swap_overlay.color = Color(0.02, 0.03, 0.06, 0.82)
+	_equip_swap_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_equip_swap_overlay.visible = false
+	_equip_swap_overlay.z_index = 66
+	_equip_swap_overlay.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_equip_swap_overlay.visible = false
+	)
+	add_child(_equip_swap_overlay)
+	GlobalData.register_blocking_overlay(_equip_swap_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_equip_swap_overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(720, 500)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.98), Color(0.45, 0.78, 1.0, 0.92), 12, 2, 0)
+	)
+	center.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 20)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	panel.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 10)
+	margin.add_child(vbox)
+
+	var head_row := HBoxContainer.new()
+	head_row.add_theme_constant_override("separation", 10)
+	vbox.add_child(head_row)
+
+	_equip_swap_title_label = Label.new()
+	_equip_swap_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_equip_swap_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_equip_swap_title_label.add_theme_font_size_override("font_size", 18)
+	_equip_swap_title_label.modulate = Color(0.75, 0.92, 1.0)
+	head_row.add_child(_equip_swap_title_label)
+
+	var close_btn := Button.new()
+	close_btn.custom_minimum_size = Vector2(76, 34)
+	close_btn.text = "닫기"
+	AssetManager.style_cta_button(close_btn, "slate", 6)
+	close_btn.pressed.connect(func() -> void: _equip_swap_overlay.visible = false)
+	head_row.add_child(close_btn)
+
+	_equip_swap_subtitle_label = Label.new()
+	_equip_swap_subtitle_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_equip_swap_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_equip_swap_subtitle_label.add_theme_font_size_override("font_size", 12)
+	_equip_swap_subtitle_label.modulate = Color(0.80, 0.86, 0.95)
+	vbox.add_child(_equip_swap_subtitle_label)
+
+	vbox.add_child(HSeparator.new())
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = false
+	vbox.add_child(scroll)
+
+	_equip_swap_list_vbox = VBoxContainer.new()
+	_equip_swap_list_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_equip_swap_list_vbox.add_theme_constant_override("separation", 8)
+	scroll.add_child(_equip_swap_list_vbox)
+
+
+func _format_hero_equipped_brief(hero: Dictionary) -> String:
+	var eq: Dictionary = hero.get("equipped_items", {})
+	var parts: PackedStringArray = []
+	for slot in DataManager.SLOT_TYPES:
+		var slot_kr: String = DataManager.get_slot_label(slot)
+		var iv: Variant = eq.get(slot, null)
+		if iv == null:
+			parts.append("%s: 없음" % slot_kr)
+		else:
+			var iid: int = int(iv)
+			var tpl: Dictionary = GlobalData.get_equipment_template_for_instance(iid)
+			if tpl.is_empty():
+				parts.append("%s: 없음" % slot_kr)
+			else:
+				var up_lv: int = GlobalData.get_equipment_upgrade_level(iid)
+				var up_s: String = "+%d" % up_lv if up_lv > 0 else ""
+				parts.append("%s: [%s]%s%s" % [slot_kr, DataManager.normalize_rarity(tpl.get("rarity", "N")), str(tpl.get("name", "")), up_s])
+	return "  |  ".join(parts)
+
+
+func _get_hero_party_tags(hero_uid: int) -> String:
+	var tags: PackedStringArray = []
+	for pi in range(GlobalData.party_presets.size()):
+		var slots: Dictionary = GlobalData.party_presets[pi].get("slots", {})
+		for k in slots:
+			if int(slots[k]) == hero_uid:
+				tags.append("%d군" % (pi + 1))
+				break
+	return (" [%s]" % "/".join(tags)) if not tags.is_empty() else " [대기]"
+
+
+func _on_hero_swap_equip_pressed() -> void:
+	var src_hero: Dictionary = GlobalData.get_hero_by_uid(_selected_hero_uid)
+	if src_hero.is_empty() or GlobalData.hero_roster.size() <= 1:
+		return
+	_ensure_equip_swap_overlay()
+	var src_name: String = str(src_hero.get("name", "영웅"))
+	var src_r: String = DataManager.normalize_rarity(src_hero.get("rarity", "N"))
+	var src_cls: String = str(src_hero.get("job_class", src_hero.get("class_group", "")))
+	_equip_swap_title_label.text = "⇄ [%s] %s (%s) — 장비 통째 스왑" % [src_r, src_name, src_cls]
+	_equip_swap_subtitle_label.text = (
+		"현재 장착: %s\n"
+		+ "※ 선택한 영웅과 무기·방어구·장신구를 한 번에 맞바꿉니다. (직업·전용 제한으로 착용 불가한 장비는 가방으로 안전 복귀)"
+	) % _format_hero_equipped_brief(src_hero)
+
+	GlobalData.clear_children(_equip_swap_list_vbox)
+	for cand in GlobalData.hero_roster:
+		var cand_uid: int = int(cand.get("uid", -1))
+		if cand_uid == _selected_hero_uid:
+			continue
+		var c_r: String = DataManager.normalize_rarity(cand.get("rarity", "N"))
+		var c_col: Color = DataManager.get_rarity_color(c_r)
+		var c_name: String = str(cand.get("name", "영웅"))
+		var c_cls: String = str(cand.get("job_class", cand.get("class_group", "")))
+		var party_tag: String = _get_hero_party_tags(cand_uid)
+
+		# 호환 불가 슬롯 사전 점검
+		var incompat_cnt: int = 0
+		var src_eq: Dictionary = src_hero.get("equipped_items", {})
+		var dst_eq: Dictionary = cand.get("equipped_items", {})
+		for slot in DataManager.SLOT_TYPES:
+			if src_eq.get(slot, null) != null:
+				var stpl: Dictionary = GlobalData.get_equipment_template_for_instance(int(src_eq[slot]))
+				if not stpl.is_empty() and not GlobalData.can_equip(cand, stpl):
+					incompat_cnt += 1
+			if dst_eq.get(slot, null) != null:
+				var dtpl: Dictionary = GlobalData.get_equipment_template_for_instance(int(dst_eq[slot]))
+				if not dtpl.is_empty() and not GlobalData.can_equip(src_hero, dtpl):
+					incompat_cnt += 1
+
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		card.add_theme_stylebox_override(
+			"panel",
+			AssetManager.make_panel_style(Color(0.11, 0.14, 0.21, 0.96), c_col.darkened(0.25), 8, 1, 0)
+		)
+		var cm := MarginContainer.new()
+		cm.add_theme_constant_override("margin_left", 12)
+		cm.add_theme_constant_override("margin_top", 8)
+		cm.add_theme_constant_override("margin_right", 12)
+		cm.add_theme_constant_override("margin_bottom", 8)
+		card.add_child(cm)
+
+		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", 10)
+		cm.add_child(row)
+
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 3)
+		row.add_child(info)
+
+		var name_lbl := Label.new()
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_lbl.add_theme_font_size_override("font_size", 14)
+		name_lbl.modulate = c_col.lerp(Color.WHITE, 0.30)
+		name_lbl.text = "[%s] %s (Lv.%d · %s)%s" % [c_r, c_name, int(cand.get("level", 1)), c_cls, party_tag]
+		info.add_child(name_lbl)
+
+		var eq_lbl := Label.new()
+		eq_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		eq_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		eq_lbl.add_theme_font_size_override("font_size", 12)
+		eq_lbl.modulate = Color(0.80, 0.86, 0.94)
+		eq_lbl.text = _format_hero_equipped_brief(cand)
+		info.add_child(eq_lbl)
+
+		if incompat_cnt > 0:
+			var warn_lbl := Label.new()
+			warn_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			warn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			warn_lbl.add_theme_font_size_override("font_size", 11)
+			warn_lbl.modulate = Color(1.0, 0.80, 0.45)
+			warn_lbl.text = "⚠ 직군·전용 제한 장비 %d개는 스왑 시 가방으로 안전 반환됩니다." % incompat_cnt
+			info.add_child(warn_lbl)
+
+		var swap_btn := Button.new()
+		swap_btn.custom_minimum_size = Vector2(118, 38)
+		swap_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		swap_btn.add_theme_font_size_override("font_size", 12)
+		swap_btn.text = "⇄ 맞바꾸기"
+		AssetManager.style_cta_button(swap_btn, "gold", 6)
+		swap_btn.pressed.connect(_on_execute_hero_swap_equip.bind(cand_uid))
+		row.add_child(swap_btn)
+
+		_equip_swap_list_vbox.add_child(card)
+
+	_equip_swap_overlay.visible = true
+
+
+func _on_execute_hero_swap_equip(target_uid: int) -> void:
+	var res: Dictionary = GlobalData.swap_heroes_equipment(_selected_hero_uid, target_uid)
+	if _equip_swap_overlay != null:
+		_equip_swap_overlay.visible = false
+	if not bool(res.get("ok", false)):
+		hero_action_status_label.text = str(res.get("reason", "장비 스왑 실패"))
+		hero_action_status_label.modulate = Color(1.0, 0.48, 0.45)
+		return
+	var ret_bag: Array = res.get("returned_to_bag", [])
+	var bag_note: String = " (직군 불일치 %d개 가방 반환)" % ret_bag.size() if not ret_bag.is_empty() else ""
+	hero_action_status_label.text = "⇄ [%s] ↔ [%s] 장비 스왑 완료! (교체 %d건%s)" % [
+		str(res.get("hero_a_name", "영웅 A")),
+		str(res.get("hero_b_name", "영웅 B")),
+		int(res.get("swapped_count", 0)),
+		bag_note,
+	]
+	hero_action_status_label.modulate = Color(0.56, 0.96, 0.72)
 
 
 func _on_hero_dismiss_pressed() -> void:
@@ -3249,6 +3567,23 @@ func _refresh_facilities_ui() -> void:
 		GlobalData.format_effective_difficulty_text(0.0),
 	]
 	wall_summary_label.tooltip_text = _build_wall_detail_text()
+	if _wall_briefing_label != null and is_instance_valid(_wall_briefing_label):
+		var brief: Dictionary = GlobalData.get_upcoming_defense_briefing()
+		var d_tag: String = "⚠ 오늘 밤 D-Day!" if int(brief["days_left"]) == 0 else "D-%d" % int(brief["days_left"])
+		_wall_briefing_label.text = "📋 다음 방어전 브리핑 [제%d차 · %s · %s]  |  주 속성: [%s]  |  주요 적 유형: %s\n%s" % [
+			int(brief["wave_num"]),
+			d_tag,
+			str(brief["faction_label"]),
+			str(brief["elements_text"]),
+			str(brief["types_text"]),
+			"보스 예고: " + str(brief["boss_summary"]),
+		]
+		if _wall_briefing_panel != null:
+			var b_col: Color = Color(0.98, 0.36, 0.28, 0.95) if bool(brief["is_boss_wave"]) else Color(0.92, 0.64, 0.30, 0.88)
+			_wall_briefing_panel.add_theme_stylebox_override(
+				"panel",
+				AssetManager.make_panel_style(Color(0.14, 0.08, 0.11, 0.96) if bool(brief["is_boss_wave"]) else Color(0.11, 0.13, 0.20, 0.96), b_col, 8, 2, 8)
+			)
 
 	# 1. 성벽 수리 (석재 + 자재 + 골드, 0 AP)
 	var wall_damaged: bool = GlobalData.wall_hp < GlobalData.wall_max_hp
@@ -5218,15 +5553,55 @@ func _on_upgrade_equipment_pressed(inst_id: int) -> void:
 
 
 func _on_batch_disassemble_low_pressed() -> void:
+	var preview: Dictionary = GlobalData.get_bulk_dismantle_preview(["N", "R"])
+	var cnt: int = int(preview.get("count", 0))
+	if cnt <= 0:
+		_set_blacksmith_status("분해 가능한 미장착 N/R 등급 일반 장비가 없습니다. (장착·잠금·SR/SSR 자동 제외)", false)
+		return
+	if _batch_disassemble_confirm_dialog == null:
+		_batch_disassemble_confirm_dialog = ConfirmationDialog.new()
+		_batch_disassemble_confirm_dialog.title = "미장착 N/R 장비 일괄 분해 확인"
+		_batch_disassemble_confirm_dialog.ok_button_text = "일괄 분해 실행"
+		_batch_disassemble_confirm_dialog.cancel_button_text = "취소"
+		_batch_disassemble_confirm_dialog.confirmed.connect(_on_confirm_batch_disassemble_low)
+		add_child(_batch_disassemble_confirm_dialog)
+	_batch_disassemble_confirm_dialog.dialog_text = (
+		"미장착 상태인 N/R 등급 일반 장비 총 %d개(N %d개 · R %d개)를 일괄 분해하시겠습니까?\n\n"
+		+ "• 예상 환원량: 골드 +%dG  |  자재 +%d\n"
+		+ "• 자동 보호 제외: 장착 중 %d개 · SR/SSR %d개 · 잠금 %d개 · 네임드/전용 %d개"
+	) % [
+		cnt,
+		int(preview.get("n_count", 0)),
+		int(preview.get("r_count", 0)),
+		int(preview.get("gold", 0)),
+		int(preview.get("materials", 0)),
+		int(preview.get("excluded_equipped", 0)),
+		int(preview.get("excluded_high", 0)),
+		int(preview.get("excluded_locked", 0)),
+		int(preview.get("excluded_special", 0)),
+	]
+	_batch_disassemble_confirm_dialog.popup_centered()
+
+
+func _on_confirm_batch_disassemble_low() -> void:
 	var res: Dictionary = GlobalData.disassemble_all_unequipped_low_rarity(["N", "R"])
 	var cnt: int = int(res.get("count", 0))
 	if cnt <= 0:
 		_set_blacksmith_status("분해 가능한 미장착 N/R 등급 일반 장비가 없습니다.", false)
 		return
-	_set_blacksmith_status("미장착 N/R 장비 %d개 일괄 분해 완료! (자재 +%d, 골드 +%d)" % [
+	_set_blacksmith_status("미장착 N/R 장비 %d개 일괄 분해 완료! (골드 +%dG, 자재 +%d 환원)" % [
 		cnt,
-		int(res.get("materials", 0)),
 		int(res.get("gold", 0)),
+		int(res.get("materials", 0)),
+	], true)
+
+
+func _on_toggle_equipment_lock_pressed(inst_id: int) -> void:
+	var now_locked: bool = GlobalData.toggle_equipment_lock(inst_id)
+	var tpl: Dictionary = GlobalData.get_equipment_template_for_instance(inst_id)
+	_set_blacksmith_status("[%s] %s" % [
+		str(tpl.get("name", "장비")),
+		"잠금 보호 설정됨 (분해 제외)" if now_locked else "잠금 해제됨",
 	], true)
 
 
@@ -5235,22 +5610,23 @@ func _refresh_blacksmith_disassemble_ui() -> void:
 
 	var unequipped_items: Array[Dictionary] = []
 	var equipped_count: int = 0
-	var batch_low_count: int = 0
 	for inst in GlobalData.equipment_inventory:
 		var inst_id: int = int(inst.get("inst_id", -1))
 		if GlobalData.get_equipment_owner_uid(inst_id) != -1:
 			equipped_count += 1
 		else:
 			unequipped_items.append(inst)
-			var tpl: Dictionary = DataManager.get_equipment(str(inst.get("equip_id", "")))
-			var rr: String = DataManager.normalize_rarity(tpl.get("rarity", "N"))
-			if rr in ["N", "R"] and bool(GlobalData.can_disassemble_equipment(inst_id).get("ok", false)):
-				batch_low_count += 1
 
+	var preview: Dictionary = GlobalData.get_bulk_dismantle_preview(["N", "R"])
+	var batch_low_count: int = int(preview.get("count", 0))
 	if _batch_disassemble_button != null:
-		_batch_disassemble_button.text = "미장착 N/R등급 일괄 분해 (%d개)" % batch_low_count
+		_batch_disassemble_button.text = "미장착 N/R 일괄 분해 (%d개 · +%dG / 자재+%d)" % [
+			batch_low_count,
+			int(preview.get("gold", 0)),
+			int(preview.get("materials", 0)),
+		]
 		_batch_disassemble_button.disabled = (batch_low_count <= 0)
-		_batch_disassemble_button.tooltip_text = "미장착 상태인 일반 N/R 장비를 모두 분해해 자재와 골드를 회수합니다. (네임드/유일 장비 제외)"
+		_batch_disassemble_button.tooltip_text = "미장착 상태인 일반 N/R 장비를 일괄 분해합니다. (장착 중·SR/SSR·잠금·네임드 장비 자동 제외)"
 
 	if unequipped_items.is_empty():
 		var empty_lbl := Label.new()
@@ -5322,12 +5698,25 @@ func _refresh_blacksmith_disassemble_ui() -> void:
 
 		row.add_child(GlobalData.create_inspect_icon_button(inspect_dis_cb))
 
+		var is_special_item: bool = bool(eq.get("is_named", false)) or bool(eq.get("is_unique", false)) or not str(eq.get("exclusive_hero_id", "")).strip_edges().is_empty()
+		var is_user_locked: bool = GlobalData.is_equipment_locked(inst_id)
+		if not is_special_item:
+			var lock_btn := Button.new()
+			lock_btn.custom_minimum_size = Vector2(44, 36)
+			lock_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			lock_btn.add_theme_font_size_override("font_size", 13)
+			lock_btn.text = "🔒" if is_user_locked else "🔓"
+			lock_btn.tooltip_text = "잠금 해제 (분해 허용)" if is_user_locked else "잠금 설정 (일괄 분해 제외)"
+			AssetManager.style_cta_button(lock_btn, "gold" if is_user_locked else "slate", 6)
+			lock_btn.pressed.connect(_on_toggle_equipment_lock_pressed.bind(inst_id))
+			row.add_child(lock_btn)
+
 		var dis_btn := Button.new()
-		dis_btn.custom_minimum_size = Vector2(132, 36)
+		dis_btn.custom_minimum_size = Vector2(110, 36)
 		dis_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		dis_btn.add_theme_font_size_override("font_size", 12)
 		if is_locked_special:
-			dis_btn.text = "보호됨"
+			dis_btn.text = "잠금됨" if is_user_locked else "보호됨"
 			dis_btn.disabled = true
 			dis_btn.tooltip_text = str(check.get("reason", "분해 불가"))
 			AssetManager.style_cta_button(dis_btn, "slate", 6)
@@ -6368,17 +6757,26 @@ func _build_deploy_dungeon_selector_ui() -> void:
 	sec_vb.add_theme_constant_override("separation", 6)
 
 	var hdr := Label.new()
-	hdr.text = "탐험 목적지 선택 (외곽 던전 · 카드 우클릭 또는 [ⓘ]로 드랍/상세 확인)"
+	hdr.text = "전역 구획 출정 목적지 선택 (출정 후 전역 구획 지도에서도 자유 전환 · 시야/격파 영구 유지)"
 	hdr.add_theme_font_size_override("font_size", 13)
 	hdr.modulate = Color(0.96, 0.86, 0.52)
 	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sec_vb.add_child(hdr)
 
+	var sec_scroll := ScrollContainer.new()
+	sec_scroll.name = "DeploySectorScroll"
+	sec_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sec_scroll.custom_minimum_size = Vector2(0, 96)
+	sec_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sec_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	sec_scroll.follow_focus = false
+	sec_vb.add_child(sec_scroll)
+
 	_deploy_dungeon_hbox = HBoxContainer.new()
 	_deploy_dungeon_hbox.name = "DeployDungeonHBox"
 	_deploy_dungeon_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_deploy_dungeon_hbox.add_theme_constant_override("separation", 8)
-	sec_vb.add_child(_deploy_dungeon_hbox)
+	sec_scroll.add_child(_deploy_dungeon_hbox)
 
 	_deploy_dungeon_warn_label = Label.new()
 	_deploy_dungeon_warn_label.name = "DeployDungeonWarnLabel"
@@ -6400,8 +6798,8 @@ func _build_deploy_dungeon_selector_ui() -> void:
 	deploy_vb.move_child(sec_vb, deploy_preset_buttons_hbox.get_index())
 
 
-func _on_deploy_dungeon_selected(dungeon_id: String) -> void:
-	GlobalData.selected_field_dungeon_id = dungeon_id
+func _on_deploy_dungeon_selected(sector_id: String) -> void:
+	GlobalData.selected_sector_id = sector_id
 	_refresh_deploy_dungeon_selector()
 
 
@@ -6409,42 +6807,41 @@ func _refresh_deploy_dungeon_selector() -> void:
 	if _deploy_dungeon_hbox == null:
 		return
 	GlobalData.clear_children(_deploy_dungeon_hbox)
+	GlobalData.ensure_world_sector_state(false)
 
-	var all_fields: Array[Dictionary] = DataManager.get_dungeons_by_type("FIELD_GRID")
-	var unlocked_fields: Array[Dictionary] = GlobalData.get_unlocked_field_dungeons()
+	var unlocked_entries: Array[Dictionary] = GlobalData.get_unlocked_world_sectors()
 	var unlocked_ids: Dictionary = {}
-	for ud in unlocked_fields:
-		unlocked_ids[str(ud.get("id", ""))] = true
+	for ue in unlocked_entries:
+		var stpl_u: Dictionary = ue["template"]
+		unlocked_ids[str(stpl_u.get("id", ""))] = true
 
-	if GlobalData.selected_field_dungeon_id.is_empty() or not unlocked_ids.has(GlobalData.selected_field_dungeon_id):
-		if not unlocked_fields.is_empty():
-			GlobalData.selected_field_dungeon_id = str(unlocked_fields[0].get("id", ""))
+	if GlobalData.selected_sector_id.is_empty() or not unlocked_ids.has(GlobalData.selected_sector_id):
+		if not unlocked_entries.is_empty():
+			GlobalData.selected_sector_id = str((unlocked_entries[0]["template"] as Dictionary).get("id", ""))
 
-	var saved_active_dungeon: Dictionary = GlobalData.field_dungeon_state.get("active_field_dungeon", {}) if typeof(GlobalData.field_dungeon_state) == TYPE_DICTIONARY else {}
-	var saved_dungeon_id: String = str(saved_active_dungeon.get("id", "")).strip_edges()
-	var saved_dungeon_name: String = str(saved_active_dungeon.get("name", saved_dungeon_id))
-
-	var cur_stage: int = TimeManager.get_event_stage() if TimeManager != null else 1
-	for d in all_fields:
-		var did: String = str(d.get("id", ""))
-		var dname: String = str(d.get("name", did))
-		var min_s: int = int(d.get("min_stage", 1))
-		var d_bonus: float = float(d.get("difficulty_bonus", 0.0))
-		var is_unlocked: bool = unlocked_ids.has(did)
-		var is_sel: bool = is_unlocked and (did == GlobalData.selected_field_dungeon_id)
-		var is_in_progress: bool = (not saved_dungeon_id.is_empty()) and (did == saved_dungeon_id)
+	for ue in unlocked_entries:
+		var tpl: Dictionary = ue["template"]
+		var rt: Dictionary = ue["runtime"]
+		var sid: String = str(tpl.get("id", ""))
+		var sname: String = str(tpl.get("name", sid))
+		var d_bonus: float = float(tpl.get("difficulty_bonus", 0.0))
+		var is_sel: bool = (sid == GlobalData.selected_sector_id)
+		var is_conq: bool = bool(rt.get("conquered", false))
+		var exp_pct: int = roundi(float(rt.get("explored_ratio", 0.0)) * 100.0)
 		var eff_m: float = GlobalData.get_effective_difficulty_mult(d_bonus)
-		var rew_m: float = maxf(1.0, GlobalData.get_calendar_difficulty_mult(d_bonus))
-		var gw: int = int(d.get("grid_width", 19))
-		var gh: int = int(d.get("grid_height", 13))
-		var feat: String = str(d.get("feature_tag", "%dx%d 외곽" % [gw, gh]))
+		var danger_t: int = int(tpl.get("danger_tier", 1))
+		var elem_icons: PackedStringArray = []
+		for de in tpl.get("dominant_elements", []):
+			elem_icons.append(DataManager.get_element_icon(str(de)))
+		var elem_str: String = "".join(elem_icons)
 
 		var card := PanelContainer.new()
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size = Vector2(216, 86)
+		card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
-		card.tooltip_text = "%s\n우클릭 · 길게 누르기 또는 [ⓘ] 클릭으로 상세 정보 확인" % str(d.get("description", ""))
-		var bg_col: Color = Color(0.15, 0.19, 0.28, 0.98) if is_sel else (Color(0.09, 0.11, 0.17, 0.94) if is_unlocked else Color(0.07, 0.08, 0.11, 0.72))
-		var bd_col: Color = Color(1.0, 0.86, 0.36, 1.0) if is_sel else (Color(0.45, 0.65, 0.88, 0.72) if is_unlocked else Color(0.28, 0.31, 0.38, 0.55))
+		card.tooltip_text = "%s\n우클릭 · 길게 누르기 또는 [ⓘ] 클릭으로 구획 목표·점령 보상 확인" % str(tpl.get("description", ""))
+		var bg_col: Color = Color(0.15, 0.20, 0.30, 0.98) if is_sel else (Color(0.10, 0.20, 0.16, 0.94) if is_conq else Color(0.09, 0.11, 0.17, 0.94))
+		var bd_col: Color = Color(1.0, 0.86, 0.36, 1.0) if is_sel else (Color(0.38, 0.92, 0.62, 0.90) if is_conq else Color(0.45, 0.65, 0.88, 0.72))
 		card.add_theme_stylebox_override("panel", AssetManager.make_panel_style(bg_col, bd_col, 7, 2 if is_sel else 1, 0))
 
 		var margin := MarginContainer.new()
@@ -6470,61 +6867,65 @@ func _refresh_deploy_dungeon_selector() -> void:
 		var title_lbl := Label.new()
 		title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title_lbl.clip_text = true
+		title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		title_lbl.add_theme_font_size_override("font_size", 12)
-		var prefix: String = "✔ " if is_sel else ("🔒 " if not is_unlocked else "")
-		var prog_tag: String = " [진행 중]" if is_in_progress else ""
-		title_lbl.text = "%s%s%s" % [prefix, dname, prog_tag]
-		title_lbl.modulate = Color(1.0, 0.92, 0.52) if is_sel else (Color(0.92, 0.95, 1.0) if is_unlocked else Color(0.55, 0.58, 0.65))
+		var prefix: String = "✔ " if is_sel else ("★ " if is_conq else "")
+		title_lbl.text = "%s%s" % [prefix, sname]
+		title_lbl.modulate = Color(1.0, 0.92, 0.52) if is_sel else (Color(0.54, 0.98, 0.72) if is_conq else Color(0.92, 0.95, 1.0))
 		top_hb.add_child(title_lbl)
 
-		var inspect_d_cb: Callable = func() -> void:
-			GlobalData.show_dungeon_detail_popup(d, is_unlocked)
-		var info_btn: Button = GlobalData.create_inspect_icon_button(inspect_d_cb, "던전 상세 · 드랍 장비 보기")
-		info_btn.custom_minimum_size = Vector2(26, 26)
+		var tpl_cap: Dictionary = tpl
+		var rt_cap: Dictionary = rt
+		var inspect_s_cb: Callable = func() -> void:
+			var body_lines: PackedStringArray = [
+				str(tpl_cap.get("description", "")),
+				"",
+				"• 테마: %s  |  위험도: ★%d  |  배율 ×%.2f" % [str(tpl_cap.get("theme", "")), int(tpl_cap.get("danger_tier", 1)), GlobalData.get_effective_difficulty_mult(float(tpl_cap.get("difficulty_bonus", 0.0)))],
+				"• 탐사율: %d%%  |  점령: %s" % [roundi(float(rt_cap.get("explored_ratio", 0.0)) * 100.0), "완료" if bool(rt_cap.get("conquered", false)) else "진행 중"],
+				"• 대형 야영지: %d / %d  |  미니 던전: %d / %d" % [
+					int(rt_cap.get("cleared_large_camps", 0)), int(rt_cap.get("total_large_camps", 0)),
+					int(rt_cap.get("cleared_mini_dungeons", 0)), int(rt_cap.get("total_mini_dungeons", 0)),
+				],
+			]
+			GlobalData.show_detail_popup(str(tpl_cap.get("name", "")), str(tpl_cap.get("theme", "")), "\n".join(body_lines), AssetManager.COL_BORDER_GOLD, "구획")
+		var info_btn: Button = GlobalData.create_inspect_icon_button(inspect_s_cb, "구획 목표·보상 상세 보기")
+		info_btn.custom_minimum_size = Vector2(24, 24)
 		info_btn.add_theme_font_size_override("font_size", 11)
 		top_hb.add_child(info_btn)
 
 		var meta_lbl := Label.new()
 		meta_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		meta_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		meta_lbl.clip_text = true
+		meta_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		meta_lbl.add_theme_font_size_override("font_size", 11)
-		if is_unlocked:
-			meta_lbl.text = "Stage %d+ · 적 ×%.2f · 보상 ×%.2f" % [min_s, eff_m, rew_m]
-			meta_lbl.modulate = Color(0.68, 0.92, 0.80) if d_bonus <= 0.0 else Color(1.0, 0.80, 0.46)
-		else:
-			meta_lbl.text = "Stage %d 해금 (현재 %d단계)" % [min_s, cur_stage]
-			meta_lbl.modulate = Color(0.75, 0.52, 0.48)
+		meta_lbl.text = "%s 위험★%d · 적×%.2f · 탐사 %d%%" % [elem_str, danger_t, eff_m, exp_pct]
+		meta_lbl.modulate = Color(0.68, 0.92, 0.80) if d_bonus <= 0.05 else Color(1.0, 0.80, 0.46)
 		vb.add_child(meta_lbl)
 
+		var rem_c: int = maxi(0, int(rt.get("total_large_camps", 0)) - int(rt.get("cleared_large_camps", 0)))
+		var rem_m: int = maxi(0, int(rt.get("total_mini_dungeons", 0)) - int(rt.get("cleared_mini_dungeons", 0)))
+		var rem_b: bool = bool(rt.get("has_sector_boss", false)) and not bool(rt.get("boss_defeated", false))
 		var feat_lbl := Label.new()
 		feat_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		feat_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		feat_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		feat_lbl.clip_text = true
+		feat_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		feat_lbl.add_theme_font_size_override("font_size", 10)
-		feat_lbl.text = feat
-		feat_lbl.modulate = Color(0.74, 0.80, 0.90) if is_unlocked else Color(0.48, 0.52, 0.58)
+		feat_lbl.text = "★ 구획 점령 완료 (영구 보급 중)" if is_conq else ("잔여: 대형야영지 %d · 유적 %d%s" % [rem_c, rem_m, " · 🔥보스" if rem_b else ""])
+		feat_lbl.modulate = Color(0.52, 0.95, 0.68) if is_conq else Color(0.76, 0.82, 0.92)
 		vb.add_child(feat_lbl)
 
-		var primary_cb: Callable = _on_deploy_dungeon_selected.bind(did) if is_unlocked else Callable()
-		GlobalData.bind_inspect_interaction(card, inspect_d_cb, primary_cb)
+		GlobalData.bind_inspect_interaction(card, inspect_s_cb, _on_deploy_dungeon_selected.bind(sid))
 		_deploy_dungeon_hbox.add_child(card)
 
 	if _deploy_dungeon_warn_label != null:
-		if not saved_dungeon_id.is_empty() and saved_dungeon_id != GlobalData.selected_field_dungeon_id:
-			var sel_tpl: Dictionary = DataManager.get_dungeon(GlobalData.selected_field_dungeon_id)
-			var sel_name: String = str(sel_tpl.get("name", GlobalData.selected_field_dungeon_id))
-			_deploy_dungeon_warn_label.text = "⚠ 기존 탐사 기록 [%s]이 남아 있습니다. [%s]으로 출정하면 기존 맵 진행도가 초기화되고 새 던전이 생성됩니다." % [saved_dungeon_name, sel_name]
-			_deploy_dungeon_warn_label.visible = true
-		elif not saved_dungeon_id.is_empty():
-			_deploy_dungeon_warn_label.text = "ℹ 진행 중인 [%s] 탐사 기록이 이어서 복원됩니다." % saved_dungeon_name
-			_deploy_dungeon_warn_label.modulate = Color(0.62, 0.88, 1.0)
-			_deploy_dungeon_warn_label.visible = true
-		else:
-			_deploy_dungeon_warn_label.visible = false
-		if not saved_dungeon_id.is_empty() and saved_dungeon_id != GlobalData.selected_field_dungeon_id:
-			_deploy_dungeon_warn_label.modulate = Color(1.0, 0.72, 0.36)
+		var sel_tpl: Dictionary = DataManager.get_world_sector(GlobalData.selected_sector_id, GlobalData.game_mode)
+		var sel_name: String = str(sel_tpl.get("name", GlobalData.selected_sector_id))
+		_deploy_dungeon_warn_label.text = "ℹ 출정 시 [전역 구획 지도]가 열리며 [%s]을(를) 포함한 모든 개방 구획의 시야·격파 기록이 영속 유지됩니다." % sel_name
+		_deploy_dungeon_warn_label.modulate = Color(0.62, 0.88, 1.0)
+		_deploy_dungeon_warn_label.visible = true
 
 
 func _open_dungeon_deploy_popup() -> void:
@@ -6679,22 +7080,9 @@ func _on_deploy_confirm_pressed() -> void:
 	if not GlobalData.is_party_within_deploy_cost(GlobalData.selected_party_index):
 		_refresh_dungeon_deploy_popup()
 		return
-	var saved_active: Dictionary = GlobalData.field_dungeon_state.get("active_field_dungeon", {}) if typeof(GlobalData.field_dungeon_state) == TYPE_DICTIONARY else {}
-	var saved_id: String = str(saved_active.get("id", "")).strip_edges()
-	var selected_id: String = GlobalData.selected_field_dungeon_id.strip_edges()
-	if not saved_id.is_empty() and not selected_id.is_empty() and saved_id != selected_id:
-		var saved_name: String = str(saved_active.get("name", saved_id))
-		var sel_tpl: Dictionary = DataManager.get_dungeon(selected_id)
-		var sel_name: String = str(sel_tpl.get("name", selected_id))
-		if _deploy_dungeon_switch_dialog != null:
-			_deploy_dungeon_switch_dialog.dialog_text = (
-				"현재 탐사 중인 [%s] 외곽 던전의 진행 기록이 남아 있습니다.\n\n"
-				+ "새로 선택한 [%s] 던전으로 출정하면 기존 맵 탐사 기록이 초기화되고\n"
-				+ "새 던전이 생성됩니다. 계속하시겠습니까?"
-			) % [saved_name, sel_name]
-			_deploy_dungeon_switch_dialog.popup_centered()
-			return
-		GlobalData.clear_field_dungeon_state()
+	GlobalData.ensure_world_sector_state(false)
+	if not GlobalData.selected_sector_id.is_empty():
+		GlobalData.world_sector_state["active_sector_id"] = GlobalData.selected_sector_id
 	_execute_deploy_confirm()
 
 

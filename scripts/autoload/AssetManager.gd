@@ -456,6 +456,14 @@ func get_item_icon(item: Dictionary) -> Texture2D:
 	return get_item_emblem_texture(str(item.get("item_type", "HEAL_HP")))
 
 
+func get_relic_icon(relic: Dictionary) -> Texture2D:
+	var rid: String = str(relic.get("id", "")).strip_edges()
+	var tex: Texture2D = get_texture("relics", rid, str(relic.get("icon_path", "")))
+	if tex != null:
+		return tex
+	return get_relic_emblem_texture(str(relic.get("category", "DEFENSE")))
+
+
 func get_tower_sprite(tower_id: String, explicit_path: String = "") -> Texture2D:
 	var tex: Texture2D = get_texture("towers", tower_id, explicit_path)
 	if tex != null:
@@ -719,6 +727,18 @@ func get_tower_emblem_texture(is_base: bool = false) -> Texture2D:
 	if is_base:
 		return _svg_to_texture("tower_base", '<path d="M16 14 H24 V22 H28 V14 H36 V22 H40 V14 H48 V54 H16 Z" fill="white" fill-opacity="0.92"/><rect x="27" y="34" width="10" height="20" rx="2" fill="#182030" fill-opacity="0.55"/>')
 	return _svg_to_texture("tower_custom", '<polygon points="32,8 48,26 42,54 22,54 16,26" fill="white" fill-opacity="0.92"/><circle cx="32" cy="28" r="6" fill="#182030" fill-opacity="0.5"/>')
+
+
+func get_relic_emblem_texture(category: String = "DEFENSE") -> Texture2D:
+	match category.strip_edges().to_upper():
+		"DEFENSE":
+			return _svg_to_texture("relic_defense", '<path d="M32 8 L52 16 V33 C52 46 42 54 32 58 C22 54 12 46 12 33 V16 Z" fill="white" fill-opacity="0.92"/><path d="M24 22 H29 V27 H35 V22 H40 V42 H24 Z" fill="#182030" fill-opacity="0.55"/>', 0.65)
+		"ECONOMY":
+			return _svg_to_texture("relic_economy", '<circle cx="32" cy="32" r="21" fill="white" fill-opacity="0.92"/><polygon points="32,17 42,32 32,47 22,32" fill="#182030" fill-opacity="0.55"/>', 0.65)
+		"EXPEDITION":
+			return _svg_to_texture("relic_expedition", '<circle cx="32" cy="32" r="20" fill="none" stroke="white" stroke-width="5"/><polygon points="32,12 38,32 32,52 26,32" fill="white" fill-opacity="0.95"/>', 0.65)
+		_:
+			return _svg_to_texture("relic_combat", '<polygon points="32,8 40,24 56,26 44,38 47,54 32,46 17,54 20,38 8,26 24,24" fill="white" fill-opacity="0.94"/>', 0.65)
 
 
 func get_tile_emblem_texture(tile_key: String) -> Texture2D:

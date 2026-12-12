@@ -205,8 +205,8 @@ func advance_phase() -> void:
 		GlobalData.GamePhase.DUNGEON:
 			GlobalData.set_phase(GlobalData.GamePhase.SETTLEMENT)
 		GlobalData.GamePhase.DEFENSE:
-			# 5일 주기 디펜스 페이즈 클리어 직후에만 대형 던전(FIELD_GRID) 맵 상태를 초기화하여 다음 주기에 새로 생성되게 함
-			GlobalData.clear_field_dungeon_state()
+			# 5일 주기 디펜스 종료 시 구획 시야·구조물·점령 상태는 영속 유지하고 빈 경로에만 잔당 순찰대를 소수 리스폰
+			GlobalData.refresh_world_sectors_after_defense()
 			GlobalData.set_phase(GlobalData.GamePhase.SETTLEMENT)
 		GlobalData.GamePhase.SETTLEMENT:
 			_start_next_day()

@@ -489,17 +489,17 @@
                                                  "skill_enemy_abyss_cross",
                                                  "skill_aoe_meteor_2x2"
                                              ],
-                        "ad":  10,
+                        "ad":  18,
                         "allowed_seasons":  [
                                                 "ALL"
                                             ],
-                        "ap":  19,
+                        "ap":  32,
                         "archetype":  "ABYSSAL_LORD",
-                        "atk":  19,
+                        "atk":  32,
                         "attack_interval":  1.0,
                         "category":  "MONSTER",
                         "damage_type":  "AP",
-                        "def":  15.0,
+                        "def":  22,
                         "description":  "외곽 보스방과 심층 던전을 지배하는 괴물형 재앙체 보스입니다. 아군 오라와 십자 폭발을 구사합니다.",
                         "element":  "DARK",
                         "enemy_type":  "BOSS",
@@ -507,7 +507,7 @@
                         "faction_group":  "MONSTER",
                         "id":  "enemy_abyss_overlord",
                         "max_difficulty":  1.85,
-                        "max_hp":  140.0,
+                        "max_hp":  260,
                         "min_difficulty":  1.0,
                         "name":  "심연의 재앙 군주 (BOSS)",
                         "palette_swapped":  false,
@@ -515,25 +515,38 @@
                                                   "skill_enemy_warcry_aura",
                                                   "skill_enemy_pierce_fang"
                                               ],
-                        "speed":  6,
-                        "tint_color":  ""
+                        "speed":  7,
+                        "tint_color":  "",
+                        "boss_config":  {
+                                            "title":  "심연의 재앙",
+                                            "enrage_hp_ratio":  0.5,
+                                            "enrage_atk_mult":  1.35,
+                                            "enrage_spd_mult":  1.25,
+                                            "cc_resist":  0.55,
+                                            "defense_patterns":  [
+                                                                     "SUMMON_ESCORT",
+                                                                     "WALL_SLAM_CHARGE",
+                                                                     "SELF_BARRIER"
+                                                                 ],
+                                            "defense_pattern_cooldown":  9
+                                        }
                     },
                     {
                         "active_skill_ids":  [
                                                  "skill_enemy_cleave",
                                                  "skill_aoe_meteor_2x2"
                                              ],
-                        "ad":  10,
+                        "ad":  18,
                         "allowed_seasons":  [
                                                 "ALL"
                                             ],
-                        "ap":  18,
+                        "ap":  30,
                         "archetype":  "COMMANDER",
-                        "atk":  18,
+                        "atk":  30,
                         "attack_interval":  0.95,
                         "category":  "HUMANOID",
                         "damage_type":  "AP",
-                        "def":  14.0,
+                        "def":  21,
                         "description":  "반란 인간형 부대를 통솔하며 아군 전체 강화 오라와 전술 포격을 지휘하는 보스입니다.",
                         "element":  "FIRE",
                         "enemy_type":  "BOSS",
@@ -541,7 +554,7 @@
                         "faction_group":  "REBEL",
                         "id":  "enemy_apostate_commander",
                         "max_difficulty":  1.85,
-                        "max_hp":  132.0,
+                        "max_hp":  245,
                         "min_difficulty":  1.0,
                         "name":  "배교자 군단 지휘관 (BOSS)",
                         "palette_swapped":  false,
@@ -549,8 +562,21 @@
                                                   "skill_enemy_warcry_aura",
                                                   "skill_enemy_pierce_fang"
                                               ],
-                        "speed":  6,
-                        "tint_color":  ""
+                        "speed":  7,
+                        "tint_color":  "",
+                        "boss_config":  {
+                                            "title":  "배교자 대원수",
+                                            "enrage_hp_ratio":  0.5,
+                                            "enrage_atk_mult":  1.3,
+                                            "enrage_spd_mult":  1.25,
+                                            "cc_resist":  0.5,
+                                            "defense_patterns":  [
+                                                                     "LANE_ROAR_DEBUFF",
+                                                                     "SUMMON_ESCORT",
+                                                                     "WALL_SLAM_CHARGE"
+                                                                 ],
+                                            "defense_pattern_cooldown":  8.5
+                                        }
                     },
                     {
                         "active_skill_ids":  [
@@ -857,17 +883,17 @@
                                                  "skill_enemy_abyss_cross",
                                                  "skill_aoe_meteor_2x2"
                                              ],
-                        "ad":  15,
+                        "ad":  22,
                         "allowed_seasons":  [
                                                 "ALL"
                                             ],
-                        "ap":  28,
+                        "ap":  38,
                         "archetype":  "ABYSSAL_LORD",
-                        "atk":  28,
+                        "atk":  38,
                         "attack_interval":  0.95,
                         "category":  "MONSTER",
                         "damage_type":  "AP",
-                        "def":  20.0,
+                        "def":  26,
                         "description":  "눈부신 위광으로 변이해 치명적인 십자 섬광을 터뜨리는 빛 속성 재앙 군주입니다.",
                         "element":  "LIGHT",
                         "enemy_type":  "BOSS",
@@ -875,7 +901,7 @@
                         "faction_group":  "MONSTER",
                         "id":  "enemy_var_light_abyssal",
                         "max_difficulty":  99.0,
-                        "max_hp":  200.0,
+                        "max_hp":  320,
                         "min_difficulty":  1.75,
                         "name":  "태양식 타락 군주 (BOSS)",
                         "palette_swapped":  true,
@@ -883,8 +909,21 @@
                                                   "skill_palette_light",
                                                   "skill_enemy_warcry_aura"
                                               ],
-                        "speed":  6,
-                        "tint_color":  "#FFF3B0"
+                        "speed":  7,
+                        "tint_color":  "#FFF3B0",
+                        "boss_config":  {
+                                            "title":  "일식의 타락천사",
+                                            "enrage_hp_ratio":  0.5,
+                                            "enrage_atk_mult":  1.4,
+                                            "enrage_spd_mult":  1.25,
+                                            "cc_resist":  0.6,
+                                            "defense_patterns":  [
+                                                                     "SELF_BARRIER",
+                                                                     "LANE_ROAR_DEBUFF",
+                                                                     "WALL_SLAM_CHARGE"
+                                                                 ],
+                                            "defense_pattern_cooldown":  8.5
+                                        }
                     },
                     {
                         "active_skill_ids":  [
@@ -988,17 +1027,17 @@
                                                  "skill_frost_nova",
                                                  "skill_enemy_cleave"
                                              ],
-                        "ad":  14,
+                        "ad":  21,
                         "allowed_seasons":  [
                                                 "ALL"
                                             ],
-                        "ap":  26,
+                        "ap":  36,
                         "archetype":  "COMMANDER",
-                        "atk":  26,
+                        "atk":  36,
                         "attack_interval":  0.95,
                         "category":  "HUMANOID",
                         "damage_type":  "AP",
-                        "def":  20.0,
+                        "def":  26,
                         "description":  "겨울 반란군을 지휘하며 빙결 파동과 전군 강화를 동시에 발동하는 지휘관 변종입니다.",
                         "element":  "ICE",
                         "enemy_type":  "BOSS",
@@ -1006,7 +1045,7 @@
                         "faction_group":  "REBEL",
                         "id":  "enemy_var_frost_commander",
                         "max_difficulty":  99.0,
-                        "max_hp":  190.0,
+                        "max_hp":  305,
                         "min_difficulty":  1.75,
                         "name":  "서리 반란군 총사령관 (BOSS)",
                         "palette_swapped":  true,
@@ -1014,8 +1053,22 @@
                                                   "skill_palette_ice",
                                                   "skill_enemy_warcry_aura"
                                               ],
-                        "speed":  6,
-                        "tint_color":  "#5CE1E6"
+                        "speed":  7,
+                        "tint_color":  "#5CE1E6",
+                        "boss_config":  {
+                                            "title":  "혹한의 반란총수",
+                                            "enrage_hp_ratio":  0.5,
+                                            "enrage_atk_mult":  1.35,
+                                            "enrage_spd_mult":  1.3,
+                                            "cc_resist":  0.6,
+                                            "defense_patterns":  [
+                                                                     "LANE_ROAR_DEBUFF",
+                                                                     "SELF_BARRIER",
+                                                                     "SUMMON_ESCORT",
+                                                                     "WALL_SLAM_CHARGE"
+                                                                 ],
+                                            "defense_pattern_cooldown":  8
+                                        }
                     },
                     {
                         "active_skill_ids":  [
@@ -1185,17 +1238,17 @@
                                                  "skill_enemy_inferno",
                                                  "skill_enemy_cleave"
                                              ],
-                        "ad":  16,
+                        "ad":  24,
                         "allowed_seasons":  [
                                                 "ALL"
                                             ],
-                        "ap":  29,
+                        "ap":  42,
                         "archetype":  "ABYSSAL_LORD",
-                        "atk":  29,
+                        "atk":  42,
                         "attack_interval":  1.25,
                         "category":  "MONSTER",
                         "damage_type":  "AP",
-                        "def":  17.0,
+                        "def":  25,
                         "description":  "후반부 및 결전기에 강림하는 불꽃의 재앙 군주입니다.",
                         "element":  "FIRE",
                         "enemy_type":  "BOSS",
@@ -1203,15 +1256,29 @@
                         "faction_group":  "MONSTER",
                         "id":  "enemy_crimson_archfiend",
                         "max_difficulty":  99.0,
-                        "max_hp":  210.0,
+                        "max_hp":  350,
                         "min_difficulty":  2.15,
                         "name":  "진홍 재앙 마왕 (BOSS)",
                         "palette_swapped":  false,
                         "passive_skill_ids":  [
                                                   "skill_palette_fire"
                                               ],
-                        "speed":  6,
-                        "tint_color":  "FF5533"
+                        "speed":  7,
+                        "tint_color":  "FF5533",
+                        "boss_config":  {
+                                            "title":  "종말의 진홍 마왕",
+                                            "enrage_hp_ratio":  0.55,
+                                            "enrage_atk_mult":  1.45,
+                                            "enrage_spd_mult":  1.3,
+                                            "cc_resist":  0.65,
+                                            "defense_patterns":  [
+                                                                     "WALL_SLAM_CHARGE",
+                                                                     "SUMMON_ESCORT",
+                                                                     "LANE_ROAR_DEBUFF",
+                                                                     "SELF_BARRIER"
+                                                                 ],
+                                            "defense_pattern_cooldown":  7.5
+                                        }
                     },
                     {
                         "id":  "enemy_miniboss_iron_warden",

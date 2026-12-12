@@ -207,14 +207,14 @@ text = "🏰 로비 정비소 (가챠 · 영웅 육성 · 원정 덱)"
 
 [node name="ContinueSlotsButton" type="Button" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/BottomActionsHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(180, 50)
+custom_minimum_size = Vector2(140, 50)
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "시나리오 슬롯"
 
 [node name="SettingsButton" type="Button" parent="CenterContainer/MainMenuPanel/MarginContainer/VBoxContainer/BottomActionsHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(130, 50)
+custom_minimum_size = Vector2(110, 50)
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "환경 설정"
@@ -257,7 +257,7 @@ autowrap_mode = 3
 layout_mode = 2
 
 [node name="SlotsScroll" type="ScrollContainer" parent="CenterContainer/SaveSlotsPanel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(0, 290)
+custom_minimum_size = Vector2(0, 360)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -280,7 +280,7 @@ text = "뒤로 가기"
 [node name="SettingsPanel" type="PanelContainer" parent="CenterContainer"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(480, 0)
+custom_minimum_size = Vector2(540, 0)
 layout_mode = 2
 
 [node name="MarginContainer" type="MarginContainer" parent="CenterContainer/SettingsPanel"]

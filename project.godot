@@ -26,6 +26,7 @@ AccountManager="*res://scripts/autoload/AccountManager.gd"
 StatusEffectManager="*res://scripts/autoload/StatusEffectManager.gd"
 CombatCalculator="*res://scripts/autoload/CombatCalculator.gd"
 DebugCheats="*res://scripts/autoload/DebugCheats.gd"
+SoundManager="*res://scripts/autoload/SoundManager.gd"
 
 [display]
 

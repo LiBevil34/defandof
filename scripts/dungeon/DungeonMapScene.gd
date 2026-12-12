@@ -13,6 +13,7 @@ signal return_to_town_requested()
 @export var managed_externally: bool = false
 
 enum ExploreMode {
+	SECTOR_OVERMAP,
 	FIELD_GRID,
 	MINI_ROGUE,
 }
@@ -45,6 +46,7 @@ enum FieldTileType {
 	SHRINE,
 	VAULT,
 	SAFE_ZONE,
+	LARGE_CAMP,
 }
 
 enum RogueRoomType {
@@ -73,6 +75,7 @@ const FIELD_TILE_LABELS: Dictionary = {
 	FieldTileType.SHRINE: "고대의 제단",
 	FieldTileType.VAULT: "비밀 보관고",
 	FieldTileType.SAFE_ZONE: "안전지대(결계)",
+	FieldTileType.LARGE_CAMP: "대형 야영지",
 }
 
 const FIELD_TILE_COLORS: Dictionary = {
@@ -91,6 +94,7 @@ const FIELD_TILE_COLORS: Dictionary = {
 	FieldTileType.SHRINE: Color(0.30, 0.50, 0.74, 1.0),
 	FieldTileType.VAULT: Color(0.72, 0.48, 0.22, 1.0),
 	FieldTileType.SAFE_ZONE: Color(0.16, 0.56, 0.88, 1.0),
+	FieldTileType.LARGE_CAMP: Color(0.86, 0.24, 0.14, 1.0),
 }
 
 const ENTRY_DIR_LABELS: Dictionary = {
@@ -111,7 +115,7 @@ const ROGUE_ROOM_NAMES: Dictionary = {
 	RogueRoomType.MYSTERY: "? 이벤트",
 	RogueRoomType.CAMP: "야영지",
 	RogueRoomType.TREASURE: "보물 상자",
-	RogueRoomType.BOSS: "지하 군주",
+	RogueRoomType.BOSS: "중간보스",
 }
 
 const ROGUE_ROOM_COLORS: Dictionary = {
@@ -144,6 +148,7 @@ const CALENDAR_SCENE: PackedScene = preload("res://scenes/ui/CalendarOverlay.tsc
 @onready var threat_label: Label = %ThreatLabel
 @onready var buff_label: Label = %BuffLabel
 @onready var status_label: Label = %StatusLabel
+@onready var overmap_button: Button = %OvermapButton
 @onready var explore_detail_button: Button = %ExploreDetailButton
 @onready var minimap_toggle_button: Button = %MinimapToggleButton
 @onready var field_camp_button: Button = %FieldCampButton
@@ -158,6 +163,9 @@ const CALENDAR_SCENE: PackedScene = preload("res://scenes/ui/CalendarOverlay.tsc
 @onready var rogue_layer: Control = %RogueLayer
 @onready var lines_layer: Control = %LinesLayer
 @onready var nodes_layer: Control = %NodesLayer
+@onready var sector_overmap_layer: Control = %SectorOvermapLayer
+@onready var overmap_lines_layer: Control = %OvermapLinesLayer
+@onready var overmap_nodes_layer: Control = %OvermapNodesLayer
 @onready var party_status_hbox: HBoxContainer = %PartyStatusHBox
 
 @onready var bag_overlay: ColorRect = %BagOverlay
@@ -174,7 +182,12 @@ const CALENDAR_SCENE: PackedScene = preload("res://scenes/ui/CalendarOverlay.tsc
 
 @onready var offense_scene: Control = %OffenseScene
 
-var _mode: ExploreMode = ExploreMode.FIELD_GRID
+var _mode: ExploreMode = ExploreMode.SECTOR_OVERMAP
+var _active_sector_id: String = ""
+var _active_sector_tpl: Dictionary = {}
+var _overmap_node_views: Dictionary = {}
+var _pending_battle_context: Dictionary = {}
+var _pending_post_relic_conquest: Dictionary = {}
 var _active_field_dungeon: Dictionary = {}
 var _active_mini_dungeon: Dictionary = {}
 
@@ -198,6 +211,10 @@ var _drag_start_pos: Vector2 = Vector2.ZERO
 var _drag_start_grid_pos: Vector2 = Vector2.ZERO
 var _suppress_tile_click: bool = false
 var _bag_target_hero_uid: int = -1
+var _bag_mode: String = "ITEMS" # "ITEMS" | "FORMATION" | "EQUIP"
+var _bag_tabs_hbox: HBoxContainer = null
+var _bag_tab_buttons: Dictionary = {}
+var _preview_fast_travel_path: Array[Vector2i] = []
 var _calendar_modal: Control = null
 var _explore_detail_overlay: ColorRect = null
 var _explore_detail_body_label: Label = null
@@ -252,8 +269,10 @@ func _ready() -> void:
 	GlobalData.roster_changed.connect(_on_state_updated)
 	GlobalData.resources_changed.connect(_on_state_updated)
 	GlobalData.party_presets_changed.connect(_on_state_updated)
+	GlobalData.relics_changed.connect(_refresh_dungeon_relic_bar)
 	DataManager.data_reloaded.connect(_on_data_reloaded)
 
+	overmap_button.pressed.connect(_on_overmap_button_pressed)
 	explore_detail_button.pressed.connect(_open_explore_detail_overlay)
 	threat_label.gui_input.connect(_on_header_summary_gui_input)
 	buff_label.gui_input.connect(_on_header_summary_gui_input)
@@ -271,7 +290,7 @@ func _ready() -> void:
 	field_camp_button.pressed.connect(_open_field_camp_modal)
 	return_button.pressed.connect(_on_return_button_pressed)
 	event_confirm_button.pressed.connect(_close_modal)
-	map_canvas.resized.connect(_layout_rogue_elements)
+	map_canvas.resized.connect(_on_map_canvas_resized)
 	field_pan_container.resized.connect(_on_pan_container_resized)
 	offense_scene.map_return_requested.connect(_on_offense_return_requested)
 	if offense_scene.has_signal("retreat_requested"):
@@ -279,6 +298,8 @@ func _ready() -> void:
 	var header_panel: PanelContainer = get_node_or_null("MapRoot/HeaderPanel") as PanelContainer
 	if header_panel != null:
 		header_panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.96), AssetManager.COL_BORDER_GOLD, 8, 2, 0))
+	_build_dungeon_relic_bar()
+	AssetManager.style_cta_button(overmap_button, "gold", 6)
 	AssetManager.style_cta_button(explore_detail_button, "slate", 6)
 	AssetManager.style_cta_button(minimap_toggle_button, "slate", 6)
 	AssetManager.style_cta_button(field_camp_button, "emerald", 6)
@@ -307,6 +328,33 @@ func _on_state_updated(_arg = null) -> void:
 	if is_node_ready():
 		_refresh_party_hud()
 		_refresh_header_labels()
+		_refresh_dungeon_relic_bar()
+
+
+var _dungeon_relic_bar_hbox: HBoxContainer = null
+
+
+func _build_dungeon_relic_bar() -> void:
+	var hdr_vb: Node = get_node_or_null("MapRoot/HeaderPanel/HeaderMargin/HeaderVBox")
+	if hdr_vb is VBoxContainer and _dungeon_relic_bar_hbox == null:
+		var r_scroll := ScrollContainer.new()
+		r_scroll.name = "DungeonRelicBarScroll"
+		r_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r_scroll.custom_minimum_size = Vector2(0, 32)
+		r_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		r_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		r_scroll.follow_focus = false
+		_dungeon_relic_bar_hbox = HBoxContainer.new()
+		_dungeon_relic_bar_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_dungeon_relic_bar_hbox.add_theme_constant_override("separation", 6)
+		r_scroll.add_child(_dungeon_relic_bar_hbox)
+		hdr_vb.add_child(r_scroll)
+		_refresh_dungeon_relic_bar()
+
+
+func _refresh_dungeon_relic_bar() -> void:
+	if _dungeon_relic_bar_hbox != null and is_instance_valid(_dungeon_relic_bar_hbox):
+		GlobalData.populate_relic_hud_bar(_dungeon_relic_bar_hbox, "없음")
 
 
 func _on_return_button_pressed() -> void:
@@ -317,13 +365,45 @@ func _on_return_button_pressed() -> void:
 			"미니 던전 철수",
 			"현재 미니 파밍 던전을 중단하고 어떻게 하시겠습니까?",
 			[
-				{"label": "외곽 그리드 지도로 후퇴", "action": _on_retreat_to_field_grid},
+				{"label": "구획 그리드 지도로 후퇴", "action": _on_retreat_to_field_grid},
 				{"label": "마을(정산)로 완전히 귀환", "action": _on_confirm_return_to_town},
 				{"label": "탐험 계속", "action": _close_modal},
 			]
 		)
 		return
+	if _mode == ExploreMode.FIELD_GRID:
+		_save_field_state_to_global()
+		_show_choice_modal(
+			"구획 탐사 귀환 / 이동",
+			"현재 구획의 시야·격파 기록은 영구 유지됩니다.\n전역 구획 지도로 돌아가 다른 구획을 살피거나, 오늘 탐험을 마치고 마을로 귀환할 수 있습니다.",
+			[
+				{"label": "🗺 전역 구획 지도로 돌아가기", "action": _on_confirm_go_to_overmap},
+				{"label": "🏰 마을(정산)로 귀환", "action": _on_confirm_return_to_town},
+				{"label": "현재 구획 계속 탐사", "action": _close_modal},
+			]
+		)
+		return
 	_finish_dungeon_expedition()
+
+
+func _on_confirm_go_to_overmap() -> void:
+	_close_modal()
+	_open_sector_overmap()
+
+
+func _on_overmap_button_pressed() -> void:
+	if _awaiting_modal or bag_overlay.visible or offense_scene.visible:
+		return
+	if _mode == ExploreMode.MINI_ROGUE:
+		_set_status("미니 던전 내부에서는 먼저 [귀환]으로 구획 그리드에 복귀한 뒤 전역 지도를 열 수 있습니다.")
+		return
+	if _mode == ExploreMode.FIELD_GRID:
+		_save_field_state_to_global()
+		_open_sector_overmap()
+	elif _mode == ExploreMode.SECTOR_OVERMAP:
+		var target_sid: String = _active_sector_id if not _active_sector_id.is_empty() else GlobalData.selected_sector_id
+		if not target_sid.is_empty():
+			_enter_world_sector(target_sid, false)
 
 
 func _on_retreat_to_field_grid() -> void:
@@ -349,11 +429,13 @@ func _finish_dungeon_expedition() -> void:
 
 ## 전멸/귀환/리셋 시 던전 씬 내부 런타임 상태를 깔끔히 초기화합니다.
 func reset_expedition_runtime_state() -> void:
-	_mode = ExploreMode.FIELD_GRID
+	_mode = ExploreMode.SECTOR_OVERMAP
 	_awaiting_modal = false
 	_pending_combat_context = ""
 	_pending_combat_target_pos = Vector2i(-1, -1)
 	_pending_rogue_target_id = -1
+	_pending_battle_context.clear()
+	_pending_post_relic_conquest.clear()
 	_pending_boss_story_emit.clear()
 	_active_portal_pos = Vector2i(-1, -1)
 	_is_dragging = false
@@ -394,6 +476,7 @@ func generate_new_map(force_regenerate: bool = false) -> void:
 	var header_panel: PanelContainer = get_node_or_null("MapRoot/HeaderPanel") as PanelContainer
 	if header_panel != null:
 		header_panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.96), AssetManager.COL_BORDER_GOLD, 8, 2, 0))
+	_build_dungeon_relic_bar()
 	AssetManager.style_cta_button(minimap_toggle_button, "slate", 6)
 	AssetManager.style_cta_button(field_camp_button, "emerald", 6)
 	AssetManager.style_cta_button(dungeon_bag_button, "emerald", 6)
@@ -404,96 +487,48 @@ func generate_new_map(force_regenerate: bool = false) -> void:
 	bag_overlay.visible = false
 	offense_scene.visible = false
 	map_root.visible = true
+	AssetManager.style_cta_button(overmap_button, "gold", 6)
 
-	if force_regenerate:
-		GlobalData.clear_field_dungeon_state()
-	elif not GlobalData.field_dungeon_state.is_empty():
-		var saved_active: Dictionary = GlobalData.field_dungeon_state.get("active_field_dungeon", {}) if typeof(GlobalData.field_dungeon_state) == TYPE_DICTIONARY else {}
-		var saved_id: String = str(saved_active.get("id", "")).strip_edges()
-		var preferred_id_check: String = GlobalData.selected_field_dungeon_id.strip_edges()
-		if not preferred_id_check.is_empty() and not saved_id.is_empty() and saved_id != preferred_id_check:
-			GlobalData.clear_field_dungeon_state()
+	GlobalData.ensure_world_sector_state(force_regenerate)
 
-	if not GlobalData.field_dungeon_state.is_empty() and _restore_field_state_from_global():
-		var restored_mini: bool = _restore_mini_rogue_state_from_global()
-		_sync_active_dungeon_difficulty_bonus()
-		if restored_mini:
-			_set_status("이전 미니 던전(%s) 탐사 이어서 진행!" % str(_active_mini_dungeon.get("name", "지하 던전")))
-		else:
-			_set_status("이전 평일 던전 탐사(%s 진입) 이어서 진행! (드래그/WASD로 이동 가능)" % ENTRY_DIR_LABELS.get(_entry_direction, _entry_direction))
-		_refresh_all_ui()
-		call_deferred("_center_camera_on_player")
-		return
+	# 진행 중인 미니 던전이 있으면 해당 구획과 미니 던전으로 즉시 복원
+	if not force_regenerate and not GlobalData.active_mini_dungeon_state.is_empty():
+		var act_sid: String = str(GlobalData.world_sector_state.get("active_sector_id", GlobalData.selected_sector_id))
+		if not act_sid.is_empty() and _enter_world_sector(act_sid, true):
+			if _restore_mini_rogue_state_from_global():
+				_sync_active_dungeon_difficulty_bonus()
+				_set_status("이전 미니 던전(%s) 탐사 이어서 진행!" % str(_active_mini_dungeon.get("name", "지하 유적")))
+				_refresh_all_ui()
+				return
 
-	_run_atk_bonus = 0
-	_run_hp_bonus = 0
-	_run_spd_bonus = 0
-	GlobalData.dungeon_run_spd_bonus = 0
-	GlobalData.dungeon_threat_enemy_mult = 1.0
-	_threat_level = 0
-	_ambush_cooldown_steps = 0
-	_prev_field_pos = Vector2i(-1, -1)
-	_prev_rogue_node_id = -1
-
-	var field_pool: Array[Dictionary] = _pick_matching_dungeons("FIELD_GRID")
-	var chosen_field: Dictionary = {}
-	var preferred_id: String = GlobalData.selected_field_dungeon_id.strip_edges()
-	if not preferred_id.is_empty():
-		for ud in GlobalData.get_unlocked_field_dungeons():
-			if str(ud.get("id", "")) == preferred_id:
-				chosen_field = ud
-				break
-	if not chosen_field.is_empty():
-		_active_field_dungeon = chosen_field
-	elif not field_pool.is_empty():
-		_active_field_dungeon = field_pool[randi() % field_pool.size()]
-	else:
-		_active_field_dungeon = {
-			"id": "dun_outer_wasteland",
-			"name": "외곽 황무지 경계선",
-			"grid_width": 19,
-			"grid_height": 13,
-			"drop_equipment_ids": ["eq_iron_sword", "eq_leather_armor", "eq_swift_charm", "eq_hunter_bow"],
-		}
-
-	var mini_pool: Array[Dictionary] = _pick_matching_dungeons("MINI_ROGUE")
-	if not mini_pool.is_empty():
-		_active_mini_dungeon = mini_pool[randi() % mini_pool.size()]
-	else:
-		_active_mini_dungeon = {
-			"id": "dun_crimson_crypt",
-			"name": "붉은 지하묘지",
-			"depth": 5,
-			"drop_equipment_ids": ["eq_hunter_bow", "eq_steel_bulwark"],
-		}
-
-	_sync_active_dungeon_difficulty_bonus()
-	_build_field_grid()
-	_save_field_state_to_global()
-	var exp_bonus: Dictionary = GlobalData.get_party_exploration_bonuses()
-	var sense_tag: String = " | 매복감지 활성" if bool(exp_bonus["danger_sense"]) else ""
-	_set_status("외곽 미궁 진입 완료! (%s 진입 | 시야 반경 %d칸%s) 드래그로 지도를 살피며 보스가 지키는 귀환 포탈로 돌파하세요." % [
-		ENTRY_DIR_LABELS.get(_entry_direction, _entry_direction),
-		int(exp_bonus["vision_radius"]),
-		sense_tag,
-	])
-	_refresh_all_ui()
-	call_deferred("_center_camera_on_player")
+	# 기본 진입은 상위 2단 [전역 구획 지도 (Sector Overmap)] 표시
+	_open_sector_overmap()
 
 
 func _build_field_grid() -> void:
-	_grid_width = clampi(int(_active_field_dungeon.get("grid_width", 19)), 5, 29)
-	_grid_height = clampi(int(_active_field_dungeon.get("grid_height", 13)), 4, 21)
+	var sec_plc: Dictionary = _active_sector_tpl.get("placement", {}) if not _active_sector_tpl.is_empty() else {}
+	var has_sector_boss: bool = bool(sec_plc.get("has_sector_boss", true))
+	_grid_width = clampi(int(_active_sector_tpl.get("grid_width", _active_field_dungeon.get("grid_width", 19))), 5, 29)
+	_grid_height = clampi(int(_active_sector_tpl.get("grid_height", _active_field_dungeon.get("grid_height", 13))), 4, 21)
 	_field_tiles.clear()
 	_field_buttons.clear()
 
-	# 매 던전 생성 시 3가지 구조(동심원 성채 / 변칙 외곽 / 3면 봉쇄 미로) 중 무작위 선택
-	var styles_all: Array[DungeonLayoutStyle] = [
-		DungeonLayoutStyle.CONCENTRIC_CITADEL,
-		DungeonLayoutStyle.RANDOM_CHAMBERS,
-		DungeonLayoutStyle.CORRIDOR_MAZE,
-	]
-	_layout_style = styles_all[randi() % styles_all.size()]
+	# 구획별 지정 레이아웃 스타일 우선 반영, 미지정 시 3종 중 무작위 선택
+	var req_style: String = str(_active_sector_tpl.get("layout_style", "")).strip_edges().to_upper()
+	match req_style:
+		"CONCENTRIC_CITADEL":
+			_layout_style = DungeonLayoutStyle.CONCENTRIC_CITADEL
+		"RANDOM_CHAMBERS":
+			_layout_style = DungeonLayoutStyle.RANDOM_CHAMBERS
+		"CORRIDOR_MAZE":
+			_layout_style = DungeonLayoutStyle.CORRIDOR_MAZE
+		_:
+			var styles_all: Array[DungeonLayoutStyle] = [
+				DungeonLayoutStyle.CONCENTRIC_CITADEL,
+				DungeonLayoutStyle.RANDOM_CHAMBERS,
+				DungeonLayoutStyle.CORRIDOR_MAZE,
+			]
+			_layout_style = styles_all[randi() % styles_all.size()]
 
 	# 동·서·남·북 4방향 중 무작위 진입 루트 선택
 	var dirs_all: Array[String] = ["NORTH", "SOUTH", "WEST", "EAST"]
@@ -501,20 +536,27 @@ func _build_field_grid() -> void:
 	var start_pos: Vector2i = _pick_perimeter_start_pos(_entry_direction)
 	_player_pos = start_pos
 
-	# 현재 계절에 출현 가능한 적 속성 추출 -> 다음 디펜스 웨이브 예상 속성 동기화
-	var season_key: String = TimeManager.get_season_key()
-	var season_enemies: Array[Dictionary] = DataManager.get_enemies_for_context(season_key, "", [], GlobalData.is_rebellion_humanoid_preferred())
-	var elem_pool: Array[String] = []
-	for e in season_enemies:
-		var el: String = str(e.get("element", "")).strip_edges().to_upper()
-		if not el.is_empty() and not elem_pool.has(el):
-			elem_pool.append(el)
-	if elem_pool.is_empty():
-		elem_pool = ["FIRE", "EARTH"]
-	elem_pool.shuffle()
+	# 구획 주 속성 우선 사용 -> 다음 디펜스 예상 속성에도 반영
 	var dominant_elems: Array[String] = []
-	for i in range(mini(2, elem_pool.size())):
-		dominant_elems.append(elem_pool[i])
+	var sec_elems: Variant = _active_sector_tpl.get("dominant_elements", [])
+	if typeof(sec_elems) == TYPE_ARRAY and not (sec_elems as Array).is_empty():
+		for se in (sec_elems as Array):
+			var se_s: String = str(se).strip_edges().to_upper()
+			if not se_s.is_empty() and not dominant_elems.has(se_s):
+				dominant_elems.append(se_s)
+	if dominant_elems.is_empty():
+		var season_key: String = TimeManager.get_season_key()
+		var season_enemies: Array[Dictionary] = DataManager.get_enemies_for_context(season_key, "", [], GlobalData.is_rebellion_humanoid_preferred())
+		var elem_pool: Array[String] = []
+		for e in season_enemies:
+			var el: String = str(e.get("element", "")).strip_edges().to_upper()
+			if not el.is_empty() and not elem_pool.has(el):
+				elem_pool.append(el)
+		if elem_pool.is_empty():
+			elem_pool = ["FIRE", "EARTH"]
+		elem_pool.shuffle()
+		for i in range(mini(2, elem_pool.size())):
+			dominant_elems.append(elem_pool[i])
 	GlobalData.set_upcoming_defense_elements(dominant_elems)
 
 	for y in range(_grid_height):
@@ -533,6 +575,8 @@ func _build_field_grid() -> void:
 				"ambush_armed": false,
 				"safe_rest_used": false,
 				"element": dominant_elems[randi() % dominant_elems.size()],
+				"mini_dungeon_id": "",
+				"camp_waves": 3,
 			}
 
 	var gen_info: Dictionary = {}
@@ -547,20 +591,20 @@ func _build_field_grid() -> void:
 	var exit_pos: Vector2i = gen_info.get("exit_pos", Vector2i(_grid_width - 1, int(_grid_height / 2)))
 	var approach_pos: Vector2i = gen_info.get("approach_pos", exit_pos)
 
-	# 시작점 및 보스 수호 귀환 포탈 고정 배치 (보스는 무조건 귀환 포탈 방에 배치!)
+	# 시작점 및 귀환 포탈(보스 구획이면 진보스 수호, 일반/중간 구획이면 안전 귀환 포탈)
 	_field_tiles[start_pos]["type"] = FieldTileType.START
 	_field_tiles[start_pos]["cleared"] = true
 	_field_tiles[start_pos]["visited"] = true
 	_field_tiles[start_pos]["locked_wall"] = false
 	_field_tiles[exit_pos]["type"] = FieldTileType.EXIT
-	_field_tiles[exit_pos]["boss_defeated"] = false
-	_field_tiles[exit_pos]["cleared"] = false
+	_field_tiles[exit_pos]["boss_defeated"] = not has_sector_boss
+	_field_tiles[exit_pos]["cleared"] = not has_sector_boss
 	_field_tiles[exit_pos]["locked_wall"] = false
 
 	_ensure_path_bfs(start_pos, approach_pos)
 	_ensure_path_bfs(start_pos, exit_pos)
 
-	# BFS로 도달 가능한 EMPTY 타일만 수집해 특수 노드(전초기지/보물상자/보급/이벤트/미니던전) 배치
+	# BFS로 도달 가능한 EMPTY 타일만 수집해 구획 배치 규칙(LARGE_CAMP / MINI_DUNGEON / OUTPOST 등) 반영
 	var visited_map: Dictionary = _run_bfs_from(start_pos)
 	var candidates: Array[Vector2i] = []
 	for k in visited_map:
@@ -569,21 +613,38 @@ func _build_field_grid() -> void:
 			candidates.append(p)
 	candidates.shuffle()
 
-	# 외곽 특수 노드 밀도: 맵 면적에 비례해 24~32개 범위로 정돈하여 밀집 과밀 및 빈약함 방지
 	var area_ratio: float = clampf(float(_grid_width * _grid_height) / 247.0, 0.85, 1.25)
-	var target_special_budget: int = clampi(roundi(28.0 * area_ratio), 24, 32)
+	var target_special_budget: int = clampi(roundi(28.0 * area_ratio), 22, 34)
+	var lc_count: int = int(sec_plc.get("large_camp_count", 1))
+	var lc_waves: int = clampi(int(sec_plc.get("large_camp_waves", 3)), 2, 5)
+	var md_count: int = int(sec_plc.get("mini_dungeon_count", 1))
+	var op_count: int = int(sec_plc.get("outpost_count", clampi(roundi(3.0 * area_ratio), 2, 4)))
+	var tr_count: int = int(sec_plc.get("treasure_count", clampi(roundi(4.0 * area_ratio), 3, 5)))
+	var sp_count: int = int(sec_plc.get("supply_count", clampi(roundi(3.0 * area_ratio), 2, 4)))
+	var ev_count: int = int(sec_plc.get("event_count", clampi(roundi(3.0 * area_ratio), 2, 4)))
+
 	var assign_plan: Array[Dictionary] = [
-		{"type": FieldTileType.OUTPOST, "count": clampi(roundi(4.0 * area_ratio), 4, 5)},
-		{"type": FieldTileType.MINI_DUNGEON_PORTAL, "count": clampi(roundi(3.0 * area_ratio), 2, 3)},
-		{"type": FieldTileType.TREASURE, "count": clampi(roundi(4.0 * area_ratio), 3, 5)},
-		{"type": FieldTileType.SUPPLY, "count": clampi(roundi(3.0 * area_ratio), 3, 4)},
-		{"type": FieldTileType.EVENT, "count": clampi(roundi(4.0 * area_ratio), 3, 5)},
-		{"type": FieldTileType.TRAP, "count": clampi(roundi(3.0 * area_ratio), 2, 4)},
-		{"type": FieldTileType.GATHER, "count": clampi(roundi(3.0 * area_ratio), 2, 4)},
-		{"type": FieldTileType.SHRINE, "count": clampi(roundi(2.0 * area_ratio), 1, 2)},
-		{"type": FieldTileType.VAULT, "count": clampi(roundi(2.0 * area_ratio), 1, 2)},
+		{"type": FieldTileType.LARGE_CAMP, "count": lc_count},
+		{"type": FieldTileType.MINI_DUNGEON_PORTAL, "count": md_count},
+		{"type": FieldTileType.OUTPOST, "count": op_count},
+		{"type": FieldTileType.TREASURE, "count": tr_count},
+		{"type": FieldTileType.SUPPLY, "count": sp_count},
+		{"type": FieldTileType.EVENT, "count": ev_count},
+		{"type": FieldTileType.TRAP, "count": clampi(roundi(2.0 * area_ratio), 2, 3)},
+		{"type": FieldTileType.GATHER, "count": clampi(roundi(2.0 * area_ratio), 2, 3)},
+		{"type": FieldTileType.SHRINE, "count": 1},
+		{"type": FieldTileType.VAULT, "count": 1},
 	]
-	var mini_portal_pool: Array[Dictionary] = _pick_matching_dungeons("MINI_ROGUE")
+	var mini_portal_pool: Array[Dictionary] = []
+	var sec_mini_ids: Variant = _active_sector_tpl.get("mini_dungeon_ids", [])
+	if typeof(sec_mini_ids) == TYPE_ARRAY:
+		for mid in (sec_mini_ids as Array):
+			var md_tpl: Dictionary = DataManager.get_dungeon(str(mid))
+			if not md_tpl.is_empty():
+				mini_portal_pool.append(md_tpl)
+	if mini_portal_pool.is_empty():
+		mini_portal_pool = _pick_matching_dungeons("MINI_ROGUE")
+
 	var mini_portal_cursor: int = 0
 	var blocked_vaults: Dictionary = {}
 	var total_placed_specials: int = 0
@@ -603,7 +664,10 @@ func _build_field_grid() -> void:
 				blocked_vaults[p] = true
 			candidates.erase(p)
 			_field_tiles[p]["type"] = t_type
-			if t_type == FieldTileType.MINI_DUNGEON_PORTAL:
+			if t_type == FieldTileType.LARGE_CAMP:
+				_field_tiles[p]["camp_waves"] = lc_waves
+				_field_tiles[p]["identity_known"] = true
+			elif t_type == FieldTileType.MINI_DUNGEON_PORTAL:
 				var bound_mini_id: String = ""
 				if not mini_portal_pool.is_empty():
 					var picked_mini: Dictionary = mini_portal_pool[mini_portal_cursor % mini_portal_pool.size()]
@@ -612,7 +676,7 @@ func _build_field_grid() -> void:
 				elif not _active_mini_dungeon.is_empty():
 					bound_mini_id = str(_active_mini_dungeon.get("id", ""))
 				_field_tiles[p]["mini_dungeon_id"] = bound_mini_id
-			# 척후병·시야 패시브가 없으면 미확인 특수 구역은 전부 '? 미확인 구역'으로 은닉
+			# 척후병·시야 패시브가 없으면 미확인 특수 구역은 '? 미확인 구역'으로 은닉 (대형야영지는 핵심 목표로 즉시 식별)
 			if BLIND_SPECIAL_TYPES.has(int(t_type)):
 				_field_tiles[p]["identity_known"] = false
 			placed += 1
@@ -979,6 +1043,8 @@ func _create_field_grid_buttons() -> void:
 			btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 			btn.mouse_filter = Control.MOUSE_FILTER_PASS
 			btn.pressed.connect(_on_field_tile_pressed.bind(pos))
+			btn.mouse_entered.connect(_on_field_tile_hovered.bind(pos))
+			btn.mouse_exited.connect(_on_field_tile_unhovered.bind(pos))
 			field_grid.add_child(btn)
 			_field_buttons[pos] = btn
 
@@ -1011,7 +1077,51 @@ func _pick_matching_dungeons(d_type: String) -> Array[Dictionary]:
 	return all_list
 
 
+func _compute_current_sector_progress() -> Dictionary:
+	var non_wall: int = 0
+	var revealed_non_wall: int = 0
+	var total_camps: int = 0
+	var cleared_camps: int = 0
+	var total_minis: int = 0
+	var cleared_minis: int = 0
+	var sec_plc: Dictionary = _active_sector_tpl.get("placement", {}) if not _active_sector_tpl.is_empty() else {}
+	var has_boss: bool = bool(sec_plc.get("has_sector_boss", false))
+	var boss_done: bool = not has_boss
+	for pos in _field_tiles:
+		var t: Dictionary = _field_tiles[pos]
+		var tt: int = int(t.get("type", FieldTileType.EMPTY))
+		if tt != FieldTileType.WALL:
+			non_wall += 1
+			if bool(t.get("revealed", false)):
+				revealed_non_wall += 1
+		if tt == FieldTileType.LARGE_CAMP:
+			total_camps += 1
+			if bool(t.get("cleared", false)):
+				cleared_camps += 1
+		elif tt == FieldTileType.MINI_DUNGEON_PORTAL:
+			total_minis += 1
+			if bool(t.get("cleared", false)):
+				cleared_minis += 1
+		elif tt == FieldTileType.EXIT and has_boss:
+			boss_done = bool(t.get("boss_defeated", false))
+		elif tt == FieldTileType.BOSS:
+			has_boss = true
+			if bool(t.get("cleared", false)):
+				boss_done = true
+	return {
+		"explored_ratio": clampf(float(revealed_non_wall) / float(maxi(1, non_wall)), 0.0, 1.0),
+		"total_large_camps": total_camps,
+		"cleared_large_camps": cleared_camps,
+		"total_mini_dungeons": total_minis,
+		"cleared_mini_dungeons": cleared_minis,
+		"has_sector_boss": has_boss,
+		"boss_defeated": boss_done,
+	}
+
+
 func _save_field_state_to_global() -> void:
+	if _field_tiles.is_empty():
+		return
 	var tiles_arr: Array = []
 	for pos in _field_tiles:
 		var t: Dictionary = _field_tiles[pos]
@@ -1030,8 +1140,10 @@ func _save_field_state_to_global() -> void:
 			"safe_rest_used": bool(t.get("safe_rest_used", false)),
 			"element": str(t.get("element", "FIRE")),
 			"mini_dungeon_id": str(t.get("mini_dungeon_id", "")),
+			"camp_waves": int(t.get("camp_waves", 3)),
 		})
-	GlobalData.set_field_dungeon_state({
+	var payload: Dictionary = {
+		"sector_id": _active_sector_id,
 		"grid_width": _grid_width,
 		"grid_height": _grid_height,
 		"layout_style": int(_layout_style),
@@ -1048,7 +1160,11 @@ func _save_field_state_to_global() -> void:
 		"active_field_dungeon": _active_field_dungeon.duplicate(true),
 		"active_mini_dungeon": _active_mini_dungeon.duplicate(true),
 		"tiles": tiles_arr,
-	})
+	}
+	if not _active_sector_id.is_empty():
+		GlobalData.save_sector_grid_state(_active_sector_id, payload, _compute_current_sector_progress())
+	else:
+		GlobalData.set_field_dungeon_state(payload)
 
 
 func _save_mini_rogue_state_to_global() -> void:
@@ -1122,8 +1238,7 @@ func _restore_mini_rogue_state_from_global() -> bool:
 	return true
 
 
-func _restore_field_state_from_global() -> bool:
-	var st: Dictionary = GlobalData.field_dungeon_state
+func _restore_field_state_from_dict(st: Dictionary) -> bool:
 	var raw_tiles: Variant = st.get("tiles", [])
 	if typeof(raw_tiles) != TYPE_ARRAY or (raw_tiles as Array).is_empty():
 		return false
@@ -1141,8 +1256,10 @@ func _restore_field_state_from_global() -> bool:
 	_run_spd_bonus = int(st.get("run_spd_bonus", 0))
 	GlobalData.dungeon_run_spd_bonus = _run_spd_bonus
 	_sync_threat_globals()
-	_active_field_dungeon = (st.get("active_field_dungeon", {}) as Dictionary).duplicate(true)
-	_active_mini_dungeon = (st.get("active_mini_dungeon", {}) as Dictionary).duplicate(true)
+	if typeof(st.get("active_field_dungeon", null)) == TYPE_DICTIONARY and not (st["active_field_dungeon"] as Dictionary).is_empty():
+		_active_field_dungeon = (st["active_field_dungeon"] as Dictionary).duplicate(true)
+	if typeof(st.get("active_mini_dungeon", null)) == TYPE_DICTIONARY and not (st["active_mini_dungeon"] as Dictionary).is_empty():
+		_active_mini_dungeon = (st["active_mini_dungeon"] as Dictionary).duplicate(true)
 
 	_field_tiles.clear()
 	for raw_t in (raw_tiles as Array):
@@ -1163,12 +1280,17 @@ func _restore_field_state_from_global() -> bool:
 			"safe_rest_used": bool(raw_t.get("safe_rest_used", false)),
 			"element": str(raw_t.get("element", "FIRE")),
 			"mini_dungeon_id": str(raw_t.get("mini_dungeon_id", "")),
+			"camp_waves": int(raw_t.get("camp_waves", 3)),
 		}
 
 	if _field_tiles.is_empty():
 		return false
 	_create_field_grid_buttons()
 	return true
+
+
+func _restore_field_state_from_global() -> bool:
+	return _restore_field_state_from_dict(GlobalData.field_dungeon_state)
 
 
 func _reveal_around(center: Vector2i, min_radius: int = -1) -> void:
@@ -1533,7 +1655,15 @@ func _on_field_tile_pressed(pos: Vector2i) -> void:
 
 	var was_known_before: bool = bool(tile.get("identity_known", false))
 
-	# 전투 타일(미정리 전초기지·보스·보스 미격파 출구)은 정찰 미리보기 모달을 거쳐 승리 시점에만 이동 확정
+	# 전투 타일(미정리 대형야영지·전초기지·보스·보스 미격파 출구)은 정찰 미리보기 모달을 거쳐 승리 시점에만 이동 확정
+	if t_type_int == FieldTileType.LARGE_CAMP and not was_cleared:
+		tile["revealed"] = true
+		tile["identity_known"] = true
+		_save_field_state_to_global()
+		_refresh_field_grid_ui()
+		_open_large_camp_scout_modal(pos, tile)
+		return
+
 	var is_combat_tile: bool = (
 		(t_type_int == FieldTileType.OUTPOST and not was_cleared)
 		or (t_type_int == FieldTileType.BOSS and not was_cleared)
@@ -1847,37 +1977,106 @@ func _get_compass_direction_kr(from_pos: Vector2i, to_pos: Vector2i) -> String:
 func _build_compass_hint_text() -> String:
 	if _mode != ExploreMode.FIELD_GRID or _field_tiles.is_empty():
 		return ""
+	var nearest_camp := Vector2i(-1, -1)
+	var nearest_camp_dist: int = 9999
+	var remaining_camps: int = 0
+
+	var nearest_mini := Vector2i(-1, -1)
+	var nearest_mini_dist: int = 9999
+	var remaining_minis: int = 0
+
+	var nearest_boss := Vector2i(-1, -1)
+	var nearest_boss_dist: int = 9999
+	var has_uncleared_boss: bool = false
+
 	var nearest_outpost := Vector2i(-1, -1)
 	var nearest_outpost_dist: int = 9999
 	var remaining_outposts: int = 0
-	var nearest_goal := Vector2i(-1, -1)
-	var nearest_goal_dist: int = 9999
-	var goal_name: String = "출구"
+
+	var exit_pos := Vector2i(-1, -1)
+	var exit_dist: int = 9999
 
 	for pos in _field_tiles:
 		var t: Dictionary = _field_tiles[pos]
 		var tt: int = int(t.get("type", FieldTileType.EMPTY))
 		var cleared: bool = bool(t.get("cleared", false))
 		var dist: int = absi(pos.x - _player_pos.x) + absi(pos.y - _player_pos.y)
-		if tt == FieldTileType.OUTPOST and not cleared:
+		if tt == FieldTileType.LARGE_CAMP and not cleared:
+			remaining_camps += 1
+			if dist < nearest_camp_dist:
+				nearest_camp_dist = dist
+				nearest_camp = pos
+		elif tt == FieldTileType.MINI_DUNGEON_PORTAL and not cleared:
+			remaining_minis += 1
+			if dist < nearest_mini_dist:
+				nearest_mini_dist = dist
+				nearest_mini = pos
+		elif (tt == FieldTileType.BOSS and not cleared) or (tt == FieldTileType.EXIT and not bool(t.get("boss_defeated", false))):
+			has_uncleared_boss = true
+			if dist < nearest_boss_dist:
+				nearest_boss_dist = dist
+				nearest_boss = pos
+		elif tt == FieldTileType.OUTPOST and not cleared:
 			remaining_outposts += 1
 			if dist < nearest_outpost_dist:
 				nearest_outpost_dist = dist
 				nearest_outpost = pos
-		elif (tt == FieldTileType.BOSS and not cleared) or tt == FieldTileType.EXIT:
-			if dist < nearest_goal_dist:
-				nearest_goal_dist = dist
-				nearest_goal = pos
-				goal_name = "보스" if (tt == FieldTileType.BOSS or not bool(t.get("boss_defeated", false))) else "출구"
+		elif tt == FieldTileType.EXIT:
+			if dist < exit_dist:
+				exit_dist = dist
+				exit_pos = pos
 
 	var parts: PackedStringArray = []
-	if remaining_outposts > 0 and nearest_outpost.x >= 0:
-		parts.append("전초기지(%d): %s %d칸" % [remaining_outposts, _get_compass_direction_kr(_player_pos, nearest_outpost), nearest_outpost_dist])
-	else:
-		parts.append("전초기지: 모두 격파")
-	if nearest_goal.x >= 0:
-		parts.append("%s: %s %d칸" % [goal_name, _get_compass_direction_kr(_player_pos, nearest_goal), nearest_goal_dist])
-	return "🧭 " + " · ".join(parts)
+	if remaining_camps > 0 and nearest_camp.x >= 0:
+		parts.append("⚔대형야영지(%d): %s %d칸" % [remaining_camps, _get_compass_direction_kr(_player_pos, nearest_camp), nearest_camp_dist])
+	if remaining_minis > 0 and nearest_mini.x >= 0:
+		parts.append("🌀미니던전(%d): %s %d칸" % [remaining_minis, _get_compass_direction_kr(_player_pos, nearest_mini), nearest_mini_dist])
+	if has_uncleared_boss and nearest_boss.x >= 0:
+		parts.append("🔥보스: %s %d칸" % [_get_compass_direction_kr(_player_pos, nearest_boss), nearest_boss_dist])
+	if parts.is_empty():
+		if remaining_outposts > 0 and nearest_outpost.x >= 0:
+			parts.append("전초기지(%d): %s %d칸" % [remaining_outposts, _get_compass_direction_kr(_player_pos, nearest_outpost), nearest_outpost_dist])
+		elif exit_pos.x >= 0:
+			parts.append("귀환포탈: %s %d칸" % [_get_compass_direction_kr(_player_pos, exit_pos), exit_dist])
+	return ("🧭 " + " · ".join(parts)) if not parts.is_empty() else "🧭 모든 핵심 목표 완료"
+
+
+func _clear_fast_travel_preview() -> void:
+	for p in _preview_fast_travel_path:
+		var btn: Button = _field_buttons.get(p, null)
+		if btn != null and is_instance_valid(btn):
+			var tile: Dictionary = _field_tiles.get(p, {})
+			if _debug_reveal_all and not bool(tile.get("revealed", false)):
+				btn.modulate = Color(0.68, 0.78, 0.95, 0.72)
+			else:
+				btn.modulate = Color.WHITE
+	_preview_fast_travel_path.clear()
+
+
+func _on_field_tile_hovered(pos: Vector2i) -> void:
+	if _mode != ExploreMode.FIELD_GRID or _awaiting_modal or bag_overlay.visible:
+		return
+	_clear_fast_travel_preview()
+	var dist: int = absi(pos.x - _player_pos.x) + absi(pos.y - _player_pos.y)
+	if dist <= 1:
+		return
+	var tile: Dictionary = _field_tiles.get(pos, {})
+	if not _is_tile_safe_for_fast_travel(tile):
+		return
+	var path: Array[Vector2i] = _find_safe_revealed_path(_player_pos, pos)
+	if path.size() <= 2:
+		return
+	_preview_fast_travel_path = path
+	for i in range(1, path.size()):
+		var p: Vector2i = path[i]
+		var btn: Button = _field_buttons.get(p, null)
+		if btn != null and is_instance_valid(btn):
+			btn.modulate = Color(0.62, 1.0, 1.0, 1.0) if i == path.size() - 1 else Color(0.74, 0.94, 1.0, 1.0)
+
+
+func _on_field_tile_unhovered(_pos: Vector2i) -> void:
+	if not _preview_fast_travel_path.is_empty():
+		_clear_fast_travel_preview()
 
 
 ## 1칸 이동 실행: 매복 쿨다운 감소, 이전 타일 기탐사 매복 롤링, 시야 개방, 위협도 및 직군별 이동 피로도 반영
@@ -1899,6 +2098,8 @@ func _execute_field_step_to(pos: Vector2i) -> String:
 	tile["identity_known"] = true
 	_reveal_around(pos)
 	var step_threat: int = 3 if GlobalData.get_calendar_difficulty_mult() <= 1.15 else 4
+	var env_g: Dictionary = _get_active_sector_env_gimmick()
+	step_threat = maxi(1, step_threat + int(env_g.get("threat_step_delta", 0)))
 	_threat_level = mini(100, _threat_level + step_threat)
 	_sync_threat_globals()
 	var f_changes: Array[Dictionary] = GlobalData.apply_party_move_fatigue()
@@ -1932,7 +2133,8 @@ func _trigger_supply_tile(tile: Dictionary) -> void:
 	var exp_b: Dictionary = GlobalData.get_party_exploration_bonuses()
 	var loot_mult: float = GlobalData.get_mode_dungeon_loot_mult()
 	var threat_loot_mult: float = float(get_threat_tier_info().get("loot_mult", 1.0))
-	var sup_mult: float = float(exp_b.get("supply_bonus_mult", 1.0)) * loot_mult
+	var env_sup_mult: float = float(_get_active_sector_env_gimmick().get("supply_bonus_mult", 1.0))
+	var sup_mult: float = float(exp_b.get("supply_bonus_mult", 1.0)) * loot_mult * env_sup_mult
 	var gold_mult: float = float(exp_b.get("gold_bonus_mult", 1.0)) * threat_loot_mult
 	var food_gain: int = roundi(float(randi_range(12, 20)) * sup_mult)
 	var mat_gain: int = roundi(float(randi_range(10, 18)) * sup_mult)
@@ -1963,7 +2165,8 @@ func _trigger_treasure_tile(tile: Dictionary) -> void:
 	var threat_loot_mult: float = float(tier_info.get("loot_mult", 1.0))
 	var threat_eq_bonus: float = float(tier_info.get("equip_drop_bonus", 0.0))
 	var loot_mult: float = GlobalData.get_mode_dungeon_loot_mult()
-	var sup_mult: float = float(exp_b.get("supply_bonus_mult", 1.0)) * loot_mult
+	var env_sup_mult: float = float(_get_active_sector_env_gimmick().get("supply_bonus_mult", 1.0))
+	var sup_mult: float = float(exp_b.get("supply_bonus_mult", 1.0)) * loot_mult * env_sup_mult
 	var gold_mult: float = float(exp_b.get("gold_bonus_mult", 1.0)) * threat_loot_mult
 	var gold_gain: int = roundi(float(randi_range(22, 48)) * sup_mult * gold_mult)
 	var fine_gain: int = 1 if randf() < minf(0.95, 0.45 * loot_mult) else 0
@@ -2055,7 +2258,8 @@ func _trigger_gather_tile(tile: Dictionary) -> void:
 	tile["cleared"] = true
 	var exp_b: Dictionary = GlobalData.get_party_exploration_bonuses()
 	var loot_mult: float = GlobalData.get_mode_dungeon_loot_mult()
-	var sup_mult: float = float(exp_b.get("supply_bonus_mult", 1.0)) * loot_mult
+	var env_sup_mult: float = float(_get_active_sector_env_gimmick().get("supply_bonus_mult", 1.0))
+	var sup_mult: float = float(exp_b.get("supply_bonus_mult", 1.0)) * loot_mult * env_sup_mult
 	var race_gath: float = float(exp_b.get("race_gather_hunt_bonus_pct", 0.0))
 	var total_gath_mult: float = sup_mult * (1.0 + race_gath)
 	var wood_gain: int = roundi(float(randi_range(16, 28)) * total_gath_mult)
@@ -2640,11 +2844,17 @@ func _build_combat_scout_preview_text(
 	var scale_str: String = ""
 	var sample_names: PackedStringArray = []
 	if is_boss:
-		var boss_pool: Array[Dictionary] = DataManager.get_enemies_for_context(season_key, "BOSS", [], prefer_rebel, cal_mult)
-		var total_cnt: int = 3 if is_early_year1 else 4
-		scale_str = "총 %d기 (%s)" % [total_cnt, "일반 2 + 보스 1" if is_early_year1 else "일반 2 + 정예 1 + 보스 1"]
+		var is_miniboss_req: bool = (encounter_type.strip_edges().to_upper() == "MINIBOSS" or context_tag == "ROGUE_BOSS")
+		var b_tier_key: String = "MINIBOSS" if is_miniboss_req else "BOSS"
+		var b_elems: Array[String] = _get_active_theme_elements(context_tag == "ROGUE_BOSS")
+		var boss_pool: Array[Dictionary] = DataManager.get_enemies_for_context(season_key, b_tier_key, b_elems, prefer_rebel, cal_mult)
+		if boss_pool.is_empty():
+			boss_pool = DataManager.get_enemies_for_context(season_key, b_tier_key, [], prefer_rebel, cal_mult)
+		var total_cnt: int = 3 if (is_early_year1 or is_miniboss_req) else 4
+		var b_role_lbl: String = "중간보스 1" if is_miniboss_req else "진보스(BOSS) 1"
+		scale_str = "총 %d기 (%s)" % [total_cnt, ("일반 2 + " + b_role_lbl) if (is_early_year1 or is_miniboss_req) else ("일반 2 + 정예 1 + " + b_role_lbl)]
 		for bp in boss_pool.slice(0, mini(2, boss_pool.size())):
-			sample_names.append(str(bp.get("name", "보스")))
+			sample_names.append(str(bp.get("name", "중간보스" if is_miniboss_req else "보스")))
 	elif is_elite:
 		var elite_pool: Array[Dictionary] = DataManager.get_enemies_for_context(season_key, "ELITE", [], prefer_rebel, cal_mult)
 		var total_cnt: int = 2 if is_early_year1 else 3
@@ -2697,8 +2907,8 @@ func _build_combat_scout_preview_text(
 		lines.append("• 미니 던전 전용 파밍 장비 드랍 + 다량 골드/경험치")
 	elif context_tag == "ROGUE_BOSS":
 		lines.append("")
-		lines.append("■ 미니 던전 최종 수호자 보상")
-		lines.append("• 고급 식량 + 확정 파밍 장비 획득 후 외곽 그리드 복귀")
+		lines.append("■ 미니 던전 중간보스 보상")
+		lines.append("• 고급 식량 + 확정 파밍 장비 + 🏺 유물 드래프트 획득 후 구획 그리드 복귀")
 
 	# 파티 상태 간이 점검 경고
 	var warn_parts: PackedStringArray = []
@@ -2726,9 +2936,9 @@ func _open_combat_scout_modal(
 ) -> void:
 	var title_map := {
 		"OUTPOST": "⚔ 전초기지 정찰 보고",
-		"FIELD_BOSS": "☠ 외곽 던전 보스 정찰 보고",
+		"FIELD_BOSS": "☠ 구획 진보스(BOSS) 정찰 보고",
 		"ROGUE_ELITE": "⚔ 정예 수호대 정찰 보고",
-		"ROGUE_BOSS": "☠ 미니 던전 최종 수호자 정찰 보고",
+		"ROGUE_BOSS": "☠ 미니 던전 중간보스 정찰 보고",
 	}
 	var modal_title: String = str(title_map.get(context_tag, "⚔ 전투 전 정찰 보고"))
 	var preview_txt: String = _build_combat_scout_preview_text(context_tag, is_boss, is_elite, encounter_type, field_pos)
@@ -2766,7 +2976,12 @@ func _on_scout_confirm_combat(
 		_pending_combat_target_pos = field_pos
 	if rogue_node_id >= 0:
 		_pending_rogue_target_id = rogue_node_id
-	_launch_offense_combat(is_boss, is_elite, encounter_type)
+	var extra_ctx: Dictionary = {}
+	if context_tag == "ROGUE_BOSS":
+		extra_ctx = _build_theme_boss_context(true)
+	elif context_tag == "FIELD_BOSS":
+		extra_ctx = _build_theme_boss_context(false)
+	_launch_offense_combat(is_boss, is_elite, encounter_type, extra_ctx)
 
 
 func _on_scout_open_bag() -> void:
@@ -2878,7 +3093,7 @@ func _on_field_camp_ambush_start() -> void:
 # ==========================================
 # 전투 연결 & 이벤트/캠프/장비 드랍 처리
 # ==========================================
-func _launch_offense_combat(is_boss: bool, is_elite: bool, encounter_type: String = "NORMAL") -> void:
+func _launch_offense_combat(is_boss: bool, is_elite: bool, encounter_type: String = "NORMAL", battle_context: Dictionary = {}) -> void:
 	if not _has_deployable_hero():
 		_show_choice_modal(
 			"출정 불가!",
@@ -2893,6 +3108,13 @@ func _launch_offense_combat(is_boss: bool, is_elite: bool, encounter_type: Strin
 	_sync_threat_globals()
 	var threat_mult: float = GlobalData.dungeon_threat_enemy_mult
 	GlobalData.dungeon_run_spd_bonus = _run_spd_bonus
+	var enriched_ctx: Dictionary = battle_context.duplicate(true)
+	var env_g: Dictionary = _get_active_sector_env_gimmick()
+	if not env_g.is_empty() and not enriched_ctx.has("environment_gimmick"):
+		enriched_ctx["environment_gimmick"] = env_g.duplicate(true)
+	if not _active_sector_tpl.is_empty() and not enriched_ctx.has("sector_name"):
+		enriched_ctx["sector_name"] = str(_active_sector_tpl.get("name", ""))
+	_pending_battle_context = enriched_ctx
 	combat_threat_prepared.emit(threat_mult, _threat_level)
 
 	if managed_externally:
@@ -2900,7 +3122,20 @@ func _launch_offense_combat(is_boss: bool, is_elite: bool, encounter_type: Strin
 	else:
 		map_root.visible = false
 		offense_scene.visible = true
-		offense_scene.start_battle(is_boss, _run_atk_bonus, _run_hp_bonus, is_elite, encounter_type, threat_mult)
+		offense_scene.start_battle(is_boss, _run_atk_bonus, _run_hp_bonus, is_elite, encounter_type, threat_mult, enriched_ctx)
+
+
+func consume_pending_battle_context() -> Dictionary:
+	var out: Dictionary = _pending_battle_context.duplicate(true)
+	_pending_battle_context.clear()
+	return out
+
+
+func _get_active_sector_env_gimmick() -> Dictionary:
+	if _active_sector_tpl.is_empty():
+		return {}
+	var eg: Variant = _active_sector_tpl.get("environment_gimmick", {})
+	return (eg as Dictionary) if typeof(eg) == TYPE_DICTIONARY else {}
 
 
 func _on_offense_return_requested(victory: bool, is_boss: bool) -> void:
@@ -2955,7 +3190,57 @@ func on_external_combat_victory(is_boss: bool) -> void:
 			_pending_combat_target_pos = Vector2i(-1, -1)
 		if _field_tiles.has(_player_pos):
 			_field_tiles[_player_pos]["cleared"] = true
-		if _pending_combat_context == "OUTPOST":
+		if _pending_combat_context == "LARGE_CAMP":
+			var loot_m_lc: float = GlobalData.get_mode_dungeon_loot_mult()
+			var lc_tier: Dictionary = get_threat_tier_info()
+			var lc_threat_loot: float = float(lc_tier.get("loot_mult", 1.0))
+			var lc_gold: int = roundi(145.0 * loot_m_lc * lc_threat_loot)
+			var lc_mat: int = roundi(55.0 * loot_m_lc)
+			var lc_fine: int = maxi(1, roundi(1.5 * loot_m_lc))
+			GlobalData.apply_deltas({"gold": lc_gold, "materials": lc_mat, "fine_food": lc_fine})
+			GlobalData.outpost_weakened_stacks += 2
+			GlobalData.complete_beginner_goal("goal_outpost")
+			_reveal_around(_player_pos, 2)
+			var drop_pool_lc: Array = _get_active_sector_drop_pool()
+			var lc_drop: Dictionary = _roll_high_tier_equipment_drop()
+			if lc_drop.is_empty() and not drop_pool_lc.is_empty():
+				lc_drop = _roll_equipment_drop(drop_pool_lc)
+			_pending_combat_context = ""
+			_save_field_state_to_global()
+			var conquest_lc: Dictionary = _try_conquer_active_sector()
+			_refresh_all_ui()
+			var lc_msg: String = (
+				"대형 야영지의 모든 웨이브를 돌파하고 지휘관(중간보스)을 격파했습니다!\n\n"
+				+ "■ 전리품 & 전략 성과\n"
+				+ "• 골드 +%dG · 자재 +%d · 고급 식량 +%d\n"
+				+ "• 방어전 적 약화 스택 +2 (현재 누적: %d)\n"
+				+ "• 주변 반경 2칸 정찰 시야 개방"
+			) % [lc_gold, lc_mat, lc_fine, GlobalData.outpost_weakened_stacks]
+			if not lc_drop.is_empty():
+				lc_msg += "\n• ★ 대형야영지 확정 장비: [%s] %s" % [str(lc_drop.get("rarity", "SR")), str(lc_drop.get("name", ""))]
+			var tuning_lc: Dictionary = DataManager.get_world_sector_tuning()
+			var lc_chance: float = clampf(float(tuning_lc.get("large_camp_relic_chance", 0.45)) + (0.15 if GlobalData.is_roguelike_mode() else 0.0), 0.0, 1.0)
+			var roll_lc_relic: bool = bool(tuning_lc.get("large_camp_relic_guaranteed", false)) or randf() < lc_chance
+			if roll_lc_relic:
+				lc_msg += "\n• 🏺 [유물 드래프트 당첨!] 모달 확인 후 유물 3택1 보상이 이어집니다!"
+			else:
+				var comp_g: int = roundi(45.0 * loot_m_lc)
+				var comp_m: int = roundi(20.0 * loot_m_lc)
+				GlobalData.apply_deltas({"gold": comp_g, "materials": comp_m})
+				lc_msg += "\n• 💰 [군수 보전 보상] 유물 대신 추가 군자금 획득: 골드 +%dG · 자재 +%d" % [comp_g, comp_m]
+			_set_status("⚔ 대형 야영지 완전 제압! 골드 +%d · 방어 약화 +2" % lc_gold)
+			_show_choice_modal(
+				"★ 대형 야영지 제압 완료!",
+				lc_msg,
+				[
+					{
+						"label": "보상 수령" + (" · 유물 선택" if roll_lc_relic else ""),
+						"action": _on_large_camp_reward_confirmed.bind(roll_lc_relic, conquest_lc),
+					},
+				]
+			)
+			return
+		elif _pending_combat_context == "OUTPOST":
 			GlobalData.outpost_weakened_stacks += 1
 			GlobalData.complete_beginner_goal("goal_outpost")
 			# 전초기지 점령 시 정찰 조명탄(반경 2 시야 개방) + 인접 바위 장벽 1곳 붕괴로 비밀 우회로 개통
@@ -3015,11 +3300,17 @@ func on_external_combat_victory(is_boss: bool) -> void:
 					"dungeon_id": str(_active_field_dungeon.get("id", "")),
 					"boss_count": int(GlobalData.run_stats.get("bosses_defeated", 0)),
 				}
+			_pending_combat_context = ""
+			_save_field_state_to_global()
+			var conquest_fb: Dictionary = _try_conquer_active_sector()
+			_pending_post_relic_conquest = conquest_fb
+			_refresh_all_ui()
 			if not rescue_hero.is_empty():
 				_show_story_hero_rescue_modal(rescue_hero, b_msg)
 			else:
 				_show_field_boss_clear_modal(b_msg)
 			_set_status("보스 격파! 귀환 포탈이 해방되었습니다.")
+			return
 		else:
 			_set_status("전투 승리! 다음 타일로 이동하세요.")
 		_pending_combat_context = ""
@@ -3046,7 +3337,11 @@ func on_external_combat_victory(is_boss: bool) -> void:
 		GlobalData.record_boss_defeated()
 		GlobalData.record_dungeon_cleared()
 		var mini_fine: int = roundi(1.0 * GlobalData.get_mode_dungeon_loot_mult())
-		GlobalData.apply_deltas({"fine_food": mini_fine})
+		var relic_mini_gold: int = maxi(0, roundi(GlobalData.get_relic_bonus("mini_dungeon_bonus_gold")))
+		var mini_deltas: Dictionary = {"fine_food": mini_fine}
+		if relic_mini_gold > 0:
+			mini_deltas["gold"] = relic_mini_gold
+		GlobalData.apply_deltas(mini_deltas)
 		var drop_tpl: Dictionary = _roll_equipment_drop(_active_mini_dungeon.get("drop_equipment_ids", []))
 		var extra_mini_drop: Dictionary = {}
 		if GlobalData.is_roguelike_mode() and randf() < 0.50:
@@ -3060,29 +3355,40 @@ func on_external_combat_victory(is_boss: bool) -> void:
 		_mode = ExploreMode.FIELD_GRID
 		_sync_active_dungeon_difficulty_bonus()
 		_save_field_state_to_global()
+		var conquest_mini: Dictionary = _try_conquer_active_sector()
 		_refresh_all_ui()
-		var drop_msg: String = "미니 던전 [%s]의 최종 수호자를 격파하고 클리어했습니다!\n★ 클리어 특전: 고급 식량 +%d" % [str(_active_mini_dungeon.get("name", "지하묘지")), mini_fine]
+		var relic_gold_tag: String = (" · 🏺유물 추가 골드 +%dG" % relic_mini_gold) if relic_mini_gold > 0 else ""
+		var drop_msg: String = "미니 던전 [%s]의 중간보스를 격파하고 클리어했습니다!\n★ 클리어 특전: 고급 식량 +%d%s" % [str(_active_mini_dungeon.get("name", "지하 유적")), mini_fine, relic_gold_tag]
 		if not drop_tpl.is_empty():
 			drop_msg += "\n\n★ 클리어 보상 장비 획득:\n[%s] %s" % [str(drop_tpl.get("rarity", "N")), str(drop_tpl.get("name", ""))]
 		if not extra_mini_drop.is_empty():
 			drop_msg += "\n★ [로그라이크 1.5x 추가 드랍] [%s] %s" % [str(extra_mini_drop.get("rarity", "N")), str(extra_mini_drop.get("name", ""))]
 		if not threat_mini_drop.is_empty():
 			drop_msg += "\n★ [고위협 보상 추가 드랍] [%s] %s" % [str(threat_mini_drop.get("rarity", "N")), str(threat_mini_drop.get("name", ""))]
-		drop_msg += "\n\n바로 외곽 던전으로 복귀하거나 가방/포션으로 정비할 수 있습니다."
+		var tuning_m: Dictionary = DataManager.get_world_sector_tuning()
+		var mini_chance: float = clampf(float(tuning_m.get("mini_dungeon_relic_chance", 0.40)) + (0.15 if GlobalData.is_roguelike_mode() else 0.0), 0.0, 1.0)
+		var should_mini_relic: bool = bool(_active_mini_dungeon.get("relic_draft_on_clear", true)) and (bool(tuning_m.get("mini_dungeon_relic_guaranteed", false)) or randf() < mini_chance)
+		if should_mini_relic:
+			drop_msg += "\n\n🏺 [유물 드래프트 당첨!] 확인 후 미니 던전 클리어 유물 3택1 보상이 이어집니다!"
+		else:
+			var m_comp_g: int = roundi(40.0 * GlobalData.get_mode_dungeon_loot_mult())
+			var m_comp_m: int = roundi(18.0 * GlobalData.get_mode_dungeon_loot_mult())
+			GlobalData.apply_deltas({"gold": m_comp_g, "materials": m_comp_m})
+			drop_msg += "\n\n💰 [유적 전리품 보전] 추가 골드 +%dG · 자재 +%d 획득!\n바로 구획 그리드로 복귀하거나 가방/포션으로 정비할 수 있습니다." % [m_comp_g, m_comp_m]
 		if not GlobalData.is_roguelike_mode():
 			_pending_boss_story_emit = {
 				"dungeon_id": str(_active_mini_dungeon.get("id", "")),
 				"boss_count": int(GlobalData.run_stats.get("bosses_defeated", 0)),
 			}
 		_show_choice_modal(
-			"★ 미니 던전 클리어!",
+			"★ 미니 던전 중간보스 격파!",
 			drop_msg,
 			[
-				{"label": "바로 외곽 던전으로 복귀", "action": _close_modal},
-				{"label": "정비하기 (가방/포션 사용)", "action": _on_open_bag_after_clear},
+				{"label": "유물 선택 후 복귀" if should_mini_relic else "바로 구획 그리드로 복귀", "action": _on_mini_dungeon_clear_confirmed.bind(should_mini_relic, conquest_mini, false)},
+				{"label": "정비하기 (가방/포션 사용)", "action": _on_mini_dungeon_clear_confirmed.bind(should_mini_relic, conquest_mini, true)},
 			]
 		)
-		_set_status("미니 파밍 던전 클리어! 외곽 그리드로 복귀했습니다.")
+		_set_status("미니 던전 중간보스 격파! 구획 그리드로 복귀했습니다.")
 		return
 
 	if _pending_combat_context == "ROGUE_ELITE":
@@ -3213,14 +3519,23 @@ func _on_story_hero_rescue_declined(h_name: String, boss_msg: String) -> void:
 func _show_field_boss_clear_modal(b_msg: String) -> void:
 	var full_msg: String = b_msg + "\n\n귀환 포탈이 해방되었습니다! 다음 행동을 선택하세요."
 	_show_choice_modal(
-		"★ 던전 클리어 · 보스 격파 & 포탈 해방!",
+		"★ 구획 보스 격파 & 포탈 해방!",
 		full_msg,
 		[
-			{"label": "바로 다음으로 진행 (마을 귀환 · 정산)", "action": _on_confirm_return_to_town},
-			{"label": "전투 후 가방/포션 정비 (계속 탐색)", "action": _on_open_bag_after_clear},
-			{"label": "남은 던전 계속 탐색", "action": _close_modal},
+			{"label": "구획 점령/계속 탐색 확인", "action": _on_field_boss_modal_continue},
+			{"label": "전투 후 가방/포션 정비", "action": _on_open_bag_after_clear},
+			{"label": "바로 마을(정산)로 귀환", "action": _on_confirm_return_to_town},
 		]
 	)
+
+
+func _on_field_boss_modal_continue() -> void:
+	_close_modal()
+	if not _pending_post_relic_conquest.is_empty():
+		var c_info: Dictionary = _pending_post_relic_conquest.duplicate(true)
+		_pending_post_relic_conquest.clear()
+		if bool(c_info.get("conquered_now", false)):
+			_show_sector_conquest_celebration(c_info)
 
 
 func _roll_equipment_drop(drop_ids: Array) -> Dictionary:
@@ -3598,7 +3913,8 @@ func _trigger_treasure_modal() -> void:
 	var threat_loot_mult: float = float(tier_info.get("loot_mult", 1.0))
 	var threat_eq_bonus: float = float(tier_info.get("equip_drop_bonus", 0.0))
 	var loot_mult: float = GlobalData.get_mode_dungeon_loot_mult()
-	var sup_mult: float = float(exp_b.get("supply_bonus_mult", 1.0)) * loot_mult
+	var env_sup_mult: float = float(_get_active_sector_env_gimmick().get("supply_bonus_mult", 1.0))
+	var sup_mult: float = float(exp_b.get("supply_bonus_mult", 1.0)) * loot_mult * env_sup_mult
 	var gold_mult: float = float(exp_b.get("gold_bonus_mult", 1.0)) * threat_loot_mult
 	var gold_gain: int = roundi(float(randi_range(30, 55)) * sup_mult * gold_mult)
 	var mat_gain: int = roundi(float(randi_range(12, 22)) * sup_mult)
@@ -3698,15 +4014,20 @@ func _refresh_all_ui() -> void:
 	_refresh_header_labels()
 	_refresh_party_hud()
 
+	sector_overmap_layer.visible = (_mode == ExploreMode.SECTOR_OVERMAP)
 	field_pan_container.visible = (_mode == ExploreMode.FIELD_GRID)
 	rogue_layer.visible = (_mode == ExploreMode.MINI_ROGUE)
+	overmap_button.visible = (_mode != ExploreMode.MINI_ROGUE)
+	overmap_button.text = "선택 구획 진입" if _mode == ExploreMode.SECTOR_OVERMAP else "전역 지도"
 	center_camera_button.visible = (_mode == ExploreMode.FIELD_GRID)
 	minimap_toggle_button.visible = (_mode == ExploreMode.FIELD_GRID)
 	field_camp_button.visible = (_mode == ExploreMode.FIELD_GRID)
 	if _minimap_panel != null:
 		_minimap_panel.visible = (_mode == ExploreMode.FIELD_GRID and _minimap_visible)
 
-	if _mode == ExploreMode.FIELD_GRID:
+	if _mode == ExploreMode.SECTOR_OVERMAP:
+		_build_overmap_views()
+	elif _mode == ExploreMode.FIELD_GRID:
 		_refresh_field_grid_ui()
 		_queue_minimap_redraw()
 	else:
@@ -3809,24 +4130,56 @@ func _open_explore_detail_overlay() -> void:
 
 func _refresh_header_labels() -> void:
 	var exp_bonus: Dictionary = GlobalData.get_party_exploration_bonuses()
-	if _mode == ExploreMode.FIELD_GRID:
-		title_label.text = str(_active_field_dungeon.get("name", "외곽 황무지 경계선"))
+	if _mode == ExploreMode.SECTOR_OVERMAP:
+		var mode_lbl: String = "1년차 로그라이크" if GlobalData.is_roguelike_mode() else "3년차 시나리오"
+		var all_secs: Array[Dictionary] = DataManager.get_world_sectors_for_mode(GlobalData.game_mode)
+		var conq_cnt: int = 0
+		var unl_cnt: int = 0
+		for stpl in all_secs:
+			var srt: Dictionary = GlobalData.get_world_sector_runtime(str(stpl.get("id", "")))
+			if bool(srt.get("conquered", false)):
+				conq_cnt += 1
+			if str(srt.get("status", "HIDDEN")) == "UNLOCKED":
+				unl_cnt += 1
+		title_label.text = "전역 구획 지도 (%s · 점령 %d/%d)" % [mode_lbl, conq_cnt, all_secs.size()]
+		mode_badge_label.text = "[%d번 파티 · 개방 %d/%d 구획 · 지휘 코스트 상한 %d(+%d)]" % [
+			GlobalData.selected_party_index + 1,
+			unl_cnt,
+			all_secs.size(),
+			GlobalData.get_max_deploy_cost(),
+			GlobalData.sector_command_cost_bonus,
+		]
+		mode_badge_label.tooltip_text = "개방된 구획을 클릭하면 영속 저장된 세부 그리드로 진입합니다. 우클릭: 구획 상세/보상 확인"
+		mode_badge_label.modulate = Color(1.0, 0.88, 0.45)
+	elif _mode == ExploreMode.FIELD_GRID:
+		var sec_name: String = str(_active_sector_tpl.get("name", _active_field_dungeon.get("name", "외곽 황무지 경계선")))
+		var sec_rt: Dictionary = GlobalData.get_world_sector_runtime(_active_sector_id) if not _active_sector_id.is_empty() else {}
+		var conq_tag: String = " [★점령완료]" if bool(sec_rt.get("conquered", false)) else ""
+		title_label.text = "%s%s" % [sec_name, conq_tag]
 		var sense_str: String = " · 감지" if bool(exp_bonus.get("danger_sense", false)) else ""
 		var dbg_str: String = " · [전체시야]" if _debug_reveal_all else ""
 		var compass_str: String = _build_compass_hint_text()
-		mode_badge_label.text = "[%d번 파티 · 시야 %d칸%s%s]%s" % [
+		var env_g: Dictionary = _get_active_sector_env_gimmick()
+		var env_tag: String = (" · ✦%s" % str(env_g.get("name", ""))) if (not env_g.is_empty() and str(env_g.get("id", "NONE")) != "NONE") else ""
+		var prog_str: String = ""
+		if not sec_rt.is_empty():
+			prog_str = " · 탐사 %d%%" % roundi(float(sec_rt.get("explored_ratio", 0.0)) * 100.0)
+		mode_badge_label.text = "[%d번 파티 · 시야 %d칸%s%s%s%s]%s" % [
 			GlobalData.selected_party_index + 1,
 			int(exp_bonus.get("vision_radius", 1)),
+			prog_str,
+			env_tag,
 			sense_str,
 			dbg_str,
 			("  " + compass_str) if not compass_str.is_empty() else "",
 		]
-		mode_badge_label.tooltip_text = "외곽 미궁 · %s 진입 | 밝혀진 빈 통로 클릭 시 빠른 이동 가능 | 클릭·[ⓘ 상세]로 상세 확인" % str(ENTRY_DIR_LABELS.get(_entry_direction, _entry_direction))
+		var env_tip_line: String = ("\n환경 기믹 [%s]: %s" % [str(env_g.get("name", "")), str(env_g.get("summary", ""))]) if not env_tag.is_empty() else ""
+		mode_badge_label.tooltip_text = "세부 구획 탐사 · %s 진입 | 시야·클리어 상태 영속 유지%s\n클릭·[ⓘ 상세]로 구획 상세 정보 확인" % [str(ENTRY_DIR_LABELS.get(_entry_direction, _entry_direction)), env_tip_line]
 		mode_badge_label.modulate = Color(0.55, 0.90, 1.0)
 	else:
 		title_label.text = str(_active_mini_dungeon.get("name", "붉은 지하묘지"))
-		mode_badge_label.text = "[미니 던전 · %d번 파티]" % (GlobalData.selected_party_index + 1)
-		mode_badge_label.tooltip_text = "미니 파밍 던전 탐험 중"
+		mode_badge_label.text = "[미니 던전 · %d번 파티 · 최종: 중간보스]" % (GlobalData.selected_party_index + 1)
+		mode_badge_label.tooltip_text = "미니 파밍 던전 탐험 중 (최종방: 중간보스 + 유물 드래프트)"
 		mode_badge_label.modulate = Color(1.0, 0.72, 0.35)
 
 	var tier_info: Dictionary = get_threat_tier_info()
@@ -3878,6 +4231,8 @@ func _get_field_tile_icon_key(t_type: FieldTileType, boss_done: bool, is_player:
 			return "tile_wall"
 		FieldTileType.OUTPOST:
 			return "tile_outpost"
+		FieldTileType.LARGE_CAMP:
+			return "tile_boss"
 		FieldTileType.SUPPLY:
 			return "tile_supply"
 		FieldTileType.TREASURE:
@@ -3998,6 +4353,9 @@ func _build_field_tile_tooltip(
 			desc = "탐사 가능한 황무지 통로입니다."
 		FieldTileType.OUTPOST:
 			desc = "정리된 전초기지입니다." if is_cleared else "적 전초기지: 격파 시 다음 디펜스 웨이브 약화 + 반경 2칸 시야 개방 + 인접 장벽 1곳 붕괴!"
+		FieldTileType.LARGE_CAMP:
+			var w_cnt: int = int(tile.get("camp_waves", 3))
+			desc = "완전 제압된 대형 야영지입니다." if is_cleared else "⚔ 대형 야영지 (%d웨이브 연속전투 · 최종 중간보스): 완주 시 고액 골드·자재·장비 + 방어 약화 +2 + 유물 드래프트! (전술 철수 시 누적 전리품 60%% 확보)" % w_cnt
 		FieldTileType.SUPPLY:
 			desc = "회수 완료된 보급 지점입니다." if is_cleared else "식량·자재·골드 보급품을 획득합니다."
 		FieldTileType.TREASURE:
@@ -4042,6 +4400,7 @@ func _build_field_tile_tooltip(
 
 
 func _refresh_field_grid_ui() -> void:
+	_clear_fast_travel_preview()
 	var cur_tile: Dictionary = _field_tiles.get(_player_pos, {})
 	var on_safe_zone: bool = _is_safe_zone_tile(cur_tile)
 	var safe_zone_count: int = _get_all_safe_zone_positions().size()
@@ -4074,8 +4433,11 @@ func _refresh_field_grid_ui() -> void:
 		var type_label: String = FIELD_TILE_LABELS.get(t_type, "타일")
 		var tile_color: Color = FIELD_TILE_COLORS.get(t_type, Color.GRAY)
 		if t_type == FieldTileType.EXIT:
-			type_label = "귀환 포탈" if boss_done else "★보스·포탈"
+			type_label = "귀환 포탈" if boss_done else "🔥보스·포탈"
 			tile_color = FIELD_TILE_COLORS[FieldTileType.EXIT] if boss_done else FIELD_TILE_COLORS[FieldTileType.BOSS]
+		elif t_type == FieldTileType.LARGE_CAMP:
+			var cw_n: int = int(tile.get("camp_waves", 3))
+			type_label = "대형야영지(완료)" if is_cleared else ("⚔대형야영지(%dW)" % cw_n)
 
 		var is_blind_unknown: bool = (
 			not _debug_reveal_all
@@ -4115,11 +4477,11 @@ func _refresh_field_grid_ui() -> void:
 				_apply_field_tile_style(btn, Color(0.14, 0.46, 0.76, 0.96), Color(0.46, 0.92, 1.0, 1.0), 2)
 				btn.disabled = _awaiting_modal
 			else:
-				var status_tag: String = "(정리됨)" if is_cleared else ("🔒 해정/개방" if t_type == FieldTileType.VAULT else ("▶ 보스전" if t_type == FieldTileType.EXIT else "▶ 이동"))
+				var status_tag: String = "(정리됨)" if is_cleared else ("🔒 해정/개방" if t_type == FieldTileType.VAULT else ("⚔ 연속전투" if t_type == FieldTileType.LARGE_CAMP else ("▶ 보스전" if (t_type == FieldTileType.EXIT and not boss_done) else "▶ 이동")))
 				btn.text = "%s\n%s" % [type_label, status_tag]
 				var fill_adj: Color = COLOR_CLEARED_TILE if is_cleared else tile_color.darkened(0.22)
-				var bord_adj: Color = Color(0.32, 0.42, 0.36) if is_cleared else AssetManager.COL_BORDER_GOLD
-				_apply_field_tile_style(btn, fill_adj, bord_adj, 2 if not is_cleared else 1)
+				var bord_adj: Color = Color(0.32, 0.42, 0.36) if is_cleared else (Color(1.0, 0.46, 0.24, 1.0) if t_type == FieldTileType.LARGE_CAMP else AssetManager.COL_BORDER_GOLD)
+				_apply_field_tile_style(btn, fill_adj, bord_adj, 3 if (t_type == FieldTileType.LARGE_CAMP and not is_cleared) else (2 if not is_cleared else 1))
 				btn.disabled = _awaiting_modal
 		else:
 			var can_teleport_here: bool = on_safe_zone and is_sz and safe_zone_count >= 2
@@ -4206,7 +4568,7 @@ func _build_rogue_node_tooltip(node: Dictionary, is_current: bool, is_reachable:
 		RogueRoomType.TREASURE:
 			desc = "보물 상자: 골드·자재·고급 식량(확률) 및 파밍 장비를 획득합니다."
 		RogueRoomType.BOSS:
-			desc = "최종 수호자 보스! 격파 시 고급 식량과 확정 파밍 장비를 획득하고 외곽 그리드로 복귀합니다."
+			desc = "미니 던전 중간보스(MINIBOSS)! 격파 시 고급 식량·확정 파밍 장비·유물 드래프트를 획득하고 구획 그리드로 복귀합니다."
 	return "[%d단계 · %s] (%s)\n%s" % [layer_idx, room_name, state_str, desc]
 
 
@@ -4426,15 +4788,49 @@ func _set_status(msg: String) -> void:
 func _open_bag_overlay() -> void:
 	if _awaiting_modal:
 		return
+	GlobalData.reset_tactical_formation_selection()
+	_ensure_bag_mode_tabs()
 	bag_status_label.text = ""
 	bag_overlay.visible = true
 	_refresh_bag_overlay()
+
+
+func _ensure_bag_mode_tabs() -> void:
+	if _bag_tabs_hbox != null or bag_hero_hbox == null:
+		return
+	var parent_vbox: Node = bag_hero_hbox.get_parent()
+	if not (parent_vbox is VBoxContainer):
+		return
+	_bag_tabs_hbox = HBoxContainer.new()
+	_bag_tabs_hbox.name = "BagTacticalTabsHBox"
+	_bag_tabs_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bag_tabs_hbox.add_theme_constant_override("separation", 8)
+	_bag_tab_buttons.clear()
+	for pair in [["ITEMS", "🧪 포션 · 소모품"], ["FORMATION", "⚔ 3×3 진형 배치"], ["EQUIP", "🛡 장비 교체"]]:
+		var mk: String = str(pair[0])
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 34)
+		b.add_theme_font_size_override("font_size", 12)
+		b.text = str(pair[1])
+		b.pressed.connect(func() -> void:
+			_bag_mode = mk
+			GlobalData.reset_tactical_formation_selection()
+			if SoundManager != null:
+				SoundManager.play_sfx("ui_click")
+			_refresh_bag_overlay()
+		)
+		_bag_tabs_hbox.add_child(b)
+		_bag_tab_buttons[mk] = b
+	parent_vbox.add_child(_bag_tabs_hbox)
+	parent_vbox.move_child(_bag_tabs_hbox, bag_hero_hbox.get_index())
 
 
 func _close_bag_overlay() -> void:
 	var header_panel: PanelContainer = get_node_or_null("MapRoot/HeaderPanel") as PanelContainer
 	if header_panel != null:
 		header_panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.96), AssetManager.COL_BORDER_GOLD, 8, 2, 0))
+	_build_dungeon_relic_bar()
 	AssetManager.style_cta_button(minimap_toggle_button, "slate", 6)
 	AssetManager.style_cta_button(field_camp_button, "emerald", 6)
 	AssetManager.style_cta_button(dungeon_bag_button, "emerald", 6)
@@ -4447,6 +4843,10 @@ func _close_bag_overlay() -> void:
 
 
 func _refresh_bag_overlay() -> void:
+	_ensure_bag_mode_tabs()
+	for mk in _bag_tab_buttons:
+		AssetManager.style_cta_button(_bag_tab_buttons[mk], "gold" if mk == _bag_mode else "slate", 6)
+
 	GlobalData.clear_children(bag_hero_hbox)
 	GlobalData.clear_children(bag_items_vbox)
 
@@ -4455,6 +4855,7 @@ func _refresh_bag_overlay() -> void:
 		if not party.is_empty():
 			_bag_target_hero_uid = int(party[0].get("uid", -1))
 
+	bag_hero_hbox.visible = (_bag_mode != "FORMATION")
 	for h in party:
 		var uid: int = int(h.get("uid", -1))
 		var max_hp: int = maxi(1, roundi(GlobalData.get_effective_stat(h, "max_hp")))
@@ -4472,6 +4873,13 @@ func _refresh_bag_overlay() -> void:
 		b.modulate = Color(0.55, 0.92, 1.0) if sel else (Color(1.0, 0.45, 0.45) if h_hp <= 0 else Color.WHITE)
 		b.pressed.connect(_on_bag_hero_selected.bind(uid))
 		bag_hero_hbox.add_child(b)
+
+	if _bag_mode == "FORMATION":
+		GlobalData.populate_tactical_formation_grid(bag_items_vbox, _refresh_bag_overlay, bag_status_label)
+		return
+	if _bag_mode == "EQUIP":
+		GlobalData.populate_tactical_equipment_panel(bag_items_vbox, _bag_target_hero_uid, _refresh_bag_overlay, bag_status_label)
+		return
 
 	var owned_items: Array[Dictionary] = GlobalData.get_owned_items(false, true)
 	if owned_items.is_empty():
@@ -4814,6 +5222,8 @@ func _draw_minimap_on(canvas: Control) -> void:
 			col = Color(0.32, 0.44, 0.38, 0.90) if cleared else Color(0.96, 0.24, 0.30, 1.0)
 		elif not known:
 			col = Color(0.62, 0.50, 0.88, 0.94)
+		elif tt == FieldTileType.LARGE_CAMP and not cleared:
+			col = Color(1.0, 0.24, 0.14, 1.0)
 		elif tt == FieldTileType.OUTPOST and not cleared:
 			col = Color(0.96, 0.48, 0.22, 1.0)
 		elif tt == FieldTileType.MINI_DUNGEON_PORTAL and not cleared:
@@ -4845,6 +5255,795 @@ func _draw_minimap_on(canvas: Control) -> void:
 	var p_center := Vector2(ox + (float(_player_pos.x) + 0.5) * cell, oy + (float(_player_pos.y) + 0.5) * cell)
 	canvas.draw_circle(p_center, maxf(3.0, cell * 0.42), Color(1.0, 0.96, 0.42, 1.0))
 	canvas.draw_circle(p_center, maxf(2.0, cell * 0.26), Color(1.0, 1.0, 1.0, 1.0))
+
+
+# ==========================================
+# 전역 구획 지도 (Sector Overmap) · 구획 진입/점령 · 대형야영지 연속전투 빌더
+# ==========================================
+func _on_map_canvas_resized() -> void:
+	_layout_rogue_elements()
+	_layout_overmap_elements()
+
+
+func _open_sector_overmap() -> void:
+	GlobalData.ensure_world_sector_state(false)
+	_mode = ExploreMode.SECTOR_OVERMAP
+	_set_status("전역 구획 지도: 개방된 구획을 클릭해 탐사하세요. (우클릭: 구획 목표·영구 점령 보상·드랍 상세)")
+	_refresh_all_ui()
+	call_deferred("_layout_overmap_elements")
+
+
+func _enter_world_sector(sector_id: String, silent: bool = false) -> bool:
+	GlobalData.ensure_world_sector_state(false)
+	var sid: String = sector_id.strip_edges()
+	var tpl: Dictionary = DataManager.get_world_sector(sid, GlobalData.game_mode)
+	var rt: Dictionary = GlobalData.get_world_sector_runtime(sid)
+	if tpl.is_empty() or rt.is_empty():
+		return false
+	if str(rt.get("status", "HIDDEN")) != "UNLOCKED":
+		if not silent:
+			_set_status("잠긴 구획입니다! 인접한 선행 구획의 핵심 목표를 돌파해 점령하면 개방됩니다.")
+		return false
+
+	_active_sector_id = sid
+	_active_sector_tpl = tpl.duplicate(true)
+	GlobalData.selected_sector_id = sid
+	GlobalData.world_sector_state["active_sector_id"] = sid
+
+	# 구획에 대응하는 기본 던전 메타 및 미니던전 풀 구성
+	var base_dun_id: String = str(tpl.get("base_dungeon_id", "dun_outer_wasteland"))
+	var base_dun: Dictionary = DataManager.get_dungeon(base_dun_id)
+	if base_dun.is_empty():
+		base_dun = {
+			"id": base_dun_id,
+			"name": str(tpl.get("name", "외곽 구획")),
+			"grid_width": int(tpl.get("grid_width", 17)),
+			"grid_height": int(tpl.get("grid_height", 11)),
+			"difficulty_bonus": float(tpl.get("difficulty_bonus", 0.0)),
+			"drop_equipment_ids": ["eq_iron_sword", "eq_leather_armor", "eq_swift_charm", "eq_hunter_bow"],
+		}
+	else:
+		base_dun = base_dun.duplicate(true)
+	base_dun["name"] = str(tpl.get("name", base_dun.get("name", "외곽 구획")))
+	base_dun["difficulty_bonus"] = float(tpl.get("difficulty_bonus", base_dun.get("difficulty_bonus", 0.0)))
+	var sec_drops: Array = tpl.get("drop_equipment_ids", [])
+	if not sec_drops.is_empty():
+		base_dun["drop_equipment_ids"] = sec_drops.duplicate()
+	_active_field_dungeon = base_dun
+
+	var sec_minis: Array = tpl.get("mini_dungeon_ids", [])
+	var chosen_mini: Dictionary = {}
+	if not sec_minis.is_empty():
+		chosen_mini = DataManager.get_dungeon(str(sec_minis[0]))
+	if chosen_mini.is_empty():
+		var m_pool: Array[Dictionary] = _pick_matching_dungeons("MINI_ROGUE")
+		if not m_pool.is_empty():
+			chosen_mini = m_pool[0]
+	_active_mini_dungeon = chosen_mini.duplicate(true) if not chosen_mini.is_empty() else {"id": "dun_crimson_crypt", "name": "심연의 비보 유적", "depth": 5, "drop_equipment_ids": ["eq_hunter_bow", "eq_steel_bulwark"]}
+
+	# 구획 주 속성을 디펜스 예상 속성으로 동기화
+	var dom_el: Array[String] = []
+	for de in tpl.get("dominant_elements", []):
+		dom_el.append(str(de))
+	if not dom_el.is_empty():
+		GlobalData.set_upcoming_defense_elements(dom_el)
+
+	_mode = ExploreMode.FIELD_GRID
+	_sync_active_dungeon_difficulty_bonus()
+
+	var saved_gs: Dictionary = rt.get("grid_state", {}) if typeof(rt.get("grid_state", {})) == TYPE_DICTIONARY else {}
+	var restored: bool = (not saved_gs.is_empty()) and _restore_field_state_from_dict(saved_gs)
+	if not restored:
+		_run_atk_bonus = 0
+		_run_hp_bonus = 0
+		_run_spd_bonus = 0
+		GlobalData.dungeon_run_spd_bonus = 0
+		GlobalData.dungeon_threat_enemy_mult = 1.0
+		_threat_level = 0
+		_ambush_cooldown_steps = 0
+		_prev_field_pos = Vector2i(-1, -1)
+		_prev_rogue_node_id = -1
+		_build_field_grid()
+		_save_field_state_to_global()
+		if not silent:
+			_set_status("[%s] 첫 진입 완료! 시야와 격파 기록은 귀환 후에도 영구 보존됩니다." % str(tpl.get("name", sid)))
+	else:
+		_save_field_state_to_global()
+		if not silent:
+			_set_status("[%s] 기존 탐사 상태 복원 완료! (탐사율 %d%% · 드래그/WASD로 이동)" % [
+				str(tpl.get("name", sid)),
+				roundi(float(rt.get("explored_ratio", 0.0)) * 100.0),
+			])
+
+	if not silent:
+		_refresh_all_ui()
+		call_deferred("_center_camera_on_player")
+	return true
+
+
+func _build_overmap_views() -> void:
+	if overmap_lines_layer == null or overmap_nodes_layer == null:
+		return
+	GlobalData.clear_children(overmap_lines_layer)
+	GlobalData.clear_children(overmap_nodes_layer)
+	_overmap_node_views.clear()
+
+	GlobalData.ensure_world_sector_state(false)
+	var mode_key: String = GlobalData.game_mode
+	var hub: Dictionary = DataManager.get_world_hub_for_mode(mode_key)
+	var sectors: Array[Dictionary] = DataManager.get_world_sectors_for_mode(mode_key)
+	var sectors_rt: Dictionary = GlobalData.world_sector_state.get("sectors", {})
+
+	# 1) 연결선 (Hub -> 시작 구획, 구획 -> 연결 구획)
+	var drawn_edges: Dictionary = {}
+	var hub_id: String = str(hub.get("id", "citadel_hub"))
+	for cid in hub.get("connected_sector_ids", []):
+		var cid_s: String = str(cid)
+		var crt: Dictionary = sectors_rt.get(cid_s, {})
+		if str(crt.get("status", "HIDDEN")) == "HIDDEN":
+			continue
+		var line := Line2D.new()
+		line.width = 4.0
+		line.default_color = Color(0.45, 0.88, 0.62, 0.90) if bool(crt.get("conquered", false)) else Color(0.95, 0.80, 0.34, 0.85)
+		overmap_lines_layer.add_child(line)
+		drawn_edges[hub_id + "->" + cid_s] = {"line": line, "from": hub_id, "to": cid_s}
+
+	for stpl in sectors:
+		var sid: String = str(stpl.get("id", ""))
+		var srt: Dictionary = sectors_rt.get(sid, {})
+		var s_status: String = str(srt.get("status", "HIDDEN"))
+		if s_status == "HIDDEN":
+			continue
+		for cid in stpl.get("connected_sector_ids", []):
+			var cid_s: String = str(cid)
+			var crt: Dictionary = sectors_rt.get(cid_s, {})
+			var c_status: String = str(crt.get("status", "HIDDEN"))
+			if c_status == "HIDDEN":
+				continue
+			var ek: String = sid + "->" + cid_s
+			if drawn_edges.has(ek):
+				continue
+			var line := Line2D.new()
+			if bool(srt.get("conquered", false)) and c_status == "UNLOCKED":
+				line.width = 4.0
+				line.default_color = Color(0.36, 0.88, 0.56, 0.92) if bool(crt.get("conquered", false)) else Color(0.96, 0.82, 0.34, 0.92)
+			else:
+				line.width = 2.5
+				line.default_color = Color(0.42, 0.48, 0.60, 0.58)
+			overmap_lines_layer.add_child(line)
+			drawn_edges[ek] = {"line": line, "from": sid, "to": cid_s}
+
+	# 2) 본진(성벽) 허브 노드
+	var hub_card := PanelContainer.new()
+	hub_card.name = "HubNode"
+	hub_card.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.12, 0.24, 0.38, 0.96), Color(0.46, 0.86, 1.0, 1.0), 10, 2, 6))
+	var hub_vb := VBoxContainer.new()
+	hub_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hub_vb.add_theme_constant_override("separation", 2)
+	hub_card.add_child(hub_vb)
+	var hub_lbl := Label.new()
+	hub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hub_lbl.add_theme_font_size_override("font_size", 11)
+	hub_lbl.modulate = Color(0.84, 0.96, 1.0)
+	var daily_inc: Dictionary = GlobalData.get_conquered_sectors_daily_income()
+	var inc_txt: String = _format_compact_income(daily_inc)
+	hub_lbl.text = "🏰 본진 성벽\n" + ("보급: " + inc_txt if not inc_txt.is_empty() else "원정 기점")
+	hub_vb.add_child(hub_lbl)
+	hub_card.tooltip_text = "아군 성벽 (본진)\n점령한 구획 일일 보급 합계: %s\n점령 지휘 코스트 보너스: +%d" % [
+		inc_txt if not inc_txt.is_empty() else "없음",
+		GlobalData.sector_command_cost_bonus,
+	]
+	overmap_nodes_layer.add_child(hub_card)
+	_overmap_node_views[hub_id] = {"node": hub_card, "norm_pos": hub.get("map_pos", Vector2(0.07, 0.50)), "is_hub": true}
+
+	# 3) 구획 노드 카드 생성 (UNLOCKED: 전체 정보 + 진입 / FOG_VISIBLE: 안개 윤곽·테마·위험도만)
+	for stpl in sectors:
+		var sid: String = str(stpl.get("id", ""))
+		var srt: Dictionary = sectors_rt.get(sid, {})
+		var status_s: String = str(srt.get("status", "HIDDEN"))
+		if status_s == "HIDDEN":
+			continue
+
+		var is_unlocked: bool = (status_s == "UNLOCKED")
+		var is_conquered: bool = bool(srt.get("conquered", false))
+		var is_selected: bool = (sid == GlobalData.selected_sector_id) or (sid == _active_sector_id)
+		var danger_t: int = int(stpl.get("danger_tier", 1))
+		var dom_elems: Array = stpl.get("dominant_elements", [])
+		var elem_icons: PackedStringArray = []
+		for de in dom_elems:
+			elem_icons.append(DataManager.get_element_icon(str(de)))
+		var elem_s: String = "".join(elem_icons)
+
+		var card := PanelContainer.new()
+		card.name = "SectorNode_" + sid
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		var bg_c: Color
+		var bd_c: Color
+		var bd_w: int = 2
+		if not is_unlocked:
+			bg_c = Color(0.08, 0.09, 0.13, 0.90)
+			bd_c = Color(0.36, 0.40, 0.52, 0.72)
+			bd_w = 1
+		elif is_conquered:
+			bg_c = Color(0.10, 0.24, 0.18, 0.96)
+			bd_c = Color(0.38, 0.94, 0.62, 1.0)
+			bd_w = 2
+		elif is_selected:
+			bg_c = Color(0.18, 0.22, 0.34, 0.98)
+			bd_c = Color(1.0, 0.86, 0.34, 1.0)
+			bd_w = 3
+		else:
+			bg_c = Color(0.12, 0.15, 0.24, 0.96)
+			bd_c = Color(0.56, 0.74, 0.96, 0.92)
+			bd_w = 2
+		card.add_theme_stylebox_override("panel", AssetManager.make_panel_style(bg_c, bd_c, 8, bd_w, 5))
+
+		var vb := VBoxContainer.new()
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.add_theme_constant_override("separation", 2)
+		card.add_child(vb)
+
+		var l1 := Label.new()
+		l1.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l1.clip_text = true
+		l1.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l1.add_theme_font_size_override("font_size", 11)
+
+		var l2 := Label.new()
+		l2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l2.clip_text = true
+		l2.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l2.add_theme_font_size_override("font_size", 10)
+
+		var l3 := Label.new()
+		l3.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l3.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l3.clip_text = true
+		l3.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l3.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l3.add_theme_font_size_override("font_size", 10)
+
+		if not is_unlocked:
+			l1.text = "🌫 ??? (안개 구획)"
+			l1.modulate = Color(0.68, 0.72, 0.80)
+			l2.text = "%s · 위험 ★%d" % [str(stpl.get("theme", "미개방")), danger_t]
+			l2.modulate = Color(0.56, 0.62, 0.74)
+			l3.text = "선행 구획 점령 시 개방"
+			l3.modulate = Color(0.84, 0.62, 0.44)
+			card.tooltip_text = "🌫 미개방 안개 구획\n• 테마: %s  |  위험도: ★%d\n• 개방 조건: 인접 선행 구획 점령 완료" % [str(stpl.get("theme", "")), danger_t]
+		else:
+			var prefix_i: String = "★ " if is_conquered else ("▶ " if is_selected else "⚔ ")
+			l1.text = "%s%s" % [prefix_i, str(stpl.get("name", sid))]
+			l1.modulate = Color(0.52, 0.98, 0.70) if is_conquered else (Color(1.0, 0.92, 0.50) if is_selected else Color(0.94, 0.96, 1.0))
+
+			l2.text = "%s %s · ★%d" % [elem_s, str(stpl.get("theme", "")), danger_t]
+			l2.modulate = Color(0.76, 0.86, 0.98)
+
+			var exp_pct: int = roundi(float(srt.get("explored_ratio", 0.0)) * 100.0)
+			var rem_camps: int = maxi(0, int(srt.get("total_large_camps", 0)) - int(srt.get("cleared_large_camps", 0)))
+			var rem_minis: int = maxi(0, int(srt.get("total_mini_dungeons", 0)) - int(srt.get("cleared_mini_dungeons", 0)))
+			var rem_boss: int = 1 if (bool(srt.get("has_sector_boss", false)) and not bool(srt.get("boss_defeated", false))) else 0
+			var icons_parts: PackedStringArray = []
+			if rem_camps > 0:
+				icons_parts.append("⚔%d" % rem_camps)
+			if rem_minis > 0:
+				icons_parts.append("🌀%d" % rem_minis)
+			if rem_boss > 0:
+				icons_parts.append("🔥보스")
+			if is_conquered:
+				var assigned_pi: int = int(srt.get("assigned_party_index", -1))
+				if assigned_pi >= 0:
+					l3.text = "★점령 · 🛡%d군 파견(×1.5)" % (assigned_pi + 1)
+					l3.modulate = Color(0.55, 0.96, 1.0)
+				else:
+					l3.text = "탐사 %d%% · ★점령완료" % exp_pct
+					l3.modulate = Color(0.46, 0.95, 0.65)
+			else:
+				var obj_s: String = " ".join(icons_parts) if not icons_parts.is_empty() else "목표 정리중"
+				l3.text = "탐사 %d%% | %s" % [exp_pct, obj_s]
+				l3.modulate = Color(1.0, 0.80, 0.44)
+			card.tooltip_text = "%s [%s · 위험 ★%d]\n• 탐사율: %d%% | 잔여 대형야영지 %d · 미니던전 %d · 보스 %d\n• 좌클릭: 구획 진입 / 우클릭: 구획 상세·보상 보기" % [
+				str(stpl.get("name", sid)), str(stpl.get("theme", "")), danger_t,
+				exp_pct, rem_camps, rem_minis, rem_boss,
+			]
+
+		vb.add_child(l1)
+		vb.add_child(l2)
+		vb.add_child(l3)
+		overmap_nodes_layer.add_child(card)
+
+		var sid_cap: String = sid
+		var inspect_cb: Callable = func() -> void: _show_sector_detail_popup(sid_cap)
+		var click_cb: Callable = func() -> void: _on_overmap_sector_pressed(sid_cap)
+		GlobalData.bind_inspect_interaction(card, inspect_cb, click_cb)
+		_overmap_node_views[sid] = {"node": card, "norm_pos": stpl.get("map_pos", Vector2(0.5, 0.5)), "is_hub": false}
+
+	_overmap_node_views["_edges"] = drawn_edges
+	_layout_overmap_elements()
+
+
+func _layout_overmap_elements() -> void:
+	if _mode != ExploreMode.SECTOR_OVERMAP or sector_overmap_layer == null or not sector_overmap_layer.visible:
+		return
+	var area: Vector2 = sector_overmap_layer.size
+	if area.x < 100.0 or area.y < 100.0:
+		return
+
+	var card_w: float = clampf(area.x * 0.132, 134.0, 176.0)
+	var card_h: float = clampf(area.y * 0.18, 66.0, 92.0)
+	var hub_w: float = clampf(area.x * 0.095, 96.0, 126.0)
+	var hub_h: float = clampf(area.y * 0.22, 74.0, 102.0)
+	var pad_x: float = card_w * 0.5 + 12.0
+	var pad_y: float = card_h * 0.5 + 10.0
+
+	var centers: Dictionary = {}
+	for k in _overmap_node_views:
+		if str(k) == "_edges":
+			continue
+		var v: Dictionary = _overmap_node_views[k]
+		var ctrl: Control = v.get("node", null)
+		if ctrl == null or not is_instance_valid(ctrl):
+			continue
+		var is_hub: bool = bool(v.get("is_hub", false))
+		var np: Vector2 = v.get("norm_pos", Vector2(0.5, 0.5))
+		var sz: Vector2 = Vector2(hub_w, hub_h) if is_hub else Vector2(card_w, card_h)
+		ctrl.size = sz
+		var cx: float = clampf(area.x * np.x, (hub_w * 0.5 + 8.0) if is_hub else pad_x, area.x - ((hub_w * 0.5 + 8.0) if is_hub else pad_x))
+		var cy: float = clampf(area.y * np.y, pad_y, area.y - pad_y)
+		ctrl.position = Vector2(cx, cy) - sz * 0.5
+		centers[str(k)] = Vector2(cx, cy)
+
+	var edges_dict: Dictionary = _overmap_node_views.get("_edges", {})
+	for ek in edges_dict:
+		var ed: Dictionary = edges_dict[ek]
+		var ln: Line2D = ed.get("line", null)
+		if ln == null or not is_instance_valid(ln):
+			continue
+		var from_k: String = str(ed.get("from", ""))
+		var to_k: String = str(ed.get("to", ""))
+		if centers.has(from_k) and centers.has(to_k):
+			ln.points = PackedVector2Array([centers[from_k], centers[to_k]])
+
+
+func _on_overmap_sector_pressed(sector_id: String) -> void:
+	if _awaiting_modal or bag_overlay.visible:
+		return
+	var rt: Dictionary = GlobalData.get_world_sector_runtime(sector_id)
+	if str(rt.get("status", "HIDDEN")) != "UNLOCKED":
+		var tpl: Dictionary = DataManager.get_world_sector(sector_id, GlobalData.game_mode)
+		var req_names: PackedStringArray = []
+		for rid in tpl.get("unlock_requires_any", []):
+			var rtpl: Dictionary = DataManager.get_world_sector(str(rid), GlobalData.game_mode)
+			req_names.append(str(rtpl.get("name", rid)))
+		_set_status("🌫 안개에 가려진 구획입니다. [%s] 중 1곳 이상을 점령하면 개방됩니다." % ", ".join(req_names))
+		return
+	if bool(rt.get("conquered", false)):
+		_open_conquered_sector_action_modal(sector_id)
+		return
+	_enter_world_sector(sector_id, false)
+
+
+func _open_conquered_sector_action_modal(sector_id: String) -> void:
+	var tpl: Dictionary = DataManager.get_world_sector(sector_id, GlobalData.game_mode)
+	var rt: Dictionary = GlobalData.get_world_sector_runtime(sector_id)
+	var sec_name: String = str(tpl.get("name", sector_id))
+	var assigned_p: int = int(rt.get("assigned_party_index", -1))
+	var inc_s: String = _format_compact_income((tpl.get("conquest_rewards", {}) as Dictionary).get("daily_income", {}))
+	var status_line: String = (
+		"현재 주둔 부대: 🛡 %d군 (일일 보급 ×1.5 · 순찰 EXP 획득 중)" % (assigned_p + 1)
+		if assigned_p >= 0
+		else "현재 주둔 부대: 없음 (예비 파티 파견 시 일일 보급 ×1.5 + 일일 순찰 EXP + 방어전 정찰 약화)"
+	)
+	var body: String = (
+		"★ 이미 점령을 완료한 구획 [%s]입니다.\n\n"
+		+ "• 기본 일일 보급: %s\n"
+		+ "• %s\n\n"
+		+ "잔당 파밍을 위해 세부 구획에 재진입하거나, 예비 파티(2·3군)를 주둔 파견할 수 있습니다."
+	) % [sec_name, inc_s if not inc_s.is_empty() else "없음", status_line]
+
+	var choices: Array[Dictionary] = [
+		{"label": "⚔ 세부 구획 재진입 (잔당 소탕 · 파밍)", "action": func() -> void: _close_modal(); _enter_world_sector(sector_id, false)},
+	]
+	if assigned_p >= 0:
+		choices.append({
+			"label": "↩ %d군 파견 해제" % (assigned_p + 1),
+			"action": func() -> void:
+				_close_modal()
+				if GlobalData.unassign_party_from_sector(sector_id):
+					_set_status("↩ [%s]의 %d군 파견을 해제했습니다." % [sec_name, assigned_p + 1])
+					_refresh_all_ui()
+		})
+	for pidx in range(GlobalData.MAX_PARTY_PRESETS):
+		if pidx == GlobalData.selected_party_index or pidx == assigned_p:
+			continue
+		var p_slots: Array[Dictionary] = GlobalData.get_preset_slots_list(pidx)
+		var prev_sid: String = GlobalData.get_party_assigned_sector_id(pidx)
+		var move_tag: String = " [이동]" if not prev_sid.is_empty() else ""
+		var cap_p: int = pidx
+		choices.append({
+			"label": "🛡 %d군 파견 배정 (%d명%s)" % [pidx + 1, p_slots.size(), move_tag],
+			"action": func() -> void:
+				_close_modal()
+				var res: Dictionary = GlobalData.assign_party_to_sector(sector_id, cap_p)
+				if bool(res.get("ok", false)):
+					if SoundManager != null:
+						SoundManager.play_sfx("buff")
+					_set_status("🛡 [%s]에 %d군(%d명) 파견 완료! 내일부터 점령 보급 ×1.5 & 일일 순찰 EXP 적용" % [sec_name, cap_p + 1, int(res.get("hero_count", 0))])
+					_refresh_all_ui()
+				else:
+					_set_status("⚠ 파견 불가: %s" % str(res.get("reason", "")))
+		})
+	choices.append({"label": "구획 상세 정보 보기", "action": func() -> void: _close_modal(); _show_sector_detail_popup(sector_id)})
+	choices.append({"label": "닫기", "action": _close_modal})
+	_show_choice_modal("★ 점령 구획 관리 — %s" % sec_name, body, choices)
+
+
+func _show_sector_detail_popup(sector_id: String) -> void:
+	var tpl: Dictionary = DataManager.get_world_sector(sector_id, GlobalData.game_mode)
+	var rt: Dictionary = GlobalData.get_world_sector_runtime(sector_id)
+	if tpl.is_empty():
+		return
+	var status_s: String = str(rt.get("status", "HIDDEN"))
+	var is_unlocked: bool = (status_s == "UNLOCKED")
+	var elem_names: PackedStringArray = []
+	for de in tpl.get("dominant_elements", []):
+		elem_names.append(DataManager.get_element_badge_text(str(de)))
+	var plc: Dictionary = tpl.get("placement", {})
+	var obj: Dictionary = tpl.get("objectives", {})
+	var rew: Dictionary = tpl.get("conquest_rewards", {})
+	var lines: PackedStringArray = []
+	if not is_unlocked:
+		lines.append("[b][color=#9db2ce]🌫 안개에 가려진 미개방 구획[/color][/b]")
+		lines.append("• 테마: %s  |  위험도: ★%d" % [str(tpl.get("theme", "")), int(tpl.get("danger_tier", 1))])
+		var req_names: PackedStringArray = []
+		for rid in tpl.get("unlock_requires_any", []):
+			var rtpl: Dictionary = DataManager.get_world_sector(str(rid), GlobalData.game_mode)
+			req_names.append(str(rtpl.get("name", rid)))
+		lines.append("• 개방 조건: [%s] 중 1곳 이상 점령 완료" % ", ".join(req_names))
+		GlobalData.show_detail_popup("??? (미개방 구획)", str(tpl.get("theme", "")), "\n".join(lines), Color(0.45, 0.50, 0.62), "안개")
+		return
+
+	lines.append(str(tpl.get("description", "")))
+	lines.append("")
+	lines.append("[b][color=#f6d87a]■ 구획 개요 · 진행 현황[/color][/b]")
+	lines.append("• 주 속성: %s  |  위험도: ★%d (난이도 보정 +%d%%)" % [", ".join(elem_names), int(tpl.get("danger_tier", 1)), roundi(float(tpl.get("difficulty_bonus", 0.0)) * 100.0)])
+	var env_d: Dictionary = tpl.get("environment_gimmick", {}) if typeof(tpl.get("environment_gimmick", {})) == TYPE_DICTIONARY else {}
+	if not env_d.is_empty() and str(env_d.get("id", "NONE")) != "NONE":
+		lines.append("• [color=#7cd4ff]환경 기믹 [%s][/color]: %s" % [str(env_d.get("name", "")), str(env_d.get("summary", ""))])
+	var drop_eq_ids: Array = tpl.get("drop_equipment_ids", [])
+	if not drop_eq_ids.is_empty():
+		var eq_names: PackedStringArray = []
+		for eq_id in drop_eq_ids:
+			var etpl: Dictionary = DataManager.get_equipment(str(eq_id))
+			if not etpl.is_empty():
+				eq_names.append("[%s]%s" % [DataManager.normalize_rarity(etpl.get("rarity", "N")), str(etpl.get("name", eq_id))])
+		if not eq_names.is_empty():
+			lines.append("• [color=#ffd870]구획 고유 드랍 풀[/color]: %s" % ", ".join(eq_names))
+	lines.append("• 탐사율: %d%%  |  점령 상태: %s" % [roundi(float(rt.get("explored_ratio", 0.0)) * 100.0), "★ 점령 완료" if bool(rt.get("conquered", false)) else "탐사 중"])
+	lines.append("• 대형 야영지(%d웨이브): %d / %d 격파%s" % [int(plc.get("large_camp_waves", 3)), int(rt.get("cleared_large_camps", 0)), int(rt.get("total_large_camps", 0)), " [점령 필수]" if bool(obj.get("require_large_camps", false)) else ""])
+	lines.append("• 미니 던전(중간보스): %d / %d 클리어%s" % [int(rt.get("cleared_mini_dungeons", 0)), int(rt.get("total_mini_dungeons", 0)), " [점령 필수]" if bool(obj.get("require_mini_dungeons", false)) else ""])
+	if bool(rt.get("has_sector_boss", false)):
+		lines.append("• 구획 진보스(BOSS): %s%s" % ["격파 완료" if bool(rt.get("boss_defeated", false)) else "미격파", " [점령 필수]" if bool(obj.get("require_sector_boss", false)) else ""])
+	var assigned_p: int = int(rt.get("assigned_party_index", -1))
+	lines.append("• 주둔/파견 부대: %s" % ("🛡 %d군 주둔 중 (일일 보급 ×1.5 · 순찰 EXP)" % (assigned_p + 1) if assigned_p >= 0 else ("미배정 (좌클릭으로 예비 파티 파견 가능)" if bool(rt.get("conquered", false)) else "점령 완료 후 예비 파티 파견 개방")))
+
+	lines.append("")
+	lines.append("[b][color=#7ee0a8]■ 구획 점령 영구 보상[/color][/b]")
+	var inc_s: String = _format_compact_income(rew.get("daily_income", {}))
+	if not inc_s.is_empty():
+		lines.append("• 매일 아침 영구 자원 보급: %s" % inc_s)
+	if int(rew.get("max_deploy_cost_bonus", 0)) > 0:
+		lines.append("• 최대 지휘 코스트 영구 +%d" % int(rew.get("max_deploy_cost_bonus", 0)))
+	if int(rew.get("defense_weaken_stacks", 0)) > 0:
+		lines.append("• 다음 방어전 적 약화 스택 +%d" % int(rew.get("defense_weaken_stacks", 0)))
+	if bool(rew.get("offer_relic", true)):
+		lines.append("• 🏺 구획 점령 유물 드래프트 (3택1)")
+
+	GlobalData.show_detail_popup(
+		str(tpl.get("name", sector_id)),
+		"%s  |  위험 ★%d" % [str(tpl.get("theme", "")), int(tpl.get("danger_tier", 1))],
+		"\n".join(lines),
+		Color(0.38, 0.94, 0.62) if bool(rt.get("conquered", false)) else AssetManager.COL_BORDER_GOLD,
+		"구획"
+	)
+
+
+func _format_compact_income(inc: Dictionary) -> String:
+	var labels := {"gold": "골드", "materials": "자재", "wood": "목재", "stone": "석재", "food": "식량", "fine_food": "고급식량"}
+	var parts: PackedStringArray = []
+	for k in inc:
+		var v: int = int(inc[k])
+		if v > 0:
+			parts.append("%s+%d" % [str(labels.get(str(k), str(k))), v])
+	return " · ".join(parts)
+
+
+func _get_active_theme_elements(prefer_mini: bool = false) -> Array[String]:
+	var elems: Array[String] = []
+	if prefer_mini and not _active_mini_dungeon.is_empty():
+		for pe in _active_mini_dungeon.get("preferred_elements", []):
+			var s: String = str(pe).strip_edges().to_upper()
+			if not s.is_empty() and not elems.has(s):
+				elems.append(s)
+	if not _active_sector_tpl.is_empty():
+		for de in _active_sector_tpl.get("dominant_elements", []):
+			var s2: String = str(de).strip_edges().to_upper()
+			if not s2.is_empty() and not elems.has(s2):
+				elems.append(s2)
+	if elems.is_empty():
+		for ue in GlobalData.upcoming_defense_elements:
+			elems.append(str(ue))
+	return elems
+
+
+func _get_active_sector_drop_pool() -> Array:
+	if not _active_sector_tpl.is_empty():
+		var sec_d: Array = _active_sector_tpl.get("drop_equipment_ids", [])
+		if not sec_d.is_empty():
+			return sec_d
+	return _active_field_dungeon.get("drop_equipment_ids", [])
+
+
+func _pick_enemy_for_tier(tier_req: String, preferred_elems: Array[String]) -> Dictionary:
+	var season_key: String = TimeManager.get_season_key()
+	var cal_mult: float = GlobalData.get_calendar_difficulty_mult()
+	var prefer_rebel: bool = GlobalData.is_rebellion_humanoid_preferred()
+	var pool: Array[Dictionary] = DataManager.get_enemies_for_context(season_key, tier_req, preferred_elems, prefer_rebel, cal_mult)
+	if pool.is_empty():
+		pool = DataManager.get_enemies_for_context(season_key, tier_req, [], prefer_rebel, cal_mult)
+	if pool.is_empty() and tier_req == "MINIBOSS":
+		pool = DataManager.get_enemies_for_context(season_key, "ELITE", preferred_elems, prefer_rebel, cal_mult)
+	if pool.is_empty():
+		pool = DataManager.get_enemies_for_context(season_key, "", [], prefer_rebel, cal_mult)
+	if pool.is_empty():
+		return {}
+	return DataManager.pick_weighted_enemy(pool, cal_mult)
+
+
+func _build_theme_boss_context(is_mini_dungeon: bool) -> Dictionary:
+	var elems: Array[String] = _get_active_theme_elements(is_mini_dungeon)
+	var tier_req: String = "MINIBOSS" if is_mini_dungeon else "BOSS"
+	var boss_tpl: Dictionary = _pick_enemy_for_tier(tier_req, elems)
+	var n1: Dictionary = _pick_enemy_for_tier("NORMAL", elems)
+	var n2: Dictionary = _pick_enemy_for_tier("NORMAL", elems)
+	var e1: Dictionary = _pick_enemy_for_tier("ELITE", elems)
+	var enemies_arr: Array = []
+	if not n1.is_empty():
+		enemies_arr.append({"enemy_id": str(n1.get("id", "")), "rank": 0, "row": 0})
+	if not n2.is_empty():
+		enemies_arr.append({"enemy_id": str(n2.get("id", "")), "rank": 0, "row": 2})
+	if not is_mini_dungeon and not e1.is_empty() and GlobalData.get_calendar_difficulty_mult() > 1.15:
+		enemies_arr.append({"enemy_id": str(e1.get("id", "")), "rank": 1, "row": 1})
+	if not boss_tpl.is_empty():
+		enemies_arr.append({"enemy_id": str(boss_tpl.get("id", "")), "rank": 2, "row": 1})
+	var enc_title: String = ("%s · 중간보스전" % str(_active_mini_dungeon.get("name", "미니 던전"))) if is_mini_dungeon else ("%s · 구획 보스전" % str(_active_sector_tpl.get("name", "핵심 구획")))
+	return {
+		"encounter_name": enc_title,
+		"safe_pos": _player_pos,
+		"waves": [
+			{
+				"label": "중간보스 방" if is_mini_dungeon else "구획 핵심 보스전",
+				"enemies": enemies_arr,
+				"is_boss": true,
+				"encounter_type": "MINIBOSS" if is_mini_dungeon else "NORMAL",
+			}
+		],
+	}
+
+
+func _build_large_camp_waves_context(pos: Vector2i, tile: Dictionary) -> Dictionary:
+	var sec_plc: Dictionary = _active_sector_tpl.get("placement", {}) if not _active_sector_tpl.is_empty() else {}
+	var wave_count: int = clampi(int(tile.get("camp_waves", sec_plc.get("large_camp_waves", 3))), 2, 5)
+	var elems: Array[String] = _get_active_theme_elements(false)
+	var custom_tpls: Array = _active_sector_tpl.get("large_camp_wave_templates", []) if not _active_sector_tpl.is_empty() else []
+	var waves: Array = []
+	var final_miniboss_name: String = "야영지 지휘관(중간보스)"
+	var final_miniboss_elem: String = elems[0] if not elems.is_empty() else "FIRE"
+
+	if not custom_tpls.is_empty():
+		waves = custom_tpls.duplicate(true)
+	else:
+		# 1웨이브: 외곽 보초대 (일반 다수 3~4기)
+		var w1_enemies: Array = []
+		var w1_slots: Array = [[0, 0], [0, 2], [1, 1], [2, 1]]
+		var w1_cnt: int = 3 if GlobalData.get_calendar_difficulty_mult() <= 1.15 else 4
+		for i in range(w1_cnt):
+			var nt: Dictionary = _pick_enemy_for_tier("NORMAL", elems)
+			if not nt.is_empty():
+				w1_enemies.append({"enemy_id": str(nt.get("id", "")), "rank": w1_slots[i][0], "row": w1_slots[i][1]})
+		waves.append({
+			"label": "1웨이브: 외곽 보초대",
+			"enemies": w1_enemies,
+			"is_elite": false,
+			"is_boss": false,
+			"stat_mult": 0.95,
+			"reward_mult": 0.9,
+		})
+
+		# 중간 웨이브(2웨이브 ~ wave_count-1): 정예 혼성 증원군
+		for mid_idx in range(1, wave_count - 1):
+			var wm_enemies: Array = []
+			var m_n1: Dictionary = _pick_enemy_for_tier("NORMAL", elems)
+			var m_n2: Dictionary = _pick_enemy_for_tier("NORMAL", elems)
+			var m_e1: Dictionary = _pick_enemy_for_tier("ELITE", elems)
+			if not m_n1.is_empty():
+				wm_enemies.append({"enemy_id": str(m_n1.get("id", "")), "rank": 0, "row": 0})
+			if not m_n2.is_empty():
+				wm_enemies.append({"enemy_id": str(m_n2.get("id", "")), "rank": 0, "row": 2})
+			if not m_e1.is_empty():
+				wm_enemies.append({"enemy_id": str(m_e1.get("id", "")), "rank": 2, "row": 1})
+			if mid_idx >= 2:
+				var m_e2: Dictionary = _pick_enemy_for_tier("ELITE", elems)
+				if not m_e2.is_empty():
+					wm_enemies.append({"enemy_id": str(m_e2.get("id", "")), "rank": 1, "row": 1})
+			waves.append({
+				"label": "%d웨이브: %s" % [mid_idx + 1, "정예 혼성 증원군" if mid_idx == 1 else "내곽 돌격 정예대"],
+				"enemies": wm_enemies,
+				"is_elite": true,
+				"is_boss": false,
+				"stat_mult": 1.0 + 0.05 * float(mid_idx - 1),
+				"reward_mult": 1.1,
+			})
+
+		# 최종 웨이브: 호위 + MINIBOSS
+		var wf_enemies: Array = []
+		var f_n1: Dictionary = _pick_enemy_for_tier("NORMAL", elems)
+		var f_e1: Dictionary = _pick_enemy_for_tier("ELITE", elems)
+		var f_mb: Dictionary = _pick_enemy_for_tier("MINIBOSS", elems)
+		if not f_n1.is_empty():
+			wf_enemies.append({"enemy_id": str(f_n1.get("id", "")), "rank": 0, "row": 0})
+		if not f_e1.is_empty():
+			wf_enemies.append({"enemy_id": str(f_e1.get("id", "")), "rank": 0, "row": 2})
+		if not f_mb.is_empty():
+			wf_enemies.append({"enemy_id": str(f_mb.get("id", "")), "rank": 2, "row": 1})
+			final_miniboss_name = str(f_mb.get("name", final_miniboss_name))
+			final_miniboss_elem = str(f_mb.get("element", final_miniboss_elem))
+		waves.append({
+			"label": "%d웨이브: 지휘관 본진 (중간보스)" % wave_count,
+			"enemies": wf_enemies,
+			"is_boss": true,
+			"encounter_type": "MINIBOSS",
+			"stat_mult": 1.05,
+			"reward_mult": 1.35,
+		})
+
+	return {
+		"encounter_name": "%s · 대형 야영지" % str(_active_sector_tpl.get("name", "외곽 구획")),
+		"safe_pos": _player_pos,
+		"camp_pos": pos,
+		"waves": waves,
+		"preview_miniboss_name": final_miniboss_name,
+		"preview_miniboss_elem": final_miniboss_elem,
+		"preview_wave_count": waves.size(),
+	}
+
+
+func _open_large_camp_scout_modal(pos: Vector2i, tile: Dictionary) -> void:
+	var camp_ctx: Dictionary = _build_large_camp_waves_context(pos, tile)
+	var w_cnt: int = int(camp_ctx.get("preview_wave_count", 3))
+	var mb_name: String = str(camp_ctx.get("preview_miniboss_name", "야영지 중간보스"))
+	var mb_elem: String = DataManager.get_element_badge_text(str(camp_ctx.get("preview_miniboss_elem", "FIRE")))
+	var elems: Array[String] = _get_active_theme_elements(false)
+	var elem_txts: PackedStringArray = []
+	for e in elems:
+		elem_txts.append(DataManager.get_element_badge_text(e))
+	var eff_text: String = GlobalData.format_effective_difficulty_text()
+	var tier_info: Dictionary = get_threat_tier_info()
+	var cur_stacks: int = GlobalData.outpost_weakened_stacks
+	var next_stacks: int = mini(6, cur_stacks + 2)
+	var lines: PackedStringArray = [
+		"■ 대형 야영지 정찰 보고 (%d웨이브 연속전투)" % w_cnt,
+		"• 총 웨이브 구성: %d웨이브 (외곽 보초대 → 정예 혼성 → 호위 + 중간보스)" % w_cnt,
+		"• 주 속성: [%s]" % (", ".join(elem_txts) if not elem_txts.is_empty() else "혼합"),
+		"• 최종 웨이브 중간보스: ◆ %s (%s)" % [mb_name, mb_elem],
+		"• 위험 배율: %s  ×  위협도 ×%.2f %s" % [eff_text, float(tier_info.get("enemy_mult", 1.0)), str(tier_info.get("tag", ""))],
+		"",
+		"■ 완주 보상 & 전략 효과",
+		"• 고액 골드·자재·고급 식량 + 확정 고등급 장비 + 🏺 유물 드래프트 (3택1)",
+		"• 방어전 약화 보너스: 스택 %d → %d (+2 누적)" % [cur_stacks, next_stacks],
+		"• 웨이브 중간에 [현장 정비] 또는 [전술 철수(누적 전리품 60% 확보 · 야영지 미클리어)] 가능",
+	]
+	_show_choice_modal(
+		"⚔ 대형 야영지 공략 정찰 (%d웨이브)" % w_cnt,
+		"\n".join(lines),
+		[
+			{"label": "⚔ 공략 시작 (%d웨이브 연속전투)" % w_cnt, "action": _on_large_camp_confirm_attack.bind(pos, camp_ctx)},
+			{"label": "🎒 가방 정비 (포션/회복 후 재진입)", "action": _on_scout_open_bag},
+			{"label": "↩ 우회 / 물러서기", "action": _close_modal},
+		]
+	)
+
+
+func _on_large_camp_confirm_attack(pos: Vector2i, camp_ctx: Dictionary) -> void:
+	_close_modal()
+	_pending_combat_context = "LARGE_CAMP"
+	_pending_combat_target_pos = pos
+	_launch_offense_combat(false, true, "NORMAL", camp_ctx)
+
+
+func _on_large_camp_reward_confirmed(should_relic: bool, conquest_info: Dictionary) -> void:
+	_close_modal()
+	if should_relic:
+		GlobalData.offer_relic_draft("large_camp", 3, {}, func(_picked: Dictionary) -> void:
+			if bool(conquest_info.get("conquered_now", false)):
+				_show_sector_conquest_celebration(conquest_info)
+		)
+		return
+	if bool(conquest_info.get("conquered_now", false)):
+		_show_sector_conquest_celebration(conquest_info)
+
+
+func _on_mini_dungeon_clear_confirmed(should_relic: bool, conquest_info: Dictionary, open_bag_after: bool) -> void:
+	_close_modal()
+	var after_cb: Callable = func() -> void:
+		if bool(conquest_info.get("conquered_now", false)):
+			_show_sector_conquest_celebration(conquest_info)
+		elif open_bag_after:
+			_open_bag_overlay()
+	if should_relic:
+		GlobalData.offer_relic_draft("mini_dungeon", 3, {}, func(_picked: Dictionary) -> void:
+			after_cb.call()
+		)
+	else:
+		after_cb.call()
+
+
+func _try_conquer_active_sector() -> Dictionary:
+	if _active_sector_id.is_empty():
+		return {"conquered_now": false}
+	return GlobalData.try_conquer_world_sector(_active_sector_id)
+
+
+func _show_sector_conquest_celebration(conquest_info: Dictionary) -> void:
+	if not bool(conquest_info.get("conquered_now", false)):
+		return
+	var sec_name: String = str(conquest_info.get("sector_name", _active_sector_id))
+	var inc_txt: String = _format_compact_income(conquest_info.get("daily_income", {}))
+	var cost_b: int = int(conquest_info.get("max_deploy_cost_bonus", 0))
+	var weak_b: int = int(conquest_info.get("defense_weaken_stacks", 0))
+	var unl_names: Array = conquest_info.get("newly_unlocked_names", [])
+	var lines: PackedStringArray = [
+		"★ [%s] 구획의 핵심 목표를 모두 완수해 완전히 점령했습니다!" % sec_name,
+		"",
+		"■ 영구 점령 보상",
+	]
+	if not inc_txt.is_empty():
+		lines.append("• 매일 아침 영구 보급 + 즉시 1회 지급: %s" % inc_txt)
+	if cost_b > 0:
+		lines.append("• 원정대 최대 지휘 코스트 영구 +%d (현재 상한: %d)" % [cost_b, GlobalData.get_max_deploy_cost()])
+	if weak_b > 0:
+		lines.append("• 다음 방어전 적 약화 스택 +%d (현재 누적: %d)" % [weak_b, GlobalData.outpost_weakened_stacks])
+	if not unl_names.is_empty():
+		lines.append("")
+		lines.append("🔓 인접 신규 구획 개방: %s" % ", ".join(unl_names))
+	var offer_rel: bool = bool(conquest_info.get("offer_relic", false))
+	if offer_rel:
+		lines.append("")
+		lines.append("🏺 확인 시 구획 점령 특전 [유물 드래프트 (3택1)]가 열립니다!")
+	_refresh_all_ui()
+	_show_choice_modal(
+		"★ 구획 점령 완료! [%s]" % sec_name,
+		"\n".join(lines),
+		[
+			{"label": "점령 보상 수령" + (" · 유물 선택" if offer_rel else ""), "action": _on_sector_conquest_modal_confirmed.bind(offer_rel)},
+		]
+	)
+
+
+func _on_sector_conquest_modal_confirmed(offer_relic: bool) -> void:
+	_close_modal()
+	if offer_relic:
+		GlobalData.offer_relic_draft("sector_clear", 3, {}, func(_picked: Dictionary) -> void:
+			_refresh_all_ui()
+		)
 
 
 class FieldMinimapCanvas extends Control:

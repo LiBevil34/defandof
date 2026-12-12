@@ -46,6 +46,17 @@ const STORY_OVERLAY_SCRIPT := preload("res://scripts/ui/StoryPlayerOverlay.gd")
 var _in_offense_combat: bool = false
 var _is_game_over: bool = false
 var _help_button: Button = null
+var _settings_button: Button = null
+var _settings_overlay: ColorRect = null
+var _ig_master_slider: HSlider = null
+var _ig_master_val_lbl: Label = null
+var _ig_bgm_slider: HSlider = null
+var _ig_bgm_val_lbl: Label = null
+var _ig_sfx_slider: HSlider = null
+var _ig_sfx_val_lbl: Label = null
+var _ig_proc_sfx_check: CheckButton = null
+var _ig_shake_check: CheckButton = null
+var _ig_settings_status_lbl: Label = null
 var _help_overlay: ColorRect = null
 var _story_overlay: ColorRect = null
 var _story_queue: Array[String] = []
@@ -104,6 +115,8 @@ func _ready() -> void:
 		GlobalData.register_blocking_overlay(_story_overlay)
 	if _help_overlay != null:
 		GlobalData.register_blocking_overlay(_help_overlay)
+	if _settings_overlay != null:
+		GlobalData.register_blocking_overlay(_settings_overlay)
 	if _roguelike_result_overlay != null:
 		GlobalData.register_blocking_overlay(_roguelike_result_overlay)
 
@@ -181,7 +194,10 @@ func _on_dungeon_combat_requested(is_boss: bool, atk_bonus: int, hp_bonus: int, 
 	_in_offense_combat = true
 	_sync_all_views()
 	_update_phase_bgm()
-	offense_scene.start_battle(is_boss, atk_bonus, hp_bonus, is_elite, encounter_type)
+	var battle_ctx: Dictionary = {}
+	if dungeon_map_scene != null and dungeon_map_scene.has_method("consume_pending_battle_context"):
+		battle_ctx = dungeon_map_scene.call("consume_pending_battle_context")
+	offense_scene.start_battle(is_boss, atk_bonus, hp_bonus, is_elite, encounter_type, -1.0, battle_ctx)
 
 
 func _on_offense_retreat_requested() -> void:
@@ -437,6 +453,8 @@ func _run_daily_settlement() -> void:
 			note_lines.append("🔧 성벽 자동 보수 연구: 성벽 내구도 +%d 수리 (%d/%d)" % [auto_repair_amt, GlobalData.wall_hp, GlobalData.wall_max_hp])
 
 		var res_prog: Dictionary = GlobalData.advance_active_research_day()
+		if not GlobalData.last_sector_dispatch_summary.is_empty():
+			note_lines.append(GlobalData.last_sector_dispatch_summary)
 		if not res_prog.is_empty():
 			if bool(res_prog.get("completed", false)):
 				var res_max_lv: int = int(res_prog.get("max_level", 1))
@@ -535,7 +553,7 @@ func _on_settlement_next_day_pressed() -> void:
 
 	if GlobalData.current_phase == GlobalData.GamePhase.SETTLEMENT:
 		TimeManager.advance_phase()
-		SaveManager.save_current_run()
+		SaveManager.autosave_current_run()
 
 
 func _on_save_pressed() -> void:
@@ -560,6 +578,8 @@ func _trigger_game_over(reason: String) -> void:
 		_trigger_roguelike_run_end("DEFEAT", reason)
 		return
 	_is_game_over = true
+	if AccountManager != null:
+		AccountManager.record_run_chronicle(GlobalData.build_run_chronicle_snapshot("DEFEAT", "-", reason))
 	game_over_reason_label.text = reason
 	game_over_record_label.text = "생존 기록: %d년차 %s %d일 (총 %d일차)" % [
 		TimeManager.current_year,
@@ -634,7 +654,10 @@ func _trigger_victory_ending() -> void:
 	var end_meta: Dictionary = GlobalData.claim_scenario_ending_meta_reward(str(rank_info.get("rank", "C")))
 	var meta_reward_line: String = ""
 	if bool(end_meta.get("granted", false)):
+		if AccountManager != null:
+			AccountManager.record_run_chronicle(GlobalData.build_run_chronicle_snapshot("VICTORY", str(rank_info.get("rank", "C")), "3년차 시나리오 최종 결전 승리"))
 		SaveManager.save_current_run()
+		SaveManager.autosave_current_run()
 		meta_reward_line = "\n\n★ [계정 메타 보상 지급!]\n• 3년차 캠페인 승리 보상: 💎 소환석 +%d (기본 +%d · %s랭크 +%d)  |  🧩 영웅 조각 +%d\n• 계정 보유: 💎 %d  |  🧩 %d" % [
 			int(end_meta.get("currency", 0)),
 			int(end_meta.get("base_currency", 0)),
@@ -994,15 +1017,26 @@ func _setup_help_and_story_overlays() -> void:
 	if btn_parent != null:
 		_help_button = Button.new()
 		_help_button.text = "도움말"
-		_help_button.custom_minimum_size = Vector2(76, 32)
-		_help_button.tooltip_text = "영지 운영 · 5일 주기 · 직군/기질/던전 핵심 가이드를 봅니다."
+		_help_button.custom_minimum_size = Vector2(72, 32)
+		_help_button.tooltip_text = "영지 운영 · 전직 · 기질 · 속성 · 유물 · 거대 지도 통합 가이드를 봅니다."
 		AssetManager.style_cta_button(_help_button, "azure", 6)
 		_help_button.pressed.connect(_on_help_button_pressed)
 		btn_parent.add_child(_help_button)
 		btn_parent.move_child(_help_button, save_button.get_index())
 
+		_settings_button = Button.new()
+		_settings_button.text = "설정"
+		_settings_button.custom_minimum_size = Vector2(58, 32)
+		_settings_button.tooltip_text = "오디오 볼륨 · 임시 신스음 · 카메라 쉐이크 설정을 조정합니다."
+		AssetManager.style_cta_button(_settings_button, "slate", 6)
+		_settings_button.pressed.connect(_on_ingame_settings_pressed)
+		btn_parent.add_child(_settings_button)
+		btn_parent.move_child(_settings_button, save_button.get_index())
+
 	_help_overlay = HELP_OVERLAY_SCRIPT.new()
 	add_child(_help_overlay)
+
+	_build_ingame_settings_overlay()
 
 	_story_overlay = STORY_OVERLAY_SCRIPT.new()
 	_story_overlay.story_finished.connect(_on_story_finished)
@@ -1010,8 +1044,184 @@ func _setup_help_and_story_overlays() -> void:
 
 
 func _on_help_button_pressed() -> void:
+	if SoundManager != null:
+		SoundManager.play_sfx("ui_click")
 	if _help_overlay != null:
 		_help_overlay.visible = true
+
+
+func _build_ingame_settings_overlay() -> void:
+	if _settings_overlay != null:
+		return
+	_settings_overlay = ColorRect.new()
+	_settings_overlay.name = "InGameSettingsOverlay"
+	_settings_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_settings_overlay.color = Color(0.02, 0.03, 0.06, 0.80)
+	_settings_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_settings_overlay.visible = false
+	_settings_overlay.z_index = 88
+	_settings_overlay.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_settings_overlay.visible = false
+			get_viewport().set_input_as_handled()
+	)
+	add_child(_settings_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_settings_overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(520, 0)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.98), AssetManager.COL_BORDER_GOLD, 12, 2, 0)
+	)
+	center.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	panel.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 12)
+	margin.add_child(vbox)
+
+	var title := Label.new()
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	title.modulate = AssetManager.COL_TEXT_GOLD
+	title.text = "⚙ 오디오 · 연출 설정"
+	vbox.add_child(title)
+	vbox.add_child(HSeparator.new())
+
+	var make_slider_row := func(lbl_text: String) -> Dictionary:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var l := Label.new()
+		l.custom_minimum_size = Vector2(104, 0)
+		l.text = lbl_text
+		row.add_child(l)
+		var sl := HSlider.new()
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sl.min_value = 0.0
+		sl.max_value = 1.0
+		sl.step = 0.05
+		row.add_child(sl)
+		var vl := Label.new()
+		vl.custom_minimum_size = Vector2(46, 0)
+		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(vl)
+		sl.value_changed.connect(func(v: float) -> void: vl.text = "%d%%" % roundi(v * 100.0))
+		vbox.add_child(row)
+		return {"slider": sl, "label": vl}
+
+	var m_row: Dictionary = make_slider_row.call("전체 볼륨")
+	_ig_master_slider = m_row["slider"]
+	_ig_master_val_lbl = m_row["label"]
+	var b_row: Dictionary = make_slider_row.call("BGM 볼륨")
+	_ig_bgm_slider = b_row["slider"]
+	_ig_bgm_val_lbl = b_row["label"]
+	var s_row: Dictionary = make_slider_row.call("효과음 볼륨")
+	_ig_sfx_slider = s_row["slider"]
+	_ig_sfx_val_lbl = s_row["label"]
+
+	_ig_proc_sfx_check = CheckButton.new()
+	_ig_proc_sfx_check.text = "임시 신스 효과음 폴백 사용 (외부 오디오 없을 때)"
+	vbox.add_child(_ig_proc_sfx_check)
+
+	_ig_shake_check = CheckButton.new()
+	_ig_shake_check.text = "전투 타격감 카메라 쉐이크 연출"
+	vbox.add_child(_ig_shake_check)
+
+	_ig_settings_status_lbl = Label.new()
+	_ig_settings_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ig_settings_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ig_settings_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ig_settings_status_lbl.add_theme_font_size_override("font_size", 12)
+	_ig_settings_status_lbl.modulate = Color(0.58, 0.94, 0.72)
+	vbox.add_child(_ig_settings_status_lbl)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 10)
+	vbox.add_child(btn_row)
+
+	var test_btn := Button.new()
+	test_btn.custom_minimum_size = Vector2(0, 38)
+	test_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	test_btn.text = "🔊 테스트"
+	AssetManager.style_cta_button(test_btn, "azure", 6)
+	test_btn.pressed.connect(func() -> void:
+		_apply_ingame_settings()
+		if SoundManager != null:
+			SoundManager.play_sfx("ui_click")
+		_ig_settings_status_lbl.text = "현재 설정으로 효과음을 테스트 재생했습니다."
+	)
+	btn_row.add_child(test_btn)
+
+	var save_btn := Button.new()
+	save_btn.custom_minimum_size = Vector2(0, 38)
+	save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_btn.text = "저장 및 적용"
+	AssetManager.style_cta_button(save_btn, "emerald", 6)
+	save_btn.pressed.connect(func() -> void:
+		_apply_ingame_settings()
+		if SoundManager != null:
+			SoundManager.play_sfx("ui_click")
+		_ig_settings_status_lbl.text = "설정이 저장 및 적용되었습니다."
+	)
+	btn_row.add_child(save_btn)
+
+	var close_btn := Button.new()
+	close_btn.custom_minimum_size = Vector2(0, 38)
+	close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	close_btn.text = "닫기 [ESC]"
+	AssetManager.style_cta_button(close_btn, "slate", 6)
+	close_btn.pressed.connect(func() -> void: _settings_overlay.visible = false)
+	btn_row.add_child(close_btn)
+
+
+func _on_ingame_settings_pressed() -> void:
+	if SoundManager != null:
+		SoundManager.play_sfx("ui_click")
+	if _settings_overlay == null:
+		_build_ingame_settings_overlay()
+	_ig_master_slider.value = SaveManager.master_volume
+	_ig_master_val_lbl.text = "%d%%" % roundi(SaveManager.master_volume * 100.0)
+	_ig_bgm_slider.value = SaveManager.bgm_volume
+	_ig_bgm_val_lbl.text = "%d%%" % roundi(SaveManager.bgm_volume * 100.0)
+	_ig_sfx_slider.value = SaveManager.sfx_volume
+	_ig_sfx_val_lbl.text = "%d%%" % roundi(SaveManager.sfx_volume * 100.0)
+	_ig_proc_sfx_check.button_pressed = SaveManager.procedural_sfx_enabled
+	_ig_shake_check.button_pressed = SaveManager.camera_shake_enabled
+	_ig_settings_status_lbl.text = ""
+	_settings_overlay.visible = true
+
+
+func _apply_ingame_settings() -> void:
+	SaveManager.save_settings(
+		_ig_master_slider.value,
+		_ig_bgm_slider.value,
+		_ig_sfx_slider.value,
+		SaveManager.fullscreen,
+		_ig_proc_sfx_check.button_pressed,
+		_ig_shake_check.button_pressed
+	)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _settings_overlay != null and _settings_overlay.visible:
+		if event is InputEventKey:
+			var ke: InputEventKey = event
+			if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE:
+				_settings_overlay.visible = false
+				get_viewport().set_input_as_handled()
 
 
 func _get_phase_key() -> String:
@@ -1294,6 +1504,8 @@ func _trigger_roguelike_run_end(end_reason: String, detail_reason: String) -> vo
 	if AccountManager != null:
 		if not GlobalData.roguelike_meta_settled:
 			reward = AccountManager.grant_roguelike_run_rewards(run_summary)
+			var rk_str: String = str(GlobalData.evaluate_victory_rank().get("rank", "C")) if is_victory else "-"
+			AccountManager.record_run_chronicle(GlobalData.build_run_chronicle_snapshot(end_reason, rk_str, detail_reason))
 			GlobalData.roguelike_meta_settled = true
 			if SaveManager != null:
 				SaveManager.delete_roguelike_run()

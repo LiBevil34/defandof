@@ -1,0 +1,1723 @@
+{
+    "version":  1,
+    "tuning":  {
+                   "large_camp_relic_guaranteed":  false,
+                   "large_camp_relic_chance":  0.45,
+                   "mini_dungeon_relic_guaranteed":  false,
+                   "mini_dungeon_relic_chance":  0.4,
+                   "sector_clear_relic_guaranteed":  true,
+                   "defense_cycle_patrol_respawn_min":  1,
+                   "defense_cycle_patrol_respawn_max":  2
+               },
+    "modes":  {
+                  "ROGUELIKE_1Y":  {
+                                       "hub":  {
+                                                   "id":  "citadel_hub",
+                                                   "name":  "아군 성벽 (본진)",
+                                                   "map_pos":  [
+                                                                   0.07,
+                                                                   0.50
+                                                               ],
+                                                   "connected_sector_ids":  [
+                                                                                "rl_outer_wastes",
+                                                                                "rl_outer_timber"
+                                                                            ]
+                                               },
+                                       "sectors":  [
+                                                       {
+                                                           "id":  "rl_outer_wastes",
+                                                           "name":  "성벽 외곽 황무지",
+                                                           "description":  "성벽 북서쪽 외곽 경계선. 척후 야영지와 소규모 유적이 흩어져 있어 초반 보급과 정찰에 적합합니다.",
+                                                           "ring":  1,
+                                                           "is_starting_sector":  true,
+                                                           "map_pos":  [
+                                                                           0.24,
+                                                                           0.34
+                                                                       ],
+                                                           "connected_sector_ids":  [
+                                                                                        "rl_mid_frost",
+                                                                                        "rl_mid_ashen"
+                                                                                    ],
+                                                           "unlock_requires_any":  [
+
+                                                                                   ],
+                                                           "theme":  "황무지 외곽 전선",
+                                                           "dominant_elements":  [
+                                                                                     "EARTH",
+                                                                                     "WIND"
+                                                                                 ],
+                                                           "danger_tier":  1,
+                                                           "difficulty_bonus":  0.0,
+                                                           "grid_width":  17,
+                                                           "grid_height":  11,
+                                                           "layout_style":  "CONCENTRIC_CITADEL",
+                                                           "base_dungeon_id":  "dun_outer_wasteland",
+                                                           "mini_dungeon_ids":  [
+                                                                                    "dun_crimson_crypt"
+                                                                                ],
+                                                           "drop_equipment_ids":  [
+                                                                                      "eq_iron_sword",
+                                                                                      "eq_leather_armor",
+                                                                                      "eq_hunter_bow",
+                                                                                      "eq_wind_boots"
+                                                                                  ],
+                                                           "tags":  [
+                                                                        "OUTER",
+                                                                        "STARTER"
+                                                                    ],
+                                                           "large_camp_wave_templates":  [
+
+                                                                                         ],
+                                                           "placement":  {
+                                                                             "large_camp_count":  1,
+                                                                             "large_camp_waves":  3,
+                                                                             "mini_dungeon_count":  1,
+                                                                             "has_sector_boss":  false,
+                                                                             "outpost_count":  2,
+                                                                             "treasure_count":  3,
+                                                                             "supply_count":  2,
+                                                                             "event_count":  3
+                                                                         },
+                                                           "objectives":  {
+                                                                              "require_large_camps":  true,
+                                                                              "require_mini_dungeons":  true,
+                                                                              "require_sector_boss":  false
+                                                                          },
+                                                           "conquest_rewards":  {
+                                                                                    "daily_income":  {
+                                                                                                         "gold":  12,
+                                                                                                         "materials":  6
+                                                                                                     },
+                                                                                    "max_deploy_cost_bonus":  0,
+                                                                                    "defense_weaken_stacks":  1,
+                                                                                    "offer_relic":  true
+                                                                                },
+                                                           "environment_gimmick":  {
+                                                                                       "id":  "FRONTIER_WINDS",
+                                                                                       "name":  "개척지 순풍",
+                                                                                       "summary":  "탐사 시 위협도 상승 -1 경감 · 전투 개시 시 아군 행동게이지 +10%",
+                                                                                       "threat_step_delta":  -1,
+                                                                                       "supply_bonus_mult":  1
+                                                                                   }
+                                                       },
+                                                       {
+                                                           "id":  "rl_outer_timber",
+                                                           "name":  "안개 낀 벌목지",
+                                                           "description":  "남서쪽 습윤한 삼림 경계. 목재·식량 보급로를 되찾고 적 야영지를 소탕해야 합니다.",
+                                                           "ring":  1,
+                                                           "is_starting_sector":  true,
+                                                           "map_pos":  [
+                                                                           0.24,
+                                                                           0.68
+                                                                       ],
+                                                           "connected_sector_ids":  [
+                                                                                        "rl_mid_frost",
+                                                                                        "rl_mid_marsh"
+                                                                                    ],
+                                                           "unlock_requires_any":  [
+
+                                                                                   ],
+                                                           "theme":  "안개 삼림 벌목지",
+                                                           "dominant_elements":  [
+                                                                                     "WATER",
+                                                                                     "WIND"
+                                                                                 ],
+                                                           "danger_tier":  1,
+                                                           "difficulty_bonus":  0.04,
+                                                           "grid_width":  17,
+                                                           "grid_height":  11,
+                                                           "layout_style":  "RANDOM_CHAMBERS",
+                                                           "base_dungeon_id":  "dun_outer_wasteland",
+                                                           "mini_dungeon_ids":  [
+                                                                                    "dun_crimson_crypt"
+                                                                                ],
+                                                           "drop_equipment_ids":  [
+                                                                                      "eq_apprentice_staff",
+                                                                                      "eq_swift_charm",
+                                                                                      "eq_wind_boots",
+                                                                                      "eq_mana_robe"
+                                                                                  ],
+                                                           "tags":  [
+                                                                        "OUTER",
+                                                                        "FOREST"
+                                                                    ],
+                                                           "large_camp_wave_templates":  [
+
+                                                                                         ],
+                                                           "placement":  {
+                                                                             "large_camp_count":  1,
+                                                                             "large_camp_waves":  3,
+                                                                             "mini_dungeon_count":  0,
+                                                                             "has_sector_boss":  false,
+                                                                             "outpost_count":  2,
+                                                                             "treasure_count":  3,
+                                                                             "supply_count":  3,
+                                                                             "event_count":  3
+                                                                         },
+                                                           "objectives":  {
+                                                                              "require_large_camps":  true,
+                                                                              "require_mini_dungeons":  false,
+                                                                              "require_sector_boss":  false
+                                                                          },
+                                                           "conquest_rewards":  {
+                                                                                    "daily_income":  {
+                                                                                                         "wood":  8,
+                                                                                                         "food":  6
+                                                                                                     },
+                                                                                    "max_deploy_cost_bonus":  0,
+                                                                                    "defense_weaken_stacks":  1,
+                                                                                    "offer_relic":  true
+                                                                                },
+                                                           "environment_gimmick":  {
+                                                                                       "id":  "MIST_CANOPY",
+                                                                                       "name":  "짙은 삼림 안개",
+                                                                                       "summary":  "보급/채집 보상 +25% · 전투 개시 시 아군 후열 보호막(+10%) · 이동 위협 +1",
+                                                                                       "threat_step_delta":  1,
+                                                                                       "supply_bonus_mult":  1.25
+                                                                                   }
+                                                       },
+                                                       {
+                                                           "id":  "rl_mid_frost",
+                                                           "name":  "서리 골짜기 전선",
+                                                           "description":  "빙결과 뇌전 괴수들이 집결한 중층 협곡. 대형야영지와 유적을 제압해 북부 관문으로 진격하세요.",
+                                                           "ring":  2,
+                                                           "is_starting_sector":  false,
+                                                           "map_pos":  [
+                                                                           0.47,
+                                                                           0.22
+                                                                       ],
+                                                           "connected_sector_ids":  [
+                                                                                        "rl_inner_gate_n"
+                                                                                    ],
+                                                           "unlock_requires_any":  [
+                                                                                       "rl_outer_wastes",
+                                                                                       "rl_outer_timber"
+                                                                                   ],
+                                                           "theme":  "빙결 협곡 전선",
+                                                           "dominant_elements":  [
+                                                                                     "WATER",
+                                                                                     "LIGHTNING"
+                                                                                 ],
+                                                           "danger_tier":  2,
+                                                           "difficulty_bonus":  0.12,
+                                                           "grid_width":  19,
+                                                           "grid_height":  11,
+                                                           "layout_style":  "CORRIDOR_MAZE",
+                                                           "base_dungeon_id":  "dun_frost_frontier",
+                                                           "mini_dungeon_ids":  [
+                                                                                    "dun_crimson_crypt"
+                                                                                ],
+                                                           "drop_equipment_ids":  [
+                                                                                      "eq_mage_frost_orb",
+                                                                                      "eq_mana_robe",
+                                                                                      "eq_hunter_bow",
+                                                                                      "eq_named_elena_glacier"
+                                                                                  ],
+                                                           "tags":  [
+                                                                        "MID",
+                                                                        "FROST"
+                                                                    ],
+                                                           "large_camp_wave_templates":  [
+
+                                                                                         ],
+                                                           "placement":  {
+                                                                             "large_camp_count":  1,
+                                                                             "large_camp_waves":  3,
+                                                                             "mini_dungeon_count":  1,
+                                                                             "has_sector_boss":  false,
+                                                                             "outpost_count":  3,
+                                                                             "treasure_count":  3,
+                                                                             "supply_count":  2,
+                                                                             "event_count":  3
+                                                                         },
+                                                           "objectives":  {
+                                                                              "require_large_camps":  true,
+                                                                              "require_mini_dungeons":  true,
+                                                                              "require_sector_boss":  false
+                                                                          },
+                                                           "conquest_rewards":  {
+                                                                                    "daily_income":  {
+                                                                                                         "materials":  10
+                                                                                                     },
+                                                                                    "max_deploy_cost_bonus":  0,
+                                                                                    "defense_weaken_stacks":  1,
+                                                                                    "offer_relic":  true
+                                                                                },
+                                                           "environment_gimmick":  {
+                                                                                       "id":  "BITING_FROST",
+                                                                                       "name":  "서리 한파",
+                                                                                       "summary":  "전투 개시 시 피아 전원 1턴 감속(SLOW) — 번개·화염 속공 및 정화 유리",
+                                                                                       "threat_step_delta":  0,
+                                                                                       "supply_bonus_mult":  1
+                                                                                   }
+                                                       },
+                                                       {
+                                                           "id":  "rl_mid_ashen",
+                                                           "name":  "잿빛 약탈지대",
+                                                           "description":  "화염과 공성 보급을 모아두는 중층 요충지. 점령 시 지휘 코스트 상한이 영구 증가합니다.",
+                                                           "ring":  2,
+                                                           "is_starting_sector":  false,
+                                                           "map_pos":  [
+                                                                           0.47,
+                                                                           0.50
+                                                                       ],
+                                                           "connected_sector_ids":  [
+                                                                                        "rl_inner_gate_n",
+                                                                                        "rl_inner_gate_s"
+                                                                                    ],
+                                                           "unlock_requires_any":  [
+                                                                                       "rl_outer_wastes"
+                                                                                   ],
+                                                           "theme":  "화염 약탈 폐허",
+                                                           "dominant_elements":  [
+                                                                                     "FIRE",
+                                                                                     "EARTH"
+                                                                                 ],
+                                                           "danger_tier":  2,
+                                                           "difficulty_bonus":  0.15,
+                                                           "grid_width":  19,
+                                                           "grid_height":  11,
+                                                           "layout_style":  "CONCENTRIC_CITADEL",
+                                                           "base_dungeon_id":  "dun_ashen_keep",
+                                                           "mini_dungeon_ids":  [
+                                                                                    "dun_sunken_armory"
+                                                                                ],
+                                                           "drop_equipment_ids":  [
+                                                                                      "eq_knight_flamebrand",
+                                                                                      "eq_berserk_axe",
+                                                                                      "eq_steel_bulwark"
+                                                                                  ],
+                                                           "tags":  [
+                                                                        "MID",
+                                                                        "ASHEN"
+                                                                    ],
+                                                           "large_camp_wave_templates":  [
+
+                                                                                         ],
+                                                           "placement":  {
+                                                                             "large_camp_count":  1,
+                                                                             "large_camp_waves":  3,
+                                                                             "mini_dungeon_count":  1,
+                                                                             "has_sector_boss":  false,
+                                                                             "outpost_count":  3,
+                                                                             "treasure_count":  4,
+                                                                             "supply_count":  2,
+                                                                             "event_count":  3
+                                                                         },
+                                                           "objectives":  {
+                                                                              "require_large_camps":  true,
+                                                                              "require_mini_dungeons":  true,
+                                                                              "require_sector_boss":  false
+                                                                          },
+                                                           "conquest_rewards":  {
+                                                                                    "daily_income":  {
+                                                                                                         "gold":  20
+                                                                                                     },
+                                                                                    "max_deploy_cost_bonus":  1,
+                                                                                    "defense_weaken_stacks":  1,
+                                                                                    "offer_relic":  true
+                                                                                },
+                                                           "environment_gimmick":  {
+                                                                                       "id":  "SCORCHING_ASH",
+                                                                                       "name":  "작열 화산재",
+                                                                                       "summary":  "전투 개시 시 양측 전열 2턴 화상(BURN) — 치유·정화·원거리 진형 유리",
+                                                                                       "threat_step_delta":  0,
+                                                                                       "supply_bonus_mult":  1
+                                                                                   }
+                                                       },
+                                                       {
+                                                           "id":  "rl_mid_marsh",
+                                                           "name":  "역병 습지 회랑",
+                                                           "description":  "두 곳의 대형야영지가 서로를 엄호하는 암흑 습지대. 연속전투 대비 포션 준비가 필수입니다.",
+                                                           "ring":  2,
+                                                           "is_starting_sector":  false,
+                                                           "map_pos":  [
+                                                                           0.47,
+                                                                           0.78
+                                                                       ],
+                                                           "connected_sector_ids":  [
+                                                                                        "rl_inner_gate_s"
+                                                                                    ],
+                                                           "unlock_requires_any":  [
+                                                                                       "rl_outer_timber"
+                                                                                   ],
+                                                           "theme":  "암흑 습지 회랑",
+                                                           "dominant_elements":  [
+                                                                                     "DARK",
+                                                                                     "WATER"
+                                                                                 ],
+                                                           "danger_tier":  2,
+                                                           "difficulty_bonus":  0.16,
+                                                           "grid_width":  19,
+                                                           "grid_height":  11,
+                                                           "layout_style":  "RANDOM_CHAMBERS",
+                                                           "base_dungeon_id":  "dun_frost_frontier",
+                                                           "mini_dungeon_ids":  [
+                                                                                    "dun_crimson_crypt"
+                                                                                ],
+                                                           "drop_equipment_ids":  [
+                                                                                      "eq_named_vela_daggers",
+                                                                                      "eq_mana_robe",
+                                                                                      "eq_swift_charm",
+                                                                                      "eq_named_silvia_alembic"
+                                                                                  ],
+                                                           "tags":  [
+                                                                        "MID",
+                                                                        "MARSH"
+                                                                    ],
+                                                           "large_camp_wave_templates":  [
+
+                                                                                         ],
+                                                           "placement":  {
+                                                                             "large_camp_count":  2,
+                                                                             "large_camp_waves":  3,
+                                                                             "mini_dungeon_count":  0,
+                                                                             "has_sector_boss":  false,
+                                                                             "outpost_count":  2,
+                                                                             "treasure_count":  4,
+                                                                             "supply_count":  3,
+                                                                             "event_count":  3
+                                                                         },
+                                                           "objectives":  {
+                                                                              "require_large_camps":  true,
+                                                                              "require_mini_dungeons":  false,
+                                                                              "require_sector_boss":  false
+                                                                          },
+                                                           "conquest_rewards":  {
+                                                                                    "daily_income":  {
+                                                                                                         "food":  10,
+                                                                                                         "materials":  8
+                                                                                                     },
+                                                                                    "max_deploy_cost_bonus":  0,
+                                                                                    "defense_weaken_stacks":  1,
+                                                                                    "offer_relic":  true
+                                                                                },
+                                                           "environment_gimmick":  {
+                                                                                       "id":  "ABYSS_MIASMA",
+                                                                                       "name":  "심연 독기",
+                                                                                       "summary":  "전투 개시 시 적군 소형 보호막(+8%) · 아군 치명타율 +8% (속공전)",
+                                                                                       "threat_step_delta":  1,
+                                                                                       "supply_bonus_mult":  1.15
+                                                                                   }
+                                                       },
+                                                       {
+                                                           "id":  "rl_inner_gate_n",
+                                                           "name":  "북부 철혈 관문",
+                                                           "description":  "4웨이브 대형야영지와 내곽 관문 보스가 버티는 북부 방어선. 돌파 시 심연 요새가 개방됩니다.",
+                                                           "ring":  3,
+                                                           "is_starting_sector":  false,
+                                                           "map_pos":  [
+                                                                           0.71,
+                                                                           0.34
+                                                                       ],
+                                                           "connected_sector_ids":  [
+                                                                                        "rl_core_abyss"
+                                                                                    ],
+                                                           "unlock_requires_any":  [
+                                                                                       "rl_mid_frost",
+                                                                                       "rl_mid_ashen"
+                                                                                   ],
+                                                           "theme":  "철혈 내곽 관문",
+                                                           "dominant_elements":  [
+                                                                                     "FIRE",
+                                                                                     "LIGHTNING"
+                                                                                 ],
+                                                           "danger_tier":  3,
+                                                           "difficulty_bonus":  0.26,
+                                                           "grid_width":  19,
+                                                           "grid_height":  13,
+                                                           "layout_style":  "CONCENTRIC_CITADEL",
+                                                           "base_dungeon_id":  "dun_ashen_keep",
+                                                           "mini_dungeon_ids":  [
+                                                                                    "dun_sunken_armory"
+                                                                                ],
+                                                           "drop_equipment_ids":  [
+                                                                                      "eq_rune_greatsword",
+                                                                                      "eq_steel_bulwark",
+                                                                                      "eq_named_camilla_tempest",
+                                                                                      "eq_knight_flamebrand"
+                                                                                  ],
+                                                           "tags":  [
+                                                                        "INNER",
+                                                                        "GATE",
+                                                                        "BOSS_SECTOR"
+                                                                    ],
+                                                           "large_camp_wave_templates":  [
+
+                                                                                         ],
+                                                           "placement":  {
+                                                                             "large_camp_count":  1,
+                                                                             "large_camp_waves":  4,
+                                                                             "mini_dungeon_count":  1,
+                                                                             "has_sector_boss":  true,
+                                                                             "outpost_count":  3,
+                                                                             "treasure_count":  4,
+                                                                             "supply_count":  2,
+                                                                             "event_count":  3
+                                                                         },
+                                                           "objectives":  {
+                                                                              "require_large_camps":  true,
+                                                                              "require_mini_dungeons":  false,
+                                                                              "require_sector_boss":  true
+                                                                          },
+                                                           "conquest_rewards":  {
+                                                                                    "daily_income":  {
+                                                                                                         "gold":  25,
+                                                                                                         "materials":  12
+                                                                                                     },
+                                                                                    "max_deploy_cost_bonus":  1,
+                                                                                    "defense_weaken_stacks":  2,
+                                                                                    "offer_relic":  true
+                                                                                },
+                                                           "environment_gimmick":  {
+                                                                                       "id":  "STORM_STATIC",
+                                                                                       "name":  "뇌전 자기장",
+                                                                                       "summary":  "전투 개시 시 피아 전원 마나 +12 \u0026 행동게이지 +15% (초속 스킬전)",
+                                                                                       "threat_step_delta":  0,
+                                                                                       "supply_bonus_mult":  1
+                                                                                   }
+                                                       },
+                                                       {
+                                                           "id":  "rl_inner_gate_s",
+                                                           "name":  "남부 침묵 성채",
+                                                           "description":  "교단과 암흑 군단이 지키는 남부 내곽 성채. 4웨이브 야영지와 성채 보스를 격파해야 합니다.",
+                                                           "ring":  3,
+                                                           "is_starting_sector":  false,
+                                                           "map_pos":  [
+                                                                           0.71,
+                                                                           0.68
+                                                                       ],
+                                                           "connected_sector_ids":  [
+                                                                                        "rl_core_abyss"
+                                                                                    ],
+                                                           "unlock_requires_any":  [
+                                                                                       "rl_mid_ashen",
+                                                                                       "rl_mid_marsh"
+                                                                                   ],
+                                                           "theme":  "침묵의 내곽 성채",
+                                                           "dominant_elements":  [
+                                                                                     "DARK",
+                                                                                     "EARTH"
+                                                                                 ],
+                                                           "danger_tier":  3,
+                                                           "difficulty_bonus":  0.28,
+                                                           "grid_width":  19,
+                                                           "grid_height":  13,
+                                                           "layout_style":  "CORRIDOR_MAZE",
+                                                           "base_dungeon_id":  "dun_ashen_keep",
+                                                           "mini_dungeon_ids":  [
+                                                                                    "dun_sunken_armory"
+                                                                                ],
+                                                           "drop_equipment_ids":  [
+                                                                                      "eq_aegis_plate",
+                                                                                      "eq_archmage_circlet",
+                                                                                      "eq_named_gideon_aegis",
+                                                                                      "eq_named_moros_grimoire"
+                                                                                  ],
+                                                           "tags":  [
+                                                                        "INNER",
+                                                                        "GATE",
+                                                                        "BOSS_SECTOR"
+                                                                    ],
+                                                           "large_camp_wave_templates":  [
+
+                                                                                         ],
+                                                           "placement":  {
+                                                                             "large_camp_count":  1,
+                                                                             "large_camp_waves":  4,
+                                                                             "mini_dungeon_count":  1,
+                                                                             "has_sector_boss":  true,
+                                                                             "outpost_count":  3,
+                                                                             "treasure_count":  4,
+                                                                             "supply_count":  2,
+                                                                             "event_count":  3
+                                                                         },
+                                                           "objectives":  {
+                                                                              "require_large_camps":  true,
+                                                                              "require_mini_dungeons":  false,
+                                                                              "require_sector_boss":  true
+                                                                          },
+                                                           "conquest_rewards":  {
+                                                                                    "daily_income":  {
+                                                                                                         "gold":  25,
+                                                                                                         "materials":  12
+                                                                                                     },
+                                                                                    "max_deploy_cost_bonus":  0,
+                                                                                    "defense_weaken_stacks":  2,
+                                                                                    "offer_relic":  true
+                                                                                },
+                                                           "environment_gimmick":  {
+                                                                                       "id":  "IRON_FORGE",
+                                                                                       "name":  "강철 방벽지대",
+                                                                                       "summary":  "전투 개시 시 양측 전열 2턴 방어 강화(+15%) — 마법·관통·속성 약점 유리",
+                                                                                       "threat_step_delta":  0,
+                                                                                       "supply_bonus_mult":  1.1
+                                                                                   }
+                                                       },
+                                                       {
+                                                           "id":  "rl_core_abyss",
+                                                           "name":  "심연의 군주 요새",
+                                                           "description":  "1년차 원정의 최심부 핵심 구획. 강화된 진보스(BOSS)를 토벌하면 막대한 영구 보급과 지휘 한도를 획득합니다.",
+                                                           "ring":  4,
+                                                           "is_starting_sector":  false,
+                                                           "map_pos":  [
+                                                                           0.91,
+                                                                           0.50
+                                                                       ],
+                                                           "connected_sector_ids":  [
+
+                                                                                    ],
+                                                           "unlock_requires_any":  [
+                                                                                       "rl_inner_gate_n",
+                                                                                       "rl_inner_gate_s"
+                                                                                   ],
+                                                           "theme":  "심연 최심부 요새",
+                                                           "dominant_elements":  [
+                                                                                     "DARK",
+                                                                                     "FIRE"
+                                                                                 ],
+                                                           "danger_tier":  4,
+                                                           "difficulty_bonus":  0.42,
+                                                           "grid_width":  19,
+                                                           "grid_height":  13,
+                                                           "layout_style":  "CONCENTRIC_CITADEL",
+                                                           "base_dungeon_id":  "dun_ashen_keep",
+                                                           "mini_dungeon_ids":  [
+                                                                                    "dun_sunken_armory"
+                                                                                ],
+                                                           "drop_equipment_ids":  [
+                                                                                      "eq_named_leon_solaris",
+                                                                                      "eq_named_moros_grimoire",
+                                                                                      "eq_named_seraphina_chalice",
+                                                                                      "eq_rune_greatsword",
+                                                                                      "eq_archmage_circlet"
+                                                                                  ],
+                                                           "tags":  [
+                                                                        "CORE",
+                                                                        "BOSS_SECTOR"
+                                                                    ],
+                                                           "large_camp_wave_templates":  [
+
+                                                                                         ],
+                                                           "placement":  {
+                                                                             "large_camp_count":  1,
+                                                                             "large_camp_waves":  4,
+                                                                             "mini_dungeon_count":  1,
+                                                                             "has_sector_boss":  true,
+                                                                             "outpost_count":  3,
+                                                                             "treasure_count":  5,
+                                                                             "supply_count":  3,
+                                                                             "event_count":  3
+                                                                         },
+                                                           "objectives":  {
+                                                                              "require_large_camps":  false,
+                                                                              "require_mini_dungeons":  false,
+                                                                              "require_sector_boss":  true
+                                                                          },
+                                                           "conquest_rewards":  {
+                                                                                    "daily_income":  {
+                                                                                                         "gold":  40,
+                                                                                                         "fine_food":  1
+                                                                                                     },
+                                                                                    "max_deploy_cost_bonus":  2,
+                                                                                    "defense_weaken_stacks":  3,
+                                                                                    "offer_relic":  true
+                                                                                },
+                                                           "environment_gimmick":  {
+                                                                                       "id":  "ABYSS_MIASMA",
+                                                                                       "name":  "심연 독기",
+                                                                                       "summary":  "전투 개시 시 적군 소형 보호막(+8%) · 아군 치명타율 +8% (속공전)",
+                                                                                       "threat_step_delta":  1,
+                                                                                       "supply_bonus_mult":  1.15
+                                                                                   }
+                                                       }
+                                                   ]
+                                   },
+                  "SCENARIO_3Y":  {
+                                      "hub":  {
+                                                  "id":  "citadel_hub",
+                                                  "name":  "아군 성벽 (본진)",
+                                                  "map_pos":  [
+                                                                  0.06,
+                                                                  0.50
+                                                              ],
+                                                  "connected_sector_ids":  [
+                                                                               "sc_outer_wastes",
+                                                                               "sc_outer_mill",
+                                                                               "sc_outer_quarry"
+                                                                           ]
+                                              },
+                                      "sectors":  [
+                                                      {
+                                                          "id":  "sc_outer_wastes",
+                                                          "name":  "성벽 외곽 황무지",
+                                                          "description":  "성벽 정면 외곽 전선. 대형야영지와 초기 유적을 정리해 중층 교두보를 확보합니다.",
+                                                          "ring":  1,
+                                                          "is_starting_sector":  true,
+                                                          "map_pos":  [
+                                                                          0.21,
+                                                                          0.50
+                                                                      ],
+                                                          "connected_sector_ids":  [
+                                                                                       "sc_mid_frost",
+                                                                                       "sc_mid_ashen"
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+
+                                                                                  ],
+                                                          "theme":  "외곽 황무지",
+                                                          "dominant_elements":  [
+                                                                                    "EARTH",
+                                                                                    "WIND"
+                                                                                ],
+                                                          "danger_tier":  1,
+                                                          "difficulty_bonus":  0.0,
+                                                          "grid_width":  17,
+                                                          "grid_height":  11,
+                                                          "layout_style":  "CONCENTRIC_CITADEL",
+                                                          "base_dungeon_id":  "dun_outer_wasteland",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_crimson_crypt"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_iron_sword",
+                                                                                     "eq_leather_armor",
+                                                                                     "eq_hunter_bow",
+                                                                                     "eq_wind_boots"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "OUTER",
+                                                                       "STARTER"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  1,
+                                                                            "large_camp_waves":  3,
+                                                                            "mini_dungeon_count":  1,
+                                                                            "has_sector_boss":  false,
+                                                                            "outpost_count":  2,
+                                                                            "treasure_count":  3,
+                                                                            "supply_count":  2,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  true,
+                                                                             "require_mini_dungeons":  true,
+                                                                             "require_sector_boss":  false
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "gold":  10,
+                                                                                                        "materials":  5
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  0,
+                                                                                   "defense_weaken_stacks":  1,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "FRONTIER_WINDS",
+                                                                                      "name":  "개척지 순풍",
+                                                                                      "summary":  "탐사 시 위협도 상승 -1 경감 · 전투 개시 시 아군 행동게이지 +10%",
+                                                                                      "threat_step_delta":  -1,
+                                                                                      "supply_bonus_mult":  1
+                                                                                  }
+                                                      },
+                                                      {
+                                                          "id":  "sc_outer_mill",
+                                                          "name":  "버려진 벌목 평원",
+                                                          "description":  "성벽 북측 외곽 삼림. 점령 시 매일 목재와 식량이 영지로 보급됩니다.",
+                                                          "ring":  1,
+                                                          "is_starting_sector":  true,
+                                                          "map_pos":  [
+                                                                          0.21,
+                                                                          0.22
+                                                                      ],
+                                                          "connected_sector_ids":  [
+                                                                                       "sc_mid_frost",
+                                                                                       "sc_mid_marsh"
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+
+                                                                                  ],
+                                                          "theme":  "외곽 벌목 평원",
+                                                          "dominant_elements":  [
+                                                                                    "WIND",
+                                                                                    "WATER"
+                                                                                ],
+                                                          "danger_tier":  1,
+                                                          "difficulty_bonus":  0.03,
+                                                          "grid_width":  17,
+                                                          "grid_height":  11,
+                                                          "layout_style":  "RANDOM_CHAMBERS",
+                                                          "base_dungeon_id":  "dun_outer_wasteland",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_crimson_crypt"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_apprentice_staff",
+                                                                                     "eq_swift_charm",
+                                                                                     "eq_wind_boots",
+                                                                                     "eq_mana_robe"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "OUTER",
+                                                                       "FOREST"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  1,
+                                                                            "large_camp_waves":  3,
+                                                                            "mini_dungeon_count":  0,
+                                                                            "has_sector_boss":  false,
+                                                                            "outpost_count":  2,
+                                                                            "treasure_count":  3,
+                                                                            "supply_count":  3,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  true,
+                                                                             "require_mini_dungeons":  false,
+                                                                             "require_sector_boss":  false
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "wood":  8,
+                                                                                                        "food":  6
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  0,
+                                                                                   "defense_weaken_stacks":  1,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "MIST_CANOPY",
+                                                                                      "name":  "짙은 삼림 안개",
+                                                                                      "summary":  "보급/채집 보상 +25% · 전투 개시 시 아군 후열 보호막(+10%) · 이동 위협 +1",
+                                                                                      "threat_step_delta":  1,
+                                                                                      "supply_bonus_mult":  1.25
+                                                                                  }
+                                                      },
+                                                      {
+                                                          "id":  "sc_outer_quarry",
+                                                          "name":  "적색 채석장 경계",
+                                                          "description":  "성벽 남측 채석 지대. 점령 시 석재와 건축 자재가 꾸준히 공급됩니다.",
+                                                          "ring":  1,
+                                                          "is_starting_sector":  true,
+                                                          "map_pos":  [
+                                                                          0.21,
+                                                                          0.78
+                                                                      ],
+                                                          "connected_sector_ids":  [
+                                                                                       "sc_mid_ashen",
+                                                                                       "sc_mid_ridge"
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+
+                                                                                  ],
+                                                          "theme":  "적색 암석 채석장",
+                                                          "dominant_elements":  [
+                                                                                    "FIRE",
+                                                                                    "EARTH"
+                                                                                ],
+                                                          "danger_tier":  1,
+                                                          "difficulty_bonus":  0.05,
+                                                          "grid_width":  17,
+                                                          "grid_height":  11,
+                                                          "layout_style":  "CORRIDOR_MAZE",
+                                                          "base_dungeon_id":  "dun_outer_wasteland",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_crimson_crypt"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_iron_sword",
+                                                                                     "eq_leather_armor",
+                                                                                     "eq_steel_bulwark",
+                                                                                     "eq_berserk_axe"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "OUTER",
+                                                                       "QUARRY"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  1,
+                                                                            "large_camp_waves":  3,
+                                                                            "mini_dungeon_count":  0,
+                                                                            "has_sector_boss":  false,
+                                                                            "outpost_count":  2,
+                                                                            "treasure_count":  3,
+                                                                            "supply_count":  2,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  true,
+                                                                             "require_mini_dungeons":  false,
+                                                                             "require_sector_boss":  false
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "stone":  8,
+                                                                                                        "materials":  6
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  0,
+                                                                                   "defense_weaken_stacks":  1,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "IRON_FORGE",
+                                                                                      "name":  "강철 방벽지대",
+                                                                                      "summary":  "전투 개시 시 양측 전열 2턴 방어 강화(+15%) — 마법·관통·속성 약점 유리",
+                                                                                      "threat_step_delta":  0,
+                                                                                      "supply_bonus_mult":  1.1
+                                                                                  }
+                                                      },
+                                                      {
+                                                          "id":  "sc_mid_marsh",
+                                                          "name":  "침수된 옛 수로",
+                                                          "description":  "북쪽 침수 구획. 암흑과 물 속성 괴수들이 둥지를 틀고 있습니다.",
+                                                          "ring":  2,
+                                                          "is_starting_sector":  false,
+                                                          "map_pos":  [
+                                                                          0.39,
+                                                                          0.14
+                                                                      ],
+                                                          "connected_sector_ids":  [
+                                                                                       "sc_inner_sanctum"
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+                                                                                      "sc_outer_mill"
+                                                                                  ],
+                                                          "theme":  "침수 수로 유적",
+                                                          "dominant_elements":  [
+                                                                                    "WATER",
+                                                                                    "DARK"
+                                                                                ],
+                                                          "danger_tier":  2,
+                                                          "difficulty_bonus":  0.10,
+                                                          "grid_width":  19,
+                                                          "grid_height":  11,
+                                                          "layout_style":  "RANDOM_CHAMBERS",
+                                                          "base_dungeon_id":  "dun_frost_frontier",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_crimson_crypt"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_mana_robe",
+                                                                                     "eq_swift_charm",
+                                                                                     "eq_named_vela_daggers",
+                                                                                     "eq_mage_frost_orb"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "MID",
+                                                                       "WATERWAY"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  1,
+                                                                            "large_camp_waves":  3,
+                                                                            "mini_dungeon_count":  1,
+                                                                            "has_sector_boss":  false,
+                                                                            "outpost_count":  2,
+                                                                            "treasure_count":  3,
+                                                                            "supply_count":  2,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  true,
+                                                                             "require_mini_dungeons":  true,
+                                                                             "require_sector_boss":  false
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "food":  10,
+                                                                                                        "gold":  12
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  0,
+                                                                                   "defense_weaken_stacks":  1,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "ABYSS_MIASMA",
+                                                                                      "name":  "심연 독기",
+                                                                                      "summary":  "전투 개시 시 적군 소형 보호막(+8%) · 아군 치명타율 +8% (속공전)",
+                                                                                      "threat_step_delta":  1,
+                                                                                      "supply_bonus_mult":  1.15
+                                                                                  }
+                                                      },
+                                                      {
+                                                          "id":  "sc_mid_frost",
+                                                          "name":  "서리 골짜기 전선",
+                                                          "description":  "빙결과 뇌전 괴수가 도사리는 중층 협곡. 중급 장비와 유물 파밍에 유리합니다.",
+                                                          "ring":  2,
+                                                          "is_starting_sector":  false,
+                                                          "map_pos":  [
+                                                                          0.39,
+                                                                          0.38
+                                                                      ],
+                                                          "connected_sector_ids":  [
+                                                                                       "sc_inner_sanctum",
+                                                                                       "sc_inner_foundry"
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+                                                                                      "sc_outer_wastes",
+                                                                                      "sc_outer_mill"
+                                                                                  ],
+                                                          "theme":  "서리 협곡",
+                                                          "dominant_elements":  [
+                                                                                    "WATER",
+                                                                                    "LIGHTNING"
+                                                                                ],
+                                                          "danger_tier":  2,
+                                                          "difficulty_bonus":  0.12,
+                                                          "grid_width":  19,
+                                                          "grid_height":  11,
+                                                          "layout_style":  "CORRIDOR_MAZE",
+                                                          "base_dungeon_id":  "dun_frost_frontier",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_crimson_crypt"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_mage_frost_orb",
+                                                                                     "eq_hunter_bow",
+                                                                                     "eq_mana_robe",
+                                                                                     "eq_named_elena_glacier"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "MID",
+                                                                       "FROST"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  1,
+                                                                            "large_camp_waves":  3,
+                                                                            "mini_dungeon_count":  1,
+                                                                            "has_sector_boss":  false,
+                                                                            "outpost_count":  3,
+                                                                            "treasure_count":  4,
+                                                                            "supply_count":  2,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  true,
+                                                                             "require_mini_dungeons":  true,
+                                                                             "require_sector_boss":  false
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "materials":  10
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  0,
+                                                                                   "defense_weaken_stacks":  1,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "BITING_FROST",
+                                                                                      "name":  "서리 한파",
+                                                                                      "summary":  "전투 개시 시 피아 전원 1턴 감속(SLOW) — 번개·화염 속공 및 정화 유리",
+                                                                                      "threat_step_delta":  0,
+                                                                                      "supply_bonus_mult":  1
+                                                                                  }
+                                                      },
+                                                      {
+                                                          "id":  "sc_mid_ashen",
+                                                          "name":  "잿빛 요새 외곽폐허",
+                                                          "description":  "반란군과 교단이 합류하는 핵심 중층 요충지. 점령 시 지휘 코스트가 +1 증가합니다.",
+                                                          "ring":  2,
+                                                          "is_starting_sector":  false,
+                                                          "map_pos":  [
+                                                                          0.39,
+                                                                          0.62
+                                                                      ],
+                                                          "connected_sector_ids":  [
+                                                                                       "sc_inner_foundry",
+                                                                                       "sc_inner_armory",
+                                                                                       "sc_inner_gate"
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+                                                                                      "sc_outer_wastes",
+                                                                                      "sc_outer_quarry"
+                                                                                  ],
+                                                          "theme":  "잿빛 폐허 요새",
+                                                          "dominant_elements":  [
+                                                                                    "FIRE",
+                                                                                    "EARTH"
+                                                                                ],
+                                                          "danger_tier":  2,
+                                                          "difficulty_bonus":  0.15,
+                                                          "grid_width":  19,
+                                                          "grid_height":  11,
+                                                          "layout_style":  "CONCENTRIC_CITADEL",
+                                                          "base_dungeon_id":  "dun_ashen_keep",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_sunken_armory"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_knight_flamebrand",
+                                                                                     "eq_berserk_axe",
+                                                                                     "eq_steel_bulwark"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "MID",
+                                                                       "ASHEN"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  1,
+                                                                            "large_camp_waves":  3,
+                                                                            "mini_dungeon_count":  1,
+                                                                            "has_sector_boss":  false,
+                                                                            "outpost_count":  3,
+                                                                            "treasure_count":  4,
+                                                                            "supply_count":  2,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  true,
+                                                                             "require_mini_dungeons":  true,
+                                                                             "require_sector_boss":  false
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "gold":  18
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  1,
+                                                                                   "defense_weaken_stacks":  1,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "SCORCHING_ASH",
+                                                                                      "name":  "작열 화산재",
+                                                                                      "summary":  "전투 개시 시 양측 전열 2턴 화상(BURN) — 치유·정화·원거리 진형 유리",
+                                                                                      "threat_step_delta":  0,
+                                                                                      "supply_bonus_mult":  1
+                                                                                  }
+                                                      },
+                                                      {
+                                                          "id":  "sc_mid_ridge",
+                                                          "name":  "뇌전 능선 협곡",
+                                                          "description":  "두 곳의 대형야영지가 설치된 남부 고지대. 제압 시 적 공성 화력이 크게 약화됩니다.",
+                                                          "ring":  2,
+                                                          "is_starting_sector":  false,
+                                                          "map_pos":  [
+                                                                          0.39,
+                                                                          0.86
+                                                                      ],
+                                                          "connected_sector_ids":  [
+                                                                                       "sc_inner_armory",
+                                                                                       "sc_inner_gate"
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+                                                                                      "sc_outer_quarry"
+                                                                                  ],
+                                                          "theme":  "뇌전 암석 능선",
+                                                          "dominant_elements":  [
+                                                                                    "LIGHTNING",
+                                                                                    "FIRE"
+                                                                                ],
+                                                          "danger_tier":  2,
+                                                          "difficulty_bonus":  0.16,
+                                                          "grid_width":  19,
+                                                          "grid_height":  11,
+                                                          "layout_style":  "CORRIDOR_MAZE",
+                                                          "base_dungeon_id":  "dun_frost_frontier",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_sunken_armory"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_hunter_bow",
+                                                                                     "eq_wind_boots",
+                                                                                     "eq_berserk_axe",
+                                                                                     "eq_named_camilla_tempest"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "MID",
+                                                                       "RIDGE"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  2,
+                                                                            "large_camp_waves":  3,
+                                                                            "mini_dungeon_count":  0,
+                                                                            "has_sector_boss":  false,
+                                                                            "outpost_count":  2,
+                                                                            "treasure_count":  4,
+                                                                            "supply_count":  2,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  true,
+                                                                             "require_mini_dungeons":  false,
+                                                                             "require_sector_boss":  false
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "materials":  12
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  0,
+                                                                                   "defense_weaken_stacks":  1,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "STORM_STATIC",
+                                                                                      "name":  "뇌전 자기장",
+                                                                                      "summary":  "전투 개시 시 피아 전원 마나 +12 \u0026 행동게이지 +15% (초속 스킬전)",
+                                                                                      "threat_step_delta":  0,
+                                                                                      "supply_bonus_mult":  1
+                                                                                  }
+                                                      },
+                                                      {
+                                                          "id":  "sc_inner_sanctum",
+                                                          "name":  "황혼 교단 성소",
+                                                          "description":  "4웨이브 대형야영지와 고대 유적이 자리한 북부 내곽 성소입니다.",
+                                                          "ring":  3,
+                                                          "is_starting_sector":  false,
+                                                          "map_pos":  [
+                                                                          0.58,
+                                                                          0.16
+                                                                      ],
+                                                          "connected_sector_ids":  [
+                                                                                       "sc_deep_glacier"
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+                                                                                      "sc_mid_frost",
+                                                                                      "sc_mid_marsh"
+                                                                                  ],
+                                                          "theme":  "황혼 교단 성소",
+                                                          "dominant_elements":  [
+                                                                                    "LIGHT",
+                                                                                    "DARK"
+                                                                                ],
+                                                          "danger_tier":  3,
+                                                          "difficulty_bonus":  0.22,
+                                                          "grid_width":  19,
+                                                          "grid_height":  13,
+                                                          "layout_style":  "RANDOM_CHAMBERS",
+                                                          "base_dungeon_id":  "dun_ashen_keep",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_sunken_armory"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_archmage_circlet",
+                                                                                     "eq_named_seraphina_chalice",
+                                                                                     "eq_named_moros_grimoire",
+                                                                                     "eq_mana_robe"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "INNER",
+                                                                       "SANCTUM"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  1,
+                                                                            "large_camp_waves":  4,
+                                                                            "mini_dungeon_count":  1,
+                                                                            "has_sector_boss":  false,
+                                                                            "outpost_count":  3,
+                                                                            "treasure_count":  4,
+                                                                            "supply_count":  2,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  true,
+                                                                             "require_mini_dungeons":  true,
+                                                                             "require_sector_boss":  false
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "gold":  22,
+                                                                                                        "fine_food":  1
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  0,
+                                                                                   "defense_weaken_stacks":  1,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "RADIANT_SANCTUM",
+                                                                                      "name":  "황혼 성광 결계",
+                                                                                      "summary":  "전투 개시 시 아군 마나 +10 \u0026 1턴 피해 경감(-10%) · 암흑/빛 상성 격돌",
+                                                                                      "threat_step_delta":  0,
+                                                                                      "supply_bonus_mult":  1
+                                                                                  }
+                                                      },
+                                                      {
+                                                          "id":  "sc_inner_foundry",
+                                                          "name":  "화염 공성 병기창",
+                                                          "description":  "적 공성 병기를 생산하는 내곽 병기창. 두 곳의 4웨이브 대형야영지를 초토화해야 합니다.",
+                                                          "ring":  3,
+                                                          "is_starting_sector":  false,
+                                                          "map_pos":  [
+                                                                          0.58,
+                                                                          0.40
+                                                                      ],
+                                                          "connected_sector_ids":  [
+                                                                                       "sc_deep_glacier",
+                                                                                       "sc_deep_bastion"
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+                                                                                      "sc_mid_frost",
+                                                                                      "sc_mid_ashen"
+                                                                                  ],
+                                                          "theme":  "화염 공성 병기창",
+                                                          "dominant_elements":  [
+                                                                                    "FIRE",
+                                                                                    "EARTH"
+                                                                                ],
+                                                          "danger_tier":  3,
+                                                          "difficulty_bonus":  0.25,
+                                                          "grid_width":  19,
+                                                          "grid_height":  13,
+                                                          "layout_style":  "CONCENTRIC_CITADEL",
+                                                          "base_dungeon_id":  "dun_ashen_keep",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_sunken_armory"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_knight_flamebrand",
+                                                                                     "eq_rune_greatsword",
+                                                                                     "eq_steel_bulwark",
+                                                                                     "eq_named_leon_solaris"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "INNER",
+                                                                       "FOUNDRY"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  2,
+                                                                            "large_camp_waves":  4,
+                                                                            "mini_dungeon_count":  0,
+                                                                            "has_sector_boss":  false,
+                                                                            "outpost_count":  3,
+                                                                            "treasure_count":  4,
+                                                                            "supply_count":  2,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  true,
+                                                                             "require_mini_dungeons":  false,
+                                                                             "require_sector_boss":  false
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "materials":  16
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  0,
+                                                                                   "defense_weaken_stacks":  2,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "SCORCHING_ASH",
+                                                                                      "name":  "작열 화산재",
+                                                                                      "summary":  "전투 개시 시 양측 전열 2턴 화상(BURN) — 치유·정화·원거리 진형 유리",
+                                                                                      "threat_step_delta":  0,
+                                                                                      "supply_bonus_mult":  1
+                                                                                  }
+                                                      },
+                                                      {
+                                                          "id":  "sc_inner_armory",
+                                                          "name":  "침묵의 병기고 외곽",
+                                                          "description":  "옛 기사단의 고대 무구가 잠든 내곽 구획. 점령 시 지휘 코스트가 +1 증가합니다.",
+                                                          "ring":  3,
+                                                          "is_starting_sector":  false,
+                                                          "map_pos":  [
+                                                                          0.58,
+                                                                          0.64
+                                                                      ],
+                                                          "connected_sector_ids":  [
+                                                                                       "sc_deep_bastion"
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+                                                                                      "sc_mid_ashen",
+                                                                                      "sc_mid_ridge"
+                                                                                  ],
+                                                          "theme":  "고대 병기고",
+                                                          "dominant_elements":  [
+                                                                                    "LIGHTNING",
+                                                                                    "EARTH"
+                                                                                ],
+                                                          "danger_tier":  3,
+                                                          "difficulty_bonus":  0.25,
+                                                          "grid_width":  19,
+                                                          "grid_height":  13,
+                                                          "layout_style":  "CORRIDOR_MAZE",
+                                                          "base_dungeon_id":  "dun_ashen_keep",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_sunken_armory"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_aegis_plate",
+                                                                                     "eq_rune_greatsword",
+                                                                                     "eq_named_gideon_aegis",
+                                                                                     "eq_named_camilla_tempest"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "INNER",
+                                                                       "ARMORY"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  1,
+                                                                            "large_camp_waves":  4,
+                                                                            "mini_dungeon_count":  1,
+                                                                            "has_sector_boss":  false,
+                                                                            "outpost_count":  3,
+                                                                            "treasure_count":  4,
+                                                                            "supply_count":  2,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  true,
+                                                                             "require_mini_dungeons":  true,
+                                                                             "require_sector_boss":  false
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "gold":  20
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  1,
+                                                                                   "defense_weaken_stacks":  1,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "IRON_FORGE",
+                                                                                      "name":  "강철 방벽지대",
+                                                                                      "summary":  "전투 개시 시 양측 전열 2턴 방어 강화(+15%) — 마법·관통·속성 약점 유리",
+                                                                                      "threat_step_delta":  0,
+                                                                                      "supply_bonus_mult":  1.1
+                                                                                  }
+                                                      },
+                                                      {
+                                                          "id":  "sc_inner_gate",
+                                                          "name":  "검은 관문 요새",
+                                                          "description":  "심층으로 직결되는 핵심 관문 구획. 4웨이브 야영지와 관문 보스(BOSS)가 지킵니다.",
+                                                          "ring":  3,
+                                                          "is_starting_sector":  false,
+                                                          "map_pos":  [
+                                                                          0.58,
+                                                                          0.86
+                                                                      ],
+                                                          "connected_sector_ids":  [
+                                                                                       "sc_deep_bastion",
+                                                                                       "sc_core_throne"
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+                                                                                      "sc_mid_ashen",
+                                                                                      "sc_mid_marsh",
+                                                                                      "sc_mid_ridge"
+                                                                                  ],
+                                                          "theme":  "암흑 관문 요새",
+                                                          "dominant_elements":  [
+                                                                                    "DARK",
+                                                                                    "FIRE"
+                                                                                ],
+                                                          "danger_tier":  3,
+                                                          "difficulty_bonus":  0.28,
+                                                          "grid_width":  19,
+                                                          "grid_height":  13,
+                                                          "layout_style":  "CONCENTRIC_CITADEL",
+                                                          "base_dungeon_id":  "dun_ashen_keep",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_sunken_armory"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_named_vela_daggers",
+                                                                                     "eq_named_silvia_alembic",
+                                                                                     "eq_rune_greatsword",
+                                                                                     "eq_aegis_plate"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "INNER",
+                                                                       "GATE",
+                                                                       "BOSS_SECTOR"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  1,
+                                                                            "large_camp_waves":  4,
+                                                                            "mini_dungeon_count":  1,
+                                                                            "has_sector_boss":  true,
+                                                                            "outpost_count":  3,
+                                                                            "treasure_count":  4,
+                                                                            "supply_count":  2,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  true,
+                                                                             "require_mini_dungeons":  false,
+                                                                             "require_sector_boss":  true
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "gold":  25,
+                                                                                                        "materials":  12
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  0,
+                                                                                   "defense_weaken_stacks":  2,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "ABYSS_MIASMA",
+                                                                                      "name":  "심연 독기",
+                                                                                      "summary":  "전투 개시 시 적군 소형 보호막(+8%) · 아군 치명타율 +8% (속공전)",
+                                                                                      "threat_step_delta":  1,
+                                                                                      "supply_bonus_mult":  1.15
+                                                                                  }
+                                                      },
+                                                      {
+                                                          "id":  "sc_deep_glacier",
+                                                          "name":  "만년설의 감시탑",
+                                                          "description":  "혹한의 군주가 지배하는 북부 심층 요새. 강화 보스를 토벌하면 지휘 코스트가 증가합니다.",
+                                                          "ring":  4,
+                                                          "is_starting_sector":  false,
+                                                          "map_pos":  [
+                                                                          0.76,
+                                                                          0.30
+                                                                      ],
+                                                          "connected_sector_ids":  [
+                                                                                       "sc_core_throne"
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+                                                                                      "sc_inner_sanctum",
+                                                                                      "sc_inner_foundry"
+                                                                                  ],
+                                                          "theme":  "만년설 심층 탑",
+                                                          "dominant_elements":  [
+                                                                                    "WATER",
+                                                                                    "LIGHT"
+                                                                                ],
+                                                          "danger_tier":  4,
+                                                          "difficulty_bonus":  0.36,
+                                                          "grid_width":  21,
+                                                          "grid_height":  13,
+                                                          "layout_style":  "CORRIDOR_MAZE",
+                                                          "base_dungeon_id":  "dun_frost_frontier",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_sunken_armory"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_named_elena_glacier",
+                                                                                     "eq_named_seraphina_chalice",
+                                                                                     "eq_archmage_circlet",
+                                                                                     "eq_mage_frost_orb"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "DEEP",
+                                                                       "FROST",
+                                                                       "BOSS_SECTOR"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  1,
+                                                                            "large_camp_waves":  4,
+                                                                            "mini_dungeon_count":  1,
+                                                                            "has_sector_boss":  true,
+                                                                            "outpost_count":  3,
+                                                                            "treasure_count":  5,
+                                                                            "supply_count":  3,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  true,
+                                                                             "require_mini_dungeons":  false,
+                                                                             "require_sector_boss":  true
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "gold":  30
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  1,
+                                                                                   "defense_weaken_stacks":  2,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "BITING_FROST",
+                                                                                      "name":  "서리 한파",
+                                                                                      "summary":  "전투 개시 시 피아 전원 1턴 감속(SLOW) — 번개·화염 속공 및 정화 유리",
+                                                                                      "threat_step_delta":  0,
+                                                                                      "supply_bonus_mult":  1
+                                                                                  }
+                                                      },
+                                                      {
+                                                          "id":  "sc_deep_bastion",
+                                                          "name":  "반란군 대장군 성채",
+                                                          "description":  "반란군 정예 사령부가 자리 잡은 남부 심층 성채. 4웨이브 야영지와 성채 보스가 기다립니다.",
+                                                          "ring":  4,
+                                                          "is_starting_sector":  false,
+                                                          "map_pos":  [
+                                                                          0.76,
+                                                                          0.68
+                                                                      ],
+                                                          "connected_sector_ids":  [
+                                                                                       "sc_core_throne"
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+                                                                                      "sc_inner_foundry",
+                                                                                      "sc_inner_armory",
+                                                                                      "sc_inner_gate"
+                                                                                  ],
+                                                          "theme":  "대장군 심층 성채",
+                                                          "dominant_elements":  [
+                                                                                    "FIRE",
+                                                                                    "LIGHTNING"
+                                                                                ],
+                                                          "danger_tier":  4,
+                                                          "difficulty_bonus":  0.38,
+                                                          "grid_width":  21,
+                                                          "grid_height":  13,
+                                                          "layout_style":  "CONCENTRIC_CITADEL",
+                                                          "base_dungeon_id":  "dun_ashen_keep",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_sunken_armory"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_named_leon_solaris",
+                                                                                     "eq_named_camilla_tempest",
+                                                                                     "eq_named_gideon_aegis",
+                                                                                     "eq_aegis_plate"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "DEEP",
+                                                                       "BASTION",
+                                                                       "BOSS_SECTOR"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  1,
+                                                                            "large_camp_waves":  4,
+                                                                            "mini_dungeon_count":  1,
+                                                                            "has_sector_boss":  true,
+                                                                            "outpost_count":  3,
+                                                                            "treasure_count":  5,
+                                                                            "supply_count":  3,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  true,
+                                                                             "require_mini_dungeons":  false,
+                                                                             "require_sector_boss":  true
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "gold":  30,
+                                                                                                        "materials":  15
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  0,
+                                                                                   "defense_weaken_stacks":  2,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "STORM_STATIC",
+                                                                                      "name":  "뇌전 자기장",
+                                                                                      "summary":  "전투 개시 시 피아 전원 마나 +12 \u0026 행동게이지 +15% (초속 스킬전)",
+                                                                                      "threat_step_delta":  0,
+                                                                                      "supply_bonus_mult":  1
+                                                                                  }
+                                                      },
+                                                      {
+                                                          "id":  "sc_core_throne",
+                                                          "name":  "심연의 심장부",
+                                                          "description":  "3년차 전역의 최종 핵심 구획. 최강 진보스(BOSS)를 격파해 적 본진의 근원을 무너뜨리세요.",
+                                                          "ring":  4,
+                                                          "is_starting_sector":  false,
+                                                          "map_pos":  [
+                                                                          0.93,
+                                                                          0.50
+                                                                      ],
+                                                          "connected_sector_ids":  [
+
+                                                                                   ],
+                                                          "unlock_requires_any":  [
+                                                                                      "sc_deep_glacier",
+                                                                                      "sc_deep_bastion",
+                                                                                      "sc_inner_gate"
+                                                                                  ],
+                                                          "theme":  "심연 최심부 왕좌",
+                                                          "dominant_elements":  [
+                                                                                    "DARK",
+                                                                                    "FIRE"
+                                                                                ],
+                                                          "danger_tier":  5,
+                                                          "difficulty_bonus":  0.50,
+                                                          "grid_width":  21,
+                                                          "grid_height":  13,
+                                                          "layout_style":  "CONCENTRIC_CITADEL",
+                                                          "base_dungeon_id":  "dun_ashen_keep",
+                                                          "mini_dungeon_ids":  [
+                                                                                   "dun_sunken_armory"
+                                                                               ],
+                                                          "drop_equipment_ids":  [
+                                                                                     "eq_named_leon_solaris",
+                                                                                     "eq_named_moros_grimoire",
+                                                                                     "eq_named_silvia_alembic",
+                                                                                     "eq_rune_greatsword",
+                                                                                     "eq_archmage_circlet",
+                                                                                     "eq_aegis_plate"
+                                                                                 ],
+                                                          "tags":  [
+                                                                       "CORE",
+                                                                       "FINAL_BOSS_SECTOR"
+                                                                   ],
+                                                          "large_camp_wave_templates":  [
+
+                                                                                        ],
+                                                          "placement":  {
+                                                                            "large_camp_count":  1,
+                                                                            "large_camp_waves":  4,
+                                                                            "mini_dungeon_count":  1,
+                                                                            "has_sector_boss":  true,
+                                                                            "outpost_count":  3,
+                                                                            "treasure_count":  5,
+                                                                            "supply_count":  3,
+                                                                            "event_count":  3
+                                                                        },
+                                                          "objectives":  {
+                                                                             "require_large_camps":  false,
+                                                                             "require_mini_dungeons":  false,
+                                                                             "require_sector_boss":  true
+                                                                         },
+                                                          "conquest_rewards":  {
+                                                                                   "daily_income":  {
+                                                                                                        "gold":  50,
+                                                                                                        "fine_food":  1
+                                                                                                    },
+                                                                                   "max_deploy_cost_bonus":  2,
+                                                                                   "defense_weaken_stacks":  3,
+                                                                                   "offer_relic":  true
+                                                                               },
+                                                          "environment_gimmick":  {
+                                                                                      "id":  "ABYSS_MIASMA",
+                                                                                      "name":  "심연 독기",
+                                                                                      "summary":  "전투 개시 시 적군 소형 보호막(+8%) · 아군 치명타율 +8% (속공전)",
+                                                                                      "threat_step_delta":  1,
+                                                                                      "supply_bonus_mult":  1.15
+                                                                                  }
+                                                      }
+                                                  ]
+                                  }
+              }
+}

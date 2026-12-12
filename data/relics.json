@@ -1,0 +1,306 @@
+{
+	"version": 1,
+	"relics": [
+		{
+			"id": "relic_stone_keystone",
+			"name": "강화 석조 쐐기돌",
+			"rarity": "COMMON",
+			"category": "DEFENSE",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "성벽의 하중을 분산시키는 고대 석조 쐐기돌입니다. 획득 즉시 성벽의 최대 내구도와 현재 내구도가 증가합니다.",
+			"effects": [
+				{"type": "wall_max_hp_flat", "value": 40.0, "target": "wall"}
+			],
+			"stackable": true,
+			"enabled": true
+		},
+		{
+			"id": "relic_mason_trowel",
+			"name": "석공 길드의 은제 흙손",
+			"rarity": "COMMON",
+			"category": "DEFENSE",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "공성 웨이브를 막아낸 직후 석공들이 파손된 성벽을 신속히 보수합니다.",
+			"effects": [
+				{"type": "wave_end_wall_repair_flat", "value": 25.0, "target": "wall"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_aegis_mortar",
+			"name": "수호의 회반죽 인장",
+			"rarity": "RARE",
+			"category": "DEFENSE",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "방어전 웨이브가 시작될 때 성벽 외곽에 일회성 마력 방벽을 두릅니다.",
+			"effects": [
+				{"type": "defense_start_wall_shield", "value": 45.0, "target": "wall"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_vanguard_pennant",
+			"name": "결사대 군기",
+			"rarity": "RARE",
+			"category": "DEFENSE",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "방어전 시작 시 성벽과 성벽 밖에 배치된 모든 영웅에게 일회성 보호막을 부여합니다.",
+			"effects": [
+				{"type": "defense_start_ally_shield", "value": 35.0, "target": "allies"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_iron_ballista_spring",
+			"name": "강철 쇠뇌 태엽",
+			"rarity": "COMMON",
+			"category": "DEFENSE",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "성벽 기본 포탑의 장력을 강화해 발사 위력을 크게 높입니다.",
+			"effects": [
+				{"type": "base_tower_atk_pct", "value": 0.20, "target": "base_tower"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_clockwork_loader",
+			"name": "태엽식 속사 장전기",
+			"rarity": "RARE",
+			"category": "DEFENSE",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "정밀한 톱니 장전 장치로 성벽 기본 포탑의 연사 속도를 끌어올립니다.",
+			"effects": [
+				{"type": "base_tower_spd_pct", "value": 0.20, "target": "base_tower"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_arcane_capacitor",
+			"name": "비전 포탑 축전기",
+			"rarity": "EPIC",
+			"category": "DEFENSE",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "성벽에 장착된 커스텀 포탑 3슬롯의 마력 재충전 쿨다운을 단축합니다.",
+			"effects": [
+				{"type": "custom_tower_cd_reduce_pct", "value": 0.18, "target": "custom_tower"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_tar_caltrops",
+			"name": "역청 마름쇠 함정",
+			"rarity": "COMMON",
+			"category": "DEFENSE",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "성벽 전방에 점성 역청과 마름쇠를 살포해 침공 몬스터의 진군 속도를 늦춥니다.",
+			"effects": [
+				{"type": "defense_enemy_slow_pct", "value": 0.12, "target": "enemies"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_blast_baffle",
+			"name": "충격 분산 방벽판",
+			"rarity": "RARE",
+			"category": "DEFENSE",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "공성 병기와 자폭형 몬스터의 폭발 충격을 흘려보내는 경사 장갑판입니다.",
+			"effects": [
+				{"type": "siege_volatile_dr_pct", "value": 0.25, "target": "wall"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_giantslayer_ballista",
+			"name": "거신 사냥꾼의 작살",
+			"rarity": "EPIC",
+			"category": "DEFENSE",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "거대 공성 보스의 약점을 꿰뚫도록 설계된 성벽 전용 작살탄입니다. 방어전 BOSS 티어 적에게 주는 모든 피해가 증가합니다.",
+			"effects": [
+				{"type": "defense_boss_dmg_pct", "value": 0.20, "target": "boss"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_bastion_hourglass",
+			"name": "성채의 전술 모래시계",
+			"rarity": "EPIC",
+			"category": "DEFENSE",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "성벽 방어전에 배치된 영웅들의 마나 순환과 스킬 재사용을 가속합니다.",
+			"effects": [
+				{"type": "defense_hero_cd_reduce_pct", "value": 0.18, "target": "allies"},
+				{"type": "defense_hero_mana_regen_pct", "value": 0.20, "target": "allies"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_garrison_horn",
+			"name": "수비대 비상 소집 나팔",
+			"rarity": "RARE",
+			"category": "DEFENSE",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "마을에 대기 중인 예비 파티(2·3군)의 성벽 포탑 화력·피해 경감·야간 순찰 보너스를 대폭 강화합니다.",
+			"effects": [
+				{"type": "reserve_garrison_bonus_mult", "value": 0.50, "target": "reserve"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_last_stand_bell",
+			"name": "최후의 보루 종루",
+			"rarity": "LEGENDARY",
+			"category": "DEFENSE",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "성벽 내구도가 40% 이하로 떨어지면 비상 경종이 울려 성벽 피해가 크게 줄고 모든 포탑이 광폭 가속합니다.",
+			"effects": [
+				{"type": "low_wall_dr_pct", "value": 0.30, "target": "wall"},
+				{"type": "low_wall_tower_haste_pct", "value": 0.35, "target": "towers"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_dynasty_blueprint",
+			"name": "영주 가문의 성벽 설계도",
+			"rarity": "LEGENDARY",
+			"category": "DEFENSE",
+			"mode_scope": ["SCENARIO_3Y"],
+			"icon_path": "",
+			"description": "3년 수성전을 대비해 대대로 전해 내려온 증축 설계도입니다. 성벽 최대 HP와 방어전 종료 수리량을 함께 끌어올립니다.",
+			"effects": [
+				{"type": "wall_max_hp_flat", "value": 60.0, "target": "wall"},
+				{"type": "wave_end_wall_repair_flat", "value": 20.0, "target": "wall"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_commander_seal",
+			"name": "왕실 출정 지휘 인장",
+			"rarity": "EPIC",
+			"category": "COMBAT",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "더 많은 정예 영웅을 한 파티에 편성할 수 있도록 출정 최대 지휘 코스트를 영구히 확장합니다.",
+			"effects": [
+				{"type": "max_deploy_cost_flat", "value": 2.0, "target": "party"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_guild_ledger",
+			"name": "용병 길드 할인 협약서",
+			"rarity": "COMMON",
+			"category": "ECONOMY",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "영지 소속 영웅들의 일일 급여 지출을 절감해 재정 부담을 덜어줍니다.",
+			"effects": [
+				{"type": "hero_upkeep_discount_pct", "value": 0.20, "target": "economy"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_windstrider_boots",
+			"name": "바람걸음 원정 장화",
+			"rarity": "COMMON",
+			"category": "EXPEDITION",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "가벼운 마법 가죽으로 제작된 장화입니다. 던전 탐색 이동 시 누적되는 피로도를 줄여줍니다.",
+			"effects": [
+				{"type": "dungeon_move_fatigue_reduce_pct", "value": 0.22, "target": "party"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_gilded_bounty_crest",
+			"name": "황금 현상금 문장",
+			"rarity": "RARE",
+			"category": "ECONOMY",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "왕국 현상금 징수 권한을 부여받아 던전 전리품과 방어전 승리 시 획득하는 골드가 증가합니다.",
+			"effects": [
+				{"type": "loot_gold_pct", "value": 0.20, "target": "economy"},
+				{"type": "defense_gold_pct", "value": 0.25, "target": "defense"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_warm_hearth_lantern",
+			"name": "꺼지지 않는 야영 화로",
+			"rarity": "COMMON",
+			"category": "EXPEDITION",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "던전 야영지 휴식 시 체력·마나·피로도 회복 효율을 크게 높여줍니다.",
+			"effects": [
+				{"type": "camp_bonus_pct", "value": 0.30, "target": "camp"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_delver_compass",
+			"name": "유적 탐험가의 황동 나침반",
+			"rarity": "RARE",
+			"category": "EXPEDITION",
+			"mode_scope": ["ALL"],
+			"icon_path": "",
+			"description": "미니 던전 최종 수호자 격파 시 숨겨진 보물고를 찾아 추가 골드를 획득합니다.",
+			"effects": [
+				{"type": "mini_dungeon_bonus_gold", "value": 60.0, "target": "mini_dungeon"},
+				{"type": "loot_gold_pct", "value": 0.12, "target": "economy"}
+			],
+			"stackable": false,
+			"enabled": true
+		},
+		{
+			"id": "relic_kronos_war_banner",
+			"name": "1년 원정대의 불굴 깃발",
+			"rarity": "LEGENDARY",
+			"category": "COMBAT",
+			"mode_scope": ["ROGUELIKE_1Y"],
+			"icon_path": "",
+			"description": "단기 결전 원정대에 내려진 전설의 깃발입니다. 지휘 코스트, 성벽 개전 보호막, 보스 상대 화력을 동시에 강화합니다.",
+			"effects": [
+				{"type": "max_deploy_cost_flat", "value": 2.0, "target": "party"},
+				{"type": "defense_start_wall_shield", "value": 50.0, "target": "wall"},
+				{"type": "defense_boss_dmg_pct", "value": 0.15, "target": "boss"}
+			],
+			"stackable": false,
+			"enabled": true
+		}
+	]
+}

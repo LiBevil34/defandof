@@ -2,7 +2,14 @@ extends Node
 ## 최대 3개 슬롯의 게임 저장/불러오기 및 환경설정 관리 싱글톤 (Autoload: SaveManager)
 
 const MAX_SLOTS: int = 3
+const AUTOSAVE_SLOT_ID: int = 0
 const SAVE_PATH_TEMPLATE: String = "user://save_slot_%d.json"
+const AUTOSAVE_PATH: String = "user://save_autosave.json"
+const LEGACY_SINGLE_SAVE_PATHS: Array[String] = [
+	"user://save.json",
+	"user://save_game.json",
+	"user://scenario_save.json",
+]
 const ROGUELIKE_RUN_PATH: String = "user://roguelike_run.json"
 const SETTINGS_PATH: String = "user://settings.json"
 
@@ -17,11 +24,46 @@ var master_volume: float = 1.0
 var bgm_volume: float = 0.8
 var sfx_volume: float = 0.8
 var fullscreen: bool = false
+var procedural_sfx_enabled: bool = true
+var camera_shake_enabled: bool = true
 
 
 func _ready() -> void:
+	_migrate_legacy_single_save()
 	load_settings()
 	apply_settings()
+
+
+## 기존 구버전 단일 세이브 파일이 존재하고 슬롯 1이 비어 있으면 슬롯 1로 안전하게 자동 마이그레이션합니다.
+func _migrate_legacy_single_save() -> void:
+	var slot1_path: String = get_slot_path(1)
+	if FileAccess.file_exists(slot1_path):
+		return
+	for legacy_path in LEGACY_SINGLE_SAVE_PATHS:
+		if not FileAccess.file_exists(legacy_path):
+			continue
+		var rf := FileAccess.open(legacy_path, FileAccess.READ)
+		if rf == null:
+			continue
+		var raw_text: String = rf.get_as_text()
+		rf.close()
+		var parsed: Variant = JSON.parse_string(raw_text)
+		if typeof(parsed) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = (parsed as Dictionary).duplicate(true)
+		d["slot"] = 1
+		if not d.has("saved_at") or str(d.get("saved_at", "")).is_empty():
+			d["saved_at"] = Time.get_datetime_string_from_system(false, true)
+		var wf := FileAccess.open(slot1_path, FileAccess.WRITE)
+		if wf != null:
+			wf.store_string(JSON.stringify(d, "\t"))
+			wf.close()
+			var abs_old: String = ProjectSettings.globalize_path(legacy_path)
+			var abs_bak: String = abs_old + ".migrated.bak"
+			if FileAccess.file_exists(legacy_path):
+				DirAccess.rename_absolute(abs_old, abs_bak)
+			print("SaveManager: 기존 단일 세이브(%s)를 시나리오 슬롯 1로 자동 마이그레이션했습니다." % legacy_path)
+			break
 
 
 func get_slot_path(slot_index: int) -> String:
@@ -30,6 +72,10 @@ func get_slot_path(slot_index: int) -> String:
 
 func has_save(slot_index: int) -> bool:
 	return FileAccess.file_exists(get_slot_path(slot_index))
+
+
+func has_autosave() -> bool:
+	return FileAccess.file_exists(AUTOSAVE_PATH)
 
 
 func has_roguelike_run() -> bool:
@@ -54,10 +100,24 @@ func _read_summary_from_path(path: String, slot_index: int) -> Dictionary:
 	var res: Dictionary = gd.get("resources", {})
 	var roster: Variant = gd.get("hero_roster", [])
 	var r_stats: Dictionary = gd.get("run_stats", {}) if typeof(gd.get("run_stats", {})) == TYPE_DICTIONARY else {}
+	var raw_relics: Variant = gd.get("owned_relics", [])
+	var relic_count: int = (raw_relics as Array).size() if typeof(raw_relics) == TYPE_ARRAY else 0
+	var conquered_sectors: int = 0
+	var total_sectors: int = 0
+	var raw_ws: Variant = gd.get("world_sector_state", {})
+	if typeof(raw_ws) == TYPE_DICTIONARY:
+		var secs: Variant = (raw_ws as Dictionary).get("sectors", {})
+		if typeof(secs) == TYPE_DICTIONARY:
+			total_sectors = (secs as Dictionary).size()
+			for sk in (secs as Dictionary):
+				var s_rt: Variant = (secs as Dictionary)[sk]
+				if typeof(s_rt) == TYPE_DICTIONARY and bool((s_rt as Dictionary).get("conquered", false)):
+					conquered_sectors += 1
 
 	return {
 		"exists": true,
 		"slot": slot_index,
+		"is_autosave": (path == AUTOSAVE_PATH),
 		"game_mode": str(gd.get("game_mode", GlobalData.GAME_MODE_SCENARIO)),
 		"year": int(tm.get("current_year", 1)),
 		"season": int(tm.get("current_season", TimeManager.Season.SPRING)),
@@ -72,6 +132,9 @@ func _read_summary_from_path(path: String, slot_index: int) -> Dictionary:
 		"wall_hp": int(gd.get("wall_hp", 100)),
 		"wall_max_hp": int(gd.get("wall_max_hp", 100)),
 		"roster_count": (roster as Array).size() if typeof(roster) == TYPE_ARRAY else 0,
+		"relic_count": relic_count,
+		"conquered_sectors": conquered_sectors,
+		"total_sectors": total_sectors,
 		"defenses_won": int(r_stats.get("defenses_won", 0)),
 		"saved_at": str(data.get("saved_at", "")),
 	}
@@ -80,6 +143,11 @@ func _read_summary_from_path(path: String, slot_index: int) -> Dictionary:
 ## 3년차 시나리오 슬롯 요약 정보를 반환합니다.
 func get_slot_summary(slot_index: int) -> Dictionary:
 	return _read_summary_from_path(get_slot_path(slot_index), slot_index)
+
+
+## 3년차 시나리오 전용 자동저장 슬롯(user://save_autosave.json) 요약 정보를 반환합니다.
+func get_autosave_summary() -> Dictionary:
+	return _read_summary_from_path(AUTOSAVE_PATH, AUTOSAVE_SLOT_ID)
 
 
 ## 1년차 로그라이크 전용 단일 런 슬롯(user://roguelike_run.json) 요약 정보를 반환합니다.
@@ -151,6 +219,7 @@ func build_save_payload(slot_index: int) -> Dictionary:
 			"equipped_tower_slots": GlobalData.equipped_tower_slots.duplicate(),
 			"completed_research_ids": GlobalData.completed_research_ids.duplicate(),
 			"repeatable_research_levels": GlobalData.repeatable_research_levels.duplicate(true),
+			"owned_relics": GlobalData.owned_relics.duplicate(true),
 			"active_research_id": GlobalData.active_research_id,
 			"active_research_days_left": GlobalData.active_research_days_left,
 			"territory_debuff_name": GlobalData.territory_debuff_name,
@@ -168,6 +237,9 @@ func build_save_payload(slot_index: int) -> Dictionary:
 			"forced_schedule_mode": GlobalData.forced_schedule_mode,
 			"bad_choice_streak": GlobalData.bad_choice_streak,
 			"field_dungeon_state": GlobalData.field_dungeon_state.duplicate(true),
+			"world_sector_state": GlobalData.world_sector_state.duplicate(true),
+			"selected_sector_id": GlobalData.selected_sector_id,
+			"sector_command_cost_bonus": GlobalData.sector_command_cost_bonus,
 			"active_mini_dungeon_state": GlobalData.active_mini_dungeon_state.duplicate(true),
 			"active_dungeon_difficulty_bonus": GlobalData.active_dungeon_difficulty_bonus,
 			"dungeon_threat_enemy_mult": GlobalData.dungeon_threat_enemy_mult,
@@ -201,11 +273,51 @@ func build_save_payload(slot_index: int) -> Dictionary:
 	}
 
 
-## 현재 진행 중인 모드에 따라 시나리오 슬롯 또는 로그라이크 단일 런 파일에 자동 저장합니다.
+## 현재 진행 중인 모드에 따라 시나리오 수동 슬롯 또는 로그라이크 단일 런 파일에 저장합니다.
 func save_current_run() -> bool:
 	if GlobalData.is_roguelike_mode():
 		return save_roguelike_run()
 	return save_to_slot(active_slot)
+
+
+## 일차 전환·디펜스 클리어 등 자동저장 시점 호출:
+## - 로그라이크 모드: 전용 단일 런 파일(roguelike_run.json) 갱신
+## - 시나리오 모드: 별도의 자동저장 슬롯(save_autosave.json)에 저장 (수동 슬롯 1~3 보존)
+func autosave_current_run() -> bool:
+	if GlobalData.is_roguelike_mode():
+		return save_roguelike_run()
+	return save_autosave()
+
+
+func save_autosave() -> bool:
+	var payload: Dictionary = build_save_payload(active_slot)
+	payload["is_autosave"] = true
+	var file := FileAccess.open(AUTOSAVE_PATH, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(payload, "\t"))
+	save_slots_updated.emit()
+	return true
+
+
+func load_autosave() -> bool:
+	if not FileAccess.file_exists(AUTOSAVE_PATH):
+		return false
+	var file := FileAccess.open(AUTOSAVE_PATH, FileAccess.READ)
+	if file == null:
+		return false
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var data: Dictionary = parsed
+	var restored_slot: int = clampi(int(data.get("slot", active_slot)), 1, MAX_SLOTS)
+	return apply_save_payload(data, restored_slot)
+
+
+func delete_autosave() -> void:
+	if FileAccess.file_exists(AUTOSAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(AUTOSAVE_PATH))
+		save_slots_updated.emit()
 
 
 func save_roguelike_run() -> bool:
@@ -392,6 +504,26 @@ func apply_save_payload(data: Dictionary, slot_index: int = -1) -> bool:
 	if typeof(raw_rep_res) == TYPE_DICTIONARY:
 		for rrk in (raw_rep_res as Dictionary):
 			GlobalData.repeatable_research_levels[str(rrk)] = maxi(0, int((raw_rep_res as Dictionary)[rrk]))
+	GlobalData.owned_relics.clear()
+	var raw_relics: Variant = gd.get("owned_relics", [])
+	if typeof(raw_relics) == TYPE_ARRAY:
+		for rr in (raw_relics as Array):
+			if typeof(rr) == TYPE_DICTIONARY:
+				var r_id: String = str((rr as Dictionary).get("id", "")).strip_edges()
+				if not r_id.is_empty():
+					GlobalData.owned_relics.append({
+						"id": r_id,
+						"stacks": maxi(1, int((rr as Dictionary).get("stacks", 1))),
+						"source": str((rr as Dictionary).get("source", "")).strip_edges(),
+						"acquired_day": maxi(0, int((rr as Dictionary).get("acquired_day", 0))),
+					})
+			elif typeof(rr) == TYPE_STRING and not str(rr).strip_edges().is_empty():
+				GlobalData.owned_relics.append({
+					"id": str(rr).strip_edges(),
+					"stacks": 1,
+					"source": "",
+					"acquired_day": 0,
+				})
 	GlobalData.active_research_id = str(gd.get("active_research_id", ""))
 	GlobalData.active_research_days_left = maxi(0, int(gd.get("active_research_days_left", 0)))
 
@@ -412,6 +544,15 @@ func apply_save_payload(data: Dictionary, slot_index: int = -1) -> bool:
 
 	var raw_fstate: Variant = gd.get("field_dungeon_state", {})
 	GlobalData.field_dungeon_state = (raw_fstate as Dictionary).duplicate(true) if typeof(raw_fstate) == TYPE_DICTIONARY else {}
+
+	var raw_wstate: Variant = gd.get("world_sector_state", {})
+	GlobalData.world_sector_state = (raw_wstate as Dictionary).duplicate(true) if typeof(raw_wstate) == TYPE_DICTIONARY else {}
+	GlobalData.selected_sector_id = str(gd.get("selected_sector_id", "")).strip_edges()
+	GlobalData.sector_command_cost_bonus = maxi(0, int(gd.get("sector_command_cost_bonus", 0)))
+	if GlobalData.world_sector_state.is_empty():
+		GlobalData.migrate_legacy_dungeon_state_to_sectors()
+	else:
+		GlobalData.ensure_world_sector_state(false)
 
 	var raw_mstate: Variant = gd.get("active_mini_dungeon_state", {})
 	GlobalData.active_mini_dungeon_state = (raw_mstate as Dictionary).duplicate(true) if typeof(raw_mstate) == TYPE_DICTIONARY else {}
@@ -456,6 +597,7 @@ func apply_save_payload(data: Dictionary, slot_index: int = -1) -> bool:
 					"inst_id": iid,
 					"equip_id": str(eq_item.get("equip_id", "")),
 					"upgrade_level": clampi(int(eq_item.get("upgrade_level", 0)), 0, GlobalData.MAX_EQUIP_UPGRADE_LEVEL),
+					"locked": bool(eq_item.get("locked", false)),
 				})
 		GlobalData.next_equip_inst_id = maxi(GlobalData.next_equip_inst_id, max_inst_id + 1)
 	else:
@@ -537,6 +679,7 @@ func start_new_game_in_slot(slot_index: int, mode: String = "") -> void:
 	GlobalData.set_game_mode(GlobalData.GAME_MODE_SCENARIO)
 	TimeManager.reset_time()
 	save_to_slot(idx)
+	save_autosave()
 
 
 func delete_slot(slot_index: int) -> void:
@@ -547,17 +690,28 @@ func delete_slot(slot_index: int) -> void:
 
 
 # --- 설정 저장/불러오기/적용 ---
-func save_settings(p_master: float, p_bgm: float, p_sfx: float, p_fullscreen: bool) -> void:
+func save_settings(
+	p_master: float,
+	p_bgm: float,
+	p_sfx: float,
+	p_fullscreen: bool,
+	p_procedural_sfx: bool = procedural_sfx_enabled,
+	p_camera_shake: bool = camera_shake_enabled
+) -> void:
 	master_volume = clampf(p_master, 0.0, 1.0)
 	bgm_volume = clampf(p_bgm, 0.0, 1.0)
 	sfx_volume = clampf(p_sfx, 0.0, 1.0)
 	fullscreen = p_fullscreen
+	procedural_sfx_enabled = p_procedural_sfx
+	camera_shake_enabled = p_camera_shake
 
 	var payload: Dictionary = {
 		"master_volume": master_volume,
 		"bgm_volume": bgm_volume,
 		"sfx_volume": sfx_volume,
 		"fullscreen": fullscreen,
+		"procedural_sfx_enabled": procedural_sfx_enabled,
+		"camera_shake_enabled": camera_shake_enabled,
 	}
 
 	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
@@ -582,12 +736,18 @@ func load_settings() -> void:
 	bgm_volume = clampf(float(data.get("bgm_volume", 0.8)), 0.0, 1.0)
 	sfx_volume = clampf(float(data.get("sfx_volume", 0.8)), 0.0, 1.0)
 	fullscreen = bool(data.get("fullscreen", false))
+	procedural_sfx_enabled = bool(data.get("procedural_sfx_enabled", true))
+	camera_shake_enabled = bool(data.get("camera_shake_enabled", true))
 
 
 func apply_settings() -> void:
 	_apply_bus_volume("Master", master_volume)
 	_apply_bus_volume("BGM", bgm_volume)
 	_apply_bus_volume("SFX", sfx_volume)
+
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null and sm.has_method("apply_volume_settings"):
+		sm.call("apply_volume_settings", master_volume, sfx_volume, procedural_sfx_enabled)
 
 	var target_mode: DisplayServer.WindowMode = (
 		DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED

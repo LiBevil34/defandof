@@ -301,6 +301,17 @@ func apply_effect(
 ) -> Dictionary:
 	if target.is_empty():
 		return {}
+	# 보스 하드 CC 저항 판정 (boss_config.cc_resist; 보스 자체 패턴 파훼 그로기는 우회)
+	if is_debuff(effect_id) and not bool(caster.get("_bypass_cc_resist", false)):
+		var hard_cc: bool = effect_id in ["STUN", "SILENCE"]
+		var cc_res: float = clampf(float(target.get("cc_resist", 0.0)), 0.0, 1.0)
+		if cc_res > 0.0:
+			if hard_cc and randf() < cc_res:
+				return {}
+			elif effect_id == "SLOW":
+				# 감속은 완전 면역 대신 저항 비율의 절반만큼 지속·수치 경감
+				value = maxf(0.05, value * (1.0 - cc_res * 0.5))
+				duration = maxf(0.5, duration * (1.0 - cc_res * 0.5))
 	# 종족 상태이상 저항 판정 (예: 드워프 화상/독 저항 +15%, data/races.json 기반)
 	if is_debuff(effect_id):
 		var resist_chance: float = GlobalData.get_unit_status_resist_chance(target, effect_id)

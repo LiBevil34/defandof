@@ -29,17 +29,17 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 10
 
 [node name="MainVBox" type="VBoxContainer" parent="MarginContainer"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 6
 
 [node name="HeaderBox" type="Control" parent="MarginContainer/MainVBox"]
-custom_minimum_size = Vector2(0, 146)
+custom_minimum_size = Vector2(0, 118)
 layout_mode = 2
 
 [node name="HeaderBg" type="ColorRect" parent="MarginContainer/MainVBox/HeaderBox"]
@@ -60,9 +60,9 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 8
+theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 8
+theme_override_constants/margin_bottom = 6
 
 [node name="HeaderVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin"]
 layout_mode = 2
@@ -70,49 +70,71 @@ theme_override_constants/separation = 4
 
 [node name="TopTitleHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox"]
 layout_mode = 2
+theme_override_constants/separation = 6
 
 [node name="TitleLabel" type="Label" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox/TopTitleHBox"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 17
 text = "3x3 던전 오펜스 전투 (OFFENSE)"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="WaveBadgePanel" type="PanelContainer" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox/TopTitleHBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(114, 0)
+layout_mode = 2
+
+[node name="WaveBadgeLabel" type="Label" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox/TopTitleHBox/WaveBadgePanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.42, 1)
+theme_override_font_sizes/font_size = 14
+text = "[웨이브 1 / 1]"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="BattleDetailButton" type="Button" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox/TopTitleHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(104, 0)
+custom_minimum_size = Vector2(96, 0)
 layout_mode = 2
 text = "ⓘ 전투 상세"
 
 [node name="ElementChartButton" type="Button" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox/TopTitleHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 0)
+custom_minimum_size = Vector2(104, 0)
 layout_mode = 2
 text = "속성 상성표"
 
 [node name="AutoBattleButton" type="Button" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox/TopTitleHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(180, 0)
+custom_minimum_size = Vector2(154, 0)
 layout_mode = 2
 text = "전투: 수동"
 
 [node name="SpeedButton" type="Button" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox/TopTitleHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 0)
+custom_minimum_size = Vector2(82, 0)
 layout_mode = 2
 text = "배속 1x"
 
 [node name="RoundLabel" type="Label" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox/TopTitleHBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 16
 text = "라운드 1"
 
 [node name="FrontlineStatusLabel" type="Label" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 mouse_filter = 1
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 text = "교전 전선 — 아군 [전열] vs 적군 [전열]"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="TurnQueueLabel" type="Label" parent="MarginContainer/MainVBox/HeaderBox/HeaderMargin/HeaderVBox"]
 unique_name_in_owner = true
@@ -121,6 +143,120 @@ mouse_filter = 1
 theme_override_font_sizes/font_size = 13
 text = "행동 순서: -"
 autowrap_mode = 3
+
+[node name="BossHudPanel" type="PanelContainer" parent="MarginContainer/MainVBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BossHudMargin" type="MarginContainer" parent="MarginContainer/MainVBox/BossHudPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 5
+
+[node name="BossHudVBox" type="VBoxContainer" parent="MarginContainer/MainVBox/BossHudPanel/BossHudMargin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BossHeaderHBox" type="HBoxContainer" parent="MarginContainer/MainVBox/BossHudPanel/BossHudMargin/BossHudVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BossNameLabel" type="Label" parent="MarginContainer/MainVBox/BossHudPanel/BossHudMargin/BossHudVBox/BossHeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.88, 0.5, 1)
+theme_override_font_sizes/font_size = 14
+text = "🔥 보스"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="BossElemBadgeLabel" type="Label" parent="MarginContainer/MainVBox/BossHudPanel/BossHudMargin/BossHudVBox/BossHeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "[암흑]"
+
+[node name="BossCcResistLabel" type="Label" parent="MarginContainer/MainVBox/BossHudPanel/BossHudMargin/BossHudVBox/BossHeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "[🛡 CC내성 50%]"
+
+[node name="BossPhaseBadgeLabel" type="Label" parent="MarginContainer/MainVBox/BossHudPanel/BossHudMargin/BossHudVBox/BossHeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.84, 0.48, 1)
+theme_override_font_sizes/font_size = 13
+text = "1페이즈"
+
+[node name="BossHpBarRoot" type="Control" parent="MarginContainer/MainVBox/BossHudPanel/BossHudMargin/BossHudVBox"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BossHpBg" type="ColorRect" parent="MarginContainer/MainVBox/BossHudPanel/BossHudMargin/BossHudVBox/BossHpBarRoot"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.08, 0.06, 0.09, 0.96)
+
+[node name="BossHpFill" type="ColorRect" parent="MarginContainer/MainVBox/BossHudPanel/BossHudMargin/BossHudVBox/BossHpBarRoot"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.84, 0.18, 0.26, 1)
+
+[node name="BossShieldFill" type="ColorRect" parent="MarginContainer/MainVBox/BossHudPanel/BossHudMargin/BossHudVBox/BossHpBarRoot"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.32, 0.82, 1, 0.55)
+
+[node name="BossEnrageTick" type="ColorRect" parent="MarginContainer/MainVBox/BossHudPanel/BossHudMargin/BossHudVBox/BossHpBarRoot"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 13
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -1.5
+offset_right = 1.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.94, 0.45, 0.95)
+
+[node name="BossHpTextLabel" type="Label" parent="MarginContainer/MainVBox/BossHudPanel/BossHudMargin/BossHudVBox/BossHpBarRoot"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 12
+text = "HP 0 / 0 (0%)"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="ArenaHBox" type="HBoxContainer" parent="MarginContainer/MainVBox"]
 layout_mode = 2
@@ -175,7 +311,7 @@ theme_override_constants/v_separation = 6
 columns = 3
 
 [node name="LogBox" type="Control" parent="MarginContainer/MainVBox"]
-custom_minimum_size = Vector2(0, 108)
+custom_minimum_size = Vector2(0, 78)
 layout_mode = 2
 
 [node name="LogBg" type="ColorRect" parent="MarginContainer/MainVBox/LogBox"]
@@ -196,14 +332,22 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 8
+theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 8
+theme_override_constants/margin_bottom = 6
 
-[node name="CombatLogLabel" type="Label" parent="MarginContainer/MainVBox/LogBox/LogMargin"]
+[node name="LogScroll" type="ScrollContainer" parent="MarginContainer/MainVBox/LogBox/LogMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="CombatLogLabel" type="Label" parent="MarginContainer/MainVBox/LogBox/LogMargin/LogScroll"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
 text = "전투 로그"
 vertical_alignment = 1
 autowrap_mode = 3
@@ -215,7 +359,7 @@ alignment = 1
 
 [node name="SkillActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(148, 52)
+custom_minimum_size = Vector2(148, 46)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 disabled = true
@@ -225,7 +369,7 @@ autowrap_mode = 3
 [node name="Skill2ActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(148, 52)
+custom_minimum_size = Vector2(148, 46)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 disabled = true
@@ -235,7 +379,7 @@ autowrap_mode = 3
 [node name="UltimateActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(148, 52)
+custom_minimum_size = Vector2(148, 46)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 disabled = true
@@ -244,7 +388,7 @@ autowrap_mode = 3
 
 [node name="GuardActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 52)
+custom_minimum_size = Vector2(90, 46)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 disabled = true
@@ -252,7 +396,7 @@ text = "방어"
 
 [node name="MoveActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(96, 52)
+custom_minimum_size = Vector2(96, 46)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 disabled = true
@@ -260,7 +404,7 @@ text = "위치 이동"
 
 [node name="ItemActionButton" type="Button" parent="MarginContainer/MainVBox/FooterHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(104, 52)
+custom_minimum_size = Vector2(104, 46)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 disabled = true
@@ -360,35 +504,53 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="VictoryOverlay/CenterContainer"]
-custom_minimum_size = Vector2(680, 0)
+custom_minimum_size = Vector2(740, 440)
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="VictoryOverlay/CenterContainer/Panel"]
 layout_mode = 2
 theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 22
+theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 22
+theme_override_constants/margin_bottom = 20
 
 [node name="VBox" type="VBoxContainer" parent="VictoryOverlay/CenterContainer/Panel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="VictoryTitleLabel" type="Label" parent="VictoryOverlay/CenterContainer/Panel/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.88, 0.45, 1)
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 23
 text = "★ 전투 승리!"
 horizontal_alignment = 1
+autowrap_mode = 3
 
-[node name="VictorySummaryLabel" type="Label" parent="VictoryOverlay/CenterContainer/Panel/Margin/VBox"]
+[node name="SummaryScroll" type="ScrollContainer" parent="VictoryOverlay/CenterContainer/Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="VictorySummaryLabel" type="Label" parent="VictoryOverlay/CenterContainer/Panel/Margin/VBox/SummaryScroll"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
 text = "전리품 및 아군 상태"
 horizontal_alignment = 1
 autowrap_mode = 3
+
+[node name="VictoryReportButton" type="Button" parent="VictoryOverlay/CenterContainer/Panel/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "📊 전투 결과 리포트 (딜·힐·탱 & MVP)"
 
 [node name="BtnHBox" type="HBoxContainer" parent="VictoryOverlay/CenterContainer/Panel/Margin/VBox"]
 layout_mode = 2
@@ -396,19 +558,142 @@ theme_override_constants/separation = 14
 
 [node name="VictoryDirectReturnButton" type="Button" parent="VictoryOverlay/CenterContainer/Panel/Margin/VBox/BtnHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 15
 text = "바로 던전으로 돌아가기"
+autowrap_mode = 3
 
 [node name="VictoryPrepButton" type="Button" parent="VictoryOverlay/CenterContainer/Panel/Margin/VBox/BtnHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "전투 후 정비하고 돌아가기"
+autowrap_mode = 3
+
+[node name="WaveIntermissionOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.06, 0.84)
+
+[node name="CenterContainer" type="CenterContainer" parent="WaveIntermissionOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="WaveIntermissionOverlay/CenterContainer"]
+custom_minimum_size = Vector2(820, 540)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="WaveIntermissionOverlay/CenterContainer/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 18
+
+[node name="VBox" type="VBoxContainer" parent="WaveIntermissionOverlay/CenterContainer/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="WaveIntermissionTitleLabel" type="Label" parent="WaveIntermissionOverlay/CenterContainer/Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.88, 0.42, 1)
+theme_override_font_sizes/font_size = 21
+text = "⚔ 웨이브 돌파! — 중간 전술 선택"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="WaveIntermissionNextLabel" type="Label" parent="WaveIntermissionOverlay/CenterContainer/Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.76, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "다음 웨이브 예고"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="WaveIntermissionLootLabel" type="Label" parent="WaveIntermissionOverlay/CenterContainer/Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.95, 0.9, 0.65, 1)
+theme_override_font_sizes/font_size = 14
+text = "누적 전리품 요약"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="HSep1" type="HSeparator" parent="WaveIntermissionOverlay/CenterContainer/Panel/Margin/VBox"]
+layout_mode = 2
+
+[node name="PartyHdr" type="Label" parent="WaveIntermissionOverlay/CenterContainer/Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "출정 파티 현재 상태 (HP·MP·전투불능 상태 승계 · 단기 디버프/쿨다운 1턴 정리)"
+autowrap_mode = 3
+
+[node name="PartyScroll" type="ScrollContainer" parent="WaveIntermissionOverlay/CenterContainer/Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = false
+horizontal_scroll_mode = 0
+
+[node name="WaveIntermissionPartyVBox" type="VBoxContainer" parent="WaveIntermissionOverlay/CenterContainer/Panel/Margin/VBox/PartyScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="HSep2" type="HSeparator" parent="WaveIntermissionOverlay/CenterContainer/Panel/Margin/VBox"]
+layout_mode = 2
+
+[node name="BtnHBox" type="HBoxContainer" parent="WaveIntermissionOverlay/CenterContainer/Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="WaveNextButton" type="Button" parent="WaveIntermissionOverlay/CenterContainer/Panel/Margin/VBox/BtnHBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 16
-text = "전투 후 정비하고 돌아가기"
+theme_override_font_sizes/font_size = 14
+text = "다음 웨이브 강행"
+autowrap_mode = 3
+
+[node name="WavePrepButton" type="Button" parent="WaveIntermissionOverlay/CenterContainer/Panel/Margin/VBox/BtnHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "현장 정비 (가방 사용)"
+autowrap_mode = 3
+
+[node name="WaveRetreatButton" type="Button" parent="WaveIntermissionOverlay/CenterContainer/Panel/Margin/VBox/BtnHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "전술 철수 (전리품 60%)"
+autowrap_mode = 3
 
 [node name="PostPrepOverlay" type="ColorRect" parent="."]
 unique_name_in_owner = true
@@ -430,30 +715,35 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="PostPrepOverlay/CenterContainer"]
-custom_minimum_size = Vector2(820, 560)
+custom_minimum_size = Vector2(820, 540)
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="PostPrepOverlay/CenterContainer/Panel"]
 layout_mode = 2
 theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 18
+theme_override_constants/margin_top = 16
 theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 18
+theme_override_constants/margin_bottom = 16
 
 [node name="VBox" type="VBoxContainer" parent="PostPrepOverlay/CenterContainer/Panel/Margin"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="Title" type="Label" parent="PostPrepOverlay/CenterContainer/Panel/Margin/VBox"]
+[node name="PostPrepTitleLabel" type="Label" parent="PostPrepOverlay/CenterContainer/Panel/Margin/VBox"]
+unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 19
 text = "전투 후 정비 · 체력 회복 / 피로도 관리"
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="TargetLabel" type="Label" parent="PostPrepOverlay/CenterContainer/Panel/Margin/VBox"]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
 text = "회복 대상을 선택한 뒤 아래 포션/소비 아이템을 사용하세요:"
+autowrap_mode = 3
 
 [node name="PostPrepHeroHBox" type="HBoxContainer" parent="PostPrepOverlay/CenterContainer/Panel/Margin/VBox"]
 unique_name_in_owner = true
@@ -476,8 +766,10 @@ theme_override_constants/separation = 8
 [node name="PostPrepStatusLabel" type="Label" parent="PostPrepOverlay/CenterContainer/Panel/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
 text = ""
+autowrap_mode = 3
 
 [node name="PostPrepDoneButton" type="Button" parent="PostPrepOverlay/CenterContainer/Panel/Margin/VBox"]
 unique_name_in_owner = true

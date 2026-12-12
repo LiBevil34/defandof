@@ -223,6 +223,9 @@ func execute_cheat_command(raw_text: String) -> String:
 				+ "  reveal_map : 현재 던전 전체 안개 일시 해제 토글\n"
 				+ "  regen_map : 현재 외곽 던전 맵 강제 재생성 (디버그 전용)\n"
 				+ "  gacha_cur [N=1500] / shards [N=200] : 계정 소환석 / 영웅 조각 지급\n"
+				+ "  relic_draft : 공용 유물 3택 1 드래프트 팝업 즉시 테스트\n"
+				+ "  relic <id> : 지정 ID 유물 즉시 지급\n"
+				+ "  boss_def : 30일차 월말 공성 보스 디펜스 즉시 점프\n"
 				+ "  rogue_d120 : 1년차 겨울 30일(D-Day 120일) 최종 보스 디펜스로 즉시 점프\n"
 				+ "  account_reset : 계정 영구 데이터(user://account_data.json) 초기값 복원"
 			)
@@ -428,6 +431,24 @@ func execute_cheat_command(raw_text: String) -> String:
 				var amt: int = int(arg1) if not arg1.is_empty() else 200
 				AccountManager.add_upgrade_shards(amt)
 				result = "계정 영웅 조각 %+d 적용 (현재 🧩 %d)" % [amt, AccountManager.upgrade_shards]
+		"relic_draft":
+			GlobalData.offer_relic_draft("debug")
+			result = "유물 3택 1 드래프트 모달을 호출했습니다."
+		"relic":
+			if arg1.is_empty():
+				result = "사용법: relic <relic_id> (총 %d종 등록)" % DataManager.relics.size()
+			elif GlobalData.add_relic(arg1, "debug"):
+				result = "유물 지급 완료: %s (보유 %d종)" % [arg1, GlobalData.owned_relics.size()]
+			else:
+				result = "유물 지급 실패(없는 ID 또는 이미 보유한 고유 유물): %s" % arg1
+		"boss_def":
+			TimeManager.current_day_of_month = 30
+			GlobalData.current_day = maxi(30, int(ceil(float(GlobalData.current_day) / 30.0)) * 30)
+			GlobalData.day_changed.emit(GlobalData.current_day)
+			TimeManager.date_changed.emit(TimeManager.current_year, TimeManager.current_season, TimeManager.current_day_of_month)
+			GlobalData.set_phase(GlobalData.GamePhase.DEFENSE)
+			TimeManager.time_updated.emit()
+			result = "★ %d일차 월말 공성 보스 디펜스로 즉시 점프 완료!" % GlobalData.current_day
 		"rogue_d120", "d120":
 			GlobalData.set_game_mode(GlobalData.GAME_MODE_ROGUELIKE)
 			GlobalData.roguelike_meta_settled = false

@@ -22,6 +22,71 @@ const RESEARCH_FILE: String = "research.json"
 const ITEMS_FILE: String = "items.json"
 const RACES_FILE: String = "races.json"
 const TEMPERAMENTS_FILE: String = "temperaments.json"
+const RELICS_FILE: String = "relics.json"
+const WORLD_SECTORS_FILE: String = "world_sectors.json"
+
+const RELIC_RARITIES: Array[String] = ["COMMON", "RARE", "EPIC", "LEGENDARY"]
+const RELIC_RARITY_LABELS: Dictionary = {
+	"COMMON": "일반 (COMMON)",
+	"RARE": "희귀 (RARE)",
+	"EPIC": "영웅 (EPIC)",
+	"LEGENDARY": "전설 (LEGENDARY)",
+}
+const RELIC_RARITY_COLORS: Dictionary = {
+	"COMMON": Color(0.76, 0.80, 0.86, 1.0),
+	"RARE": Color(0.34, 0.72, 1.0, 1.0),
+	"EPIC": Color(0.76, 0.44, 1.0, 1.0),
+	"LEGENDARY": Color(1.0, 0.78, 0.24, 1.0),
+}
+const RELIC_CATEGORIES: Array[String] = ["DEFENSE", "ECONOMY", "EXPEDITION", "COMBAT"]
+const RELIC_CATEGORY_LABELS: Dictionary = {
+	"DEFENSE": "방어전 (DEFENSE)",
+	"ECONOMY": "내정·경제 (ECONOMY)",
+	"EXPEDITION": "원정·탐사 (EXPEDITION)",
+	"COMBAT": "전투·편성 (COMBAT)",
+}
+const RELIC_MODE_SCOPES: Array[String] = ["ALL", "ROGUELIKE_1Y", "SCENARIO_3Y"]
+const RELIC_MODE_SCOPE_LABELS: Dictionary = {
+	"ALL": "전체 모드 (ALL)",
+	"ROGUELIKE_1Y": "1년차 로그라이크 (ROGUELIKE_1Y)",
+	"SCENARIO_3Y": "3년차 시나리오 (SCENARIO_3Y)",
+}
+const RELIC_EFFECT_TYPES: Dictionary = {
+	"wall_max_hp_flat": {"label": "성벽 최대 HP 증가", "format": "flat", "unit": "HP", "category": "DEFENSE"},
+	"wave_end_wall_repair_flat": {"label": "방어전 승리 시 성벽 자동 수리", "format": "flat", "unit": "HP", "category": "DEFENSE"},
+	"defense_start_wall_shield": {"label": "방어전 시작 시 성벽 일회성 보호막", "format": "flat", "unit": "보호막", "category": "DEFENSE"},
+	"defense_start_ally_shield": {"label": "방어전 시작 시 배치 아군 일회성 보호막", "format": "flat", "unit": "보호막", "category": "DEFENSE"},
+	"base_tower_atk_pct": {"label": "기본 포탑 공격력 증가", "format": "pct", "unit": "%", "category": "DEFENSE"},
+	"base_tower_spd_pct": {"label": "기본 포탑 공격속도 증가", "format": "pct", "unit": "%", "category": "DEFENSE"},
+	"custom_tower_cd_reduce_pct": {"label": "커스텀 포탑 쿨다운 감소", "format": "pct", "unit": "%", "category": "DEFENSE"},
+	"defense_enemy_slow_pct": {"label": "침공 몬스터 이동속도 둔화", "format": "pct", "unit": "%", "category": "DEFENSE"},
+	"siege_volatile_dr_pct": {"label": "공성·자폭병 피해 경감", "format": "pct", "unit": "%", "category": "DEFENSE"},
+	"defense_boss_dmg_pct": {"label": "방어전 BOSS 추가 피해", "format": "pct", "unit": "%", "category": "DEFENSE"},
+	"defense_hero_cd_reduce_pct": {"label": "방어전 배치 영웅 스킬 쿨다운 감소", "format": "pct", "unit": "%", "category": "DEFENSE"},
+	"defense_hero_mana_regen_pct": {"label": "방어전 배치 영웅 마나 회복 증가", "format": "pct", "unit": "%", "category": "DEFENSE"},
+	"reserve_garrison_bonus_mult": {"label": "예비 파티(2·3군) 성벽 주둔 보너스 강화", "format": "pct", "unit": "%", "category": "DEFENSE"},
+	"low_wall_dr_pct": {"label": "성벽 저체력(40%↓) 긴급 피해 감소", "format": "pct", "unit": "%", "category": "DEFENSE"},
+	"low_wall_tower_haste_pct": {"label": "성벽 저체력(40%↓) 포탑 가속", "format": "pct", "unit": "%", "category": "DEFENSE"},
+	"max_deploy_cost_flat": {"label": "출정 최대 지휘 코스트 증가", "format": "flat", "unit": "코스트", "category": "COMBAT"},
+	"hero_upkeep_discount_pct": {"label": "영웅 일일 급여 할인", "format": "pct", "unit": "%", "category": "ECONOMY"},
+	"dungeon_move_fatigue_reduce_pct": {"label": "던전 이동 피로도 감소", "format": "pct", "unit": "%", "category": "EXPEDITION"},
+	"loot_gold_pct": {"label": "전리품·던전 골드 획득량 증가", "format": "pct", "unit": "%", "category": "ECONOMY"},
+	"defense_gold_pct": {"label": "방어전 승리 골드 보상 증가", "format": "pct", "unit": "%", "category": "ECONOMY"},
+	"camp_bonus_pct": {"label": "야영지 회복 효율 증가", "format": "pct", "unit": "%", "category": "EXPEDITION"},
+	"mini_dungeon_bonus_gold": {"label": "미니던전 클리어 추가 골드", "format": "flat", "unit": "G", "category": "EXPEDITION"},
+}
+const BOSS_DEFENSE_PATTERNS: Array[String] = [
+	"SUMMON_ESCORT",
+	"WALL_SLAM_CHARGE",
+	"LANE_ROAR_DEBUFF",
+	"SELF_BARRIER",
+]
+const BOSS_DEFENSE_PATTERN_LABELS: Dictionary = {
+	"SUMMON_ESCORT": "호위 몬스터 소환 (SUMMON_ESCORT)",
+	"WALL_SLAM_CHARGE": "성벽 강타 차지 (WALL_SLAM_CHARGE)",
+	"LANE_ROAR_DEBUFF": "레인 공속 저하 포효 (LANE_ROAR_DEBUFF)",
+	"SELF_BARRIER": "보스 보호막 전개 (SELF_BARRIER)",
+}
 
 const EVENT_CATEGORIES: Array[String] = ["NORMAL", "REBELLION"]
 const EVENT_CATEGORY_LABELS: Dictionary = {
@@ -447,6 +512,12 @@ var races: Array[Dictionary] = []
 var race_map: Dictionary = {}
 var temperaments: Array[Dictionary] = []
 var temperament_map: Dictionary = {}
+var relics: Array[Dictionary] = []
+var relic_map: Dictionary = {}
+var world_sector_tuning: Dictionary = {}
+var world_sectors_by_mode: Dictionary = {}
+var world_hubs_by_mode: Dictionary = {}
+var world_sector_map: Dictionary = {}
 var class_groups: Array[Dictionary] = []
 var class_group_map: Dictionary = {}
 const DEFAULT_PROMOTION_MIN_LEVELS: Dictionary = {"N": 6, "R": 11}
@@ -561,6 +632,10 @@ func get_temperaments_file_path() -> String:
 	return get_data_root_path().path_join(TEMPERAMENTS_FILE)
 
 
+func get_relics_file_path() -> String:
+	return get_data_root_path().path_join(RELICS_FILE)
+
+
 func ensure_data_directories() -> void:
 	DirAccess.make_dir_recursive_absolute(get_heroes_dir_path())
 	DirAccess.make_dir_recursive_absolute(get_events_dir_path())
@@ -576,10 +651,12 @@ func reload_all_data() -> void:
 	load_elements()
 	load_races()
 	load_temperaments()
+	load_relics()
 	load_skills()
 	load_equipments()
 	load_classes()
 	load_dungeons()
+	load_world_sectors()
 	load_dungeon_events()
 	load_enemies()
 	load_towers()
@@ -2918,11 +2995,25 @@ func _normalize_dungeon(raw: Dictionary) -> Dictionary:
 	var min_s: int = clampi(int(raw.get("min_stage", 1)), 1, 99)
 	var max_s: int = clampi(int(raw.get("max_stage", 99)), min_s, 99)
 
+	var pref_elems: Array[String] = []
+	var raw_pe: Variant = raw.get("preferred_elements", [])
+	if typeof(raw_pe) == TYPE_ARRAY:
+		for pe in (raw_pe as Array):
+			var pe_norm: String = normalize_element_id(pe, false)
+			if not pe_norm.is_empty() and pe_norm != "NONE" and not pref_elems.has(pe_norm):
+				pref_elems.append(pe_norm)
+	var b_tier: String = str(raw.get("boss_tier", "MINIBOSS" if d_type == "MINI_ROGUE" else "BOSS")).strip_edges().to_upper()
+	if not (b_tier in ["MINIBOSS", "BOSS", "ELITE"]):
+		b_tier = "MINIBOSS" if d_type == "MINI_ROGUE" else "BOSS"
+
 	return {
 		"id": d_id,
 		"name": str(raw.get("name", "이름 없는 던전")),
 		"description": str(raw.get("description", "")),
 		"dungeon_type": d_type,
+		"boss_tier": b_tier,
+		"preferred_elements": pref_elems,
+		"relic_draft_on_clear": bool(raw.get("relic_draft_on_clear", d_type == "MINI_ROGUE")),
 		"min_stage": min_s,
 		"max_stage": max_s,
 		"preferred_seasons": seasons,
@@ -3262,6 +3353,34 @@ func get_enemy_tier_label(tier: String) -> String:
 	return str(ENEMY_TIER_LABELS.get(t, t))
 
 
+func normalize_boss_config(raw_cfg: Variant, fallback_title: String = "") -> Dictionary:
+	var src: Dictionary = raw_cfg as Dictionary if typeof(raw_cfg) == TYPE_DICTIONARY else {}
+	var title_s: String = str(src.get("title", fallback_title)).strip_edges()
+	var enrage_ratio: float = clampf(float(src.get("enrage_hp_ratio", 0.5)), 0.1, 0.9)
+	var enrage_atk: float = clampf(float(src.get("enrage_atk_mult", 1.35)), 1.0, 3.0)
+	var enrage_spd: float = clampf(float(src.get("enrage_spd_mult", 1.25)), 1.0, 2.5)
+	var cc_res: float = clampf(float(src.get("cc_resist", 0.50)), 0.0, 1.0)
+	var pat_cd: float = clampf(float(src.get("defense_pattern_cooldown", 8.5)), 3.0, 30.0)
+	var pats: Array[String] = []
+	var raw_pats: Variant = src.get("defense_patterns", [])
+	if typeof(raw_pats) == TYPE_ARRAY:
+		for p in (raw_pats as Array):
+			var pk: String = str(p).strip_edges().to_upper()
+			if BOSS_DEFENSE_PATTERNS.has(pk) and not pats.has(pk):
+				pats.append(pk)
+	if pats.is_empty():
+		pats = ["SUMMON_ESCORT", "WALL_SLAM_CHARGE", "SELF_BARRIER"]
+	return {
+		"title": title_s,
+		"enrage_hp_ratio": enrage_ratio,
+		"enrage_atk_mult": enrage_atk,
+		"enrage_spd_mult": enrage_spd,
+		"cc_resist": cc_res,
+		"defense_patterns": pats,
+		"defense_pattern_cooldown": pat_cd,
+	}
+
+
 func _normalize_enemy(raw: Dictionary) -> Dictionary:
 	var e_id: String = str(raw.get("id", "")).strip_edges()
 	if e_id.is_empty():
@@ -3343,6 +3462,7 @@ func _normalize_enemy(raw: Dictionary) -> Dictionary:
 		"palette_swapped": bool(raw.get("palette_swapped", false)),
 		"min_difficulty": min_d,
 		"max_difficulty": max_d,
+		"boss_config": normalize_boss_config(raw.get("boss_config", {}), "") if (e_tier == "BOSS" or (typeof(raw.get("boss_config", null)) == TYPE_DICTIONARY and not (raw.get("boss_config") as Dictionary).is_empty())) else {},
 	}
 
 
@@ -3580,6 +3700,7 @@ func save_enemy(enemy_data: Dictionary, existing_id: String = "") -> String:
 		"palette_swapped": bool(enemy_data.get("palette_swapped", false)),
 		"min_difficulty": float(enemy_data.get("min_difficulty", 1.0)),
 		"max_difficulty": float(enemy_data.get("max_difficulty", 99.0)),
+		"boss_config": enemy_data.get("boss_config", prev_en.get("boss_config", {})),
 	})
 
 	var replaced: bool = false
@@ -3647,6 +3768,9 @@ func _write_enemies_file() -> bool:
 		var bid: String = str(e.get("base_enemy_id", "")).strip_edges()
 		if not bid.is_empty():
 			row["base_enemy_id"] = bid
+		var raw_bcfg: Variant = e.get("boss_config", {})
+		if get_enemy_tier(e) == "BOSS" or (typeof(raw_bcfg) == TYPE_DICTIONARY and not (raw_bcfg as Dictionary).is_empty()):
+			row["boss_config"] = normalize_boss_config(raw_bcfg)
 		serialized.append(row)
 	return _write_json_file(get_enemies_file_path(), {"version": 2, "enemies": serialized})
 
@@ -4502,3 +4626,416 @@ func _write_temperaments_file() -> bool:
 			row["unlock_hint"] = hint
 		serialized.append(row)
 	return _write_json_file(get_temperaments_file_path(), {"version": 1, "temperaments": serialized})
+
+
+# ==========================================
+# 유물 (Relics) 데이터 드리븐 로더 (data/relics.json)
+# ==========================================
+func get_relic_rarity_color(rarity: String) -> Color:
+	var r: String = rarity.strip_edges().to_upper()
+	return RELIC_RARITY_COLORS.get(r, RELIC_RARITY_COLORS["COMMON"])
+
+
+func get_relic_rarity_label(rarity: String) -> String:
+	var r: String = rarity.strip_edges().to_upper()
+	return str(RELIC_RARITY_LABELS.get(r, r))
+
+
+func get_relic_category_label(category: String) -> String:
+	var c: String = category.strip_edges().to_upper()
+	return str(RELIC_CATEGORY_LABELS.get(c, c))
+
+
+func format_relic_effect_korean(eff: Dictionary, stacks: int = 1) -> String:
+	var etype: String = str(eff.get("type", "")).strip_edges()
+	var val: float = float(eff.get("value", 0.0)) * float(maxi(1, stacks))
+	var info: Dictionary = RELIC_EFFECT_TYPES.get(etype, {})
+	var lbl: String = str(info.get("label", etype))
+	var fmt: String = str(info.get("format", "flat"))
+	var unit: String = str(info.get("unit", ""))
+	if fmt == "pct":
+		return "%s %+.0f%%" % [lbl, val * 100.0]
+	if absf(val - roundf(val)) < 0.001:
+		return "%s %+d%s" % [lbl, roundi(val), (" " + unit) if not unit.is_empty() else ""]
+	return "%s %+.2f%s" % [lbl, val, (" " + unit) if not unit.is_empty() else ""]
+
+
+func format_relic_effects_summary(relic: Dictionary, stacks: int = 1, separator: String = " · ") -> String:
+	var parts: PackedStringArray = []
+	for raw_e in relic.get("effects", []):
+		if typeof(raw_e) == TYPE_DICTIONARY:
+			parts.append(format_relic_effect_korean(raw_e as Dictionary, stacks))
+	return separator.join(parts) if not parts.is_empty() else "특수 효과 없음"
+
+
+func is_relic_allowed_in_mode(relic: Dictionary, game_mode: String) -> bool:
+	var scopes: Array = relic.get("mode_scope", ["ALL"])
+	if scopes.is_empty() or scopes.has("ALL"):
+		return true
+	var mode_u: String = game_mode.strip_edges().to_upper()
+	return scopes.has(mode_u)
+
+
+func _normalize_relic(raw: Dictionary) -> Dictionary:
+	var rid: String = str(raw.get("id", "")).strip_edges()
+	var r_name: String = str(raw.get("name", rid)).strip_edges()
+	if r_name.is_empty():
+		r_name = rid if not rid.is_empty() else "새 유물"
+	var rarity: String = str(raw.get("rarity", "COMMON")).strip_edges().to_upper()
+	if not RELIC_RARITIES.has(rarity):
+		rarity = "COMMON"
+	var cat: String = str(raw.get("category", "DEFENSE")).strip_edges().to_upper()
+	if not RELIC_CATEGORIES.has(cat):
+		cat = "DEFENSE"
+	var scopes_out: Array[String] = []
+	var raw_scopes: Variant = raw.get("mode_scope", ["ALL"])
+	if typeof(raw_scopes) == TYPE_ARRAY:
+		for s in (raw_scopes as Array):
+			var su: String = str(s).strip_edges().to_upper()
+			if RELIC_MODE_SCOPES.has(su) and not scopes_out.has(su):
+				scopes_out.append(su)
+	if scopes_out.is_empty():
+		scopes_out.append("ALL")
+	var effs_out: Array[Dictionary] = []
+	var raw_effs: Variant = raw.get("effects", [])
+	if typeof(raw_effs) == TYPE_ARRAY:
+		for re in (raw_effs as Array):
+			if typeof(re) != TYPE_DICTIONARY:
+				continue
+			var ed: Dictionary = re as Dictionary
+			var etype: String = str(ed.get("type", "")).strip_edges()
+			if etype.is_empty():
+				continue
+			effs_out.append({
+				"type": etype,
+				"value": float(ed.get("value", 0.0)),
+				"target": str(ed.get("target", "")).strip_edges(),
+			})
+	return {
+		"id": rid,
+		"name": r_name,
+		"rarity": rarity,
+		"category": cat,
+		"mode_scope": scopes_out,
+		"icon_path": str(raw.get("icon_path", "")).strip_edges(),
+		"description": str(raw.get("description", "")).strip_edges(),
+		"effects": effs_out,
+		"stackable": bool(raw.get("stackable", false)),
+		"enabled": bool(raw.get("enabled", true)),
+	}
+
+
+func load_relics() -> void:
+	relics.clear()
+	relic_map.clear()
+	var data: Dictionary = _load_json_dict_with_fallback(RELICS_FILE, "relics")
+	if data.is_empty():
+		return
+	var raw_list: Variant = data.get("relics", [])
+	if typeof(raw_list) != TYPE_ARRAY:
+		return
+	for raw_r in (raw_list as Array):
+		if typeof(raw_r) != TYPE_DICTIONARY:
+			continue
+		var norm: Dictionary = _normalize_relic(raw_r as Dictionary)
+		var rid: String = str(norm.get("id", ""))
+		if rid.is_empty():
+			continue
+		relics.append(norm)
+		relic_map[rid] = norm
+
+
+func get_relic(relic_id: String) -> Dictionary:
+	return relic_map.get(relic_id.strip_edges(), {})
+
+
+func save_relic(relic_data: Dictionary, existing_id: String = "") -> String:
+	ensure_data_directories()
+	var target_id: String = existing_id.strip_edges()
+	if target_id.is_empty():
+		var raw_id: String = str(relic_data.get("id", "")).strip_edges()
+		target_id = _sanitize_filename(raw_id) if not raw_id.is_empty() else ("relic_" + _sanitize_filename(str(relic_data.get("name", ""))))
+		if target_id.is_empty() or target_id == "relic_":
+			target_id = "relic_%d" % Time.get_unix_time_from_system()
+		var base_id: String = target_id
+		var suffix: int = 2
+		while relic_map.has(target_id):
+			target_id = "%s_%d" % [base_id, suffix]
+			suffix += 1
+
+	var prev_r: Dictionary = relic_map.get(target_id, {})
+	var merged: Dictionary = relic_data.duplicate(true)
+	merged["id"] = target_id
+	if not merged.has("icon_path") and prev_r.has("icon_path"):
+		merged["icon_path"] = prev_r.get("icon_path", "")
+	var clean: Dictionary = _normalize_relic(merged)
+
+	var replaced: bool = false
+	for i in range(relics.size()):
+		if str(relics[i].get("id", "")) == target_id:
+			relics[i] = clean
+			replaced = true
+			break
+	if not replaced:
+		relics.append(clean)
+
+	if _write_relics_file():
+		reload_all_data()
+		return target_id
+	return ""
+
+
+func delete_relic(relic_id: String) -> bool:
+	var rid: String = relic_id.strip_edges()
+	if rid.is_empty():
+		return false
+	var idx: int = -1
+	for i in range(relics.size()):
+		if str(relics[i].get("id", "")) == rid:
+			idx = i
+			break
+	if idx == -1:
+		return false
+	relics.remove_at(idx)
+	if _write_relics_file():
+		reload_all_data()
+		return true
+	return false
+
+
+func _write_relics_file() -> bool:
+	var serialized: Array = []
+	for r in relics:
+		serialized.append({
+			"id": str(r.get("id", "")),
+			"name": str(r.get("name", "")),
+			"rarity": str(r.get("rarity", "COMMON")),
+			"category": str(r.get("category", "DEFENSE")),
+			"mode_scope": r.get("mode_scope", ["ALL"]),
+			"icon_path": str(r.get("icon_path", "")),
+			"description": str(r.get("description", "")),
+			"effects": r.get("effects", []),
+			"stackable": bool(r.get("stackable", false)),
+			"enabled": bool(r.get("enabled", true)),
+		})
+	return _write_json_file(get_relics_file_path(), {"version": 1, "relics": serialized})
+
+
+# ==========================================
+# 전역 구획 지도(World Sectors) 데이터 로더 (data/world_sectors.json)
+# ==========================================
+func load_world_sectors() -> void:
+	world_sector_tuning = {
+		"large_camp_relic_guaranteed": false,
+		"large_camp_relic_chance": 0.45,
+		"mini_dungeon_relic_guaranteed": false,
+		"mini_dungeon_relic_chance": 0.40,
+		"sector_clear_relic_guaranteed": true,
+		"defense_cycle_patrol_respawn_min": 1,
+		"defense_cycle_patrol_respawn_max": 2,
+	}
+	world_sectors_by_mode.clear()
+	world_hubs_by_mode.clear()
+	world_sector_map.clear()
+
+	var data: Dictionary = _load_json_dict_with_fallback(WORLD_SECTORS_FILE, "modes")
+	if data.is_empty():
+		return
+
+	var raw_tuning: Variant = data.get("tuning", {})
+	if typeof(raw_tuning) == TYPE_DICTIONARY:
+		var td: Dictionary = raw_tuning as Dictionary
+		for tk in td:
+			world_sector_tuning[str(tk)] = td[tk]
+
+	var raw_modes: Variant = data.get("modes", {})
+	if typeof(raw_modes) != TYPE_DICTIONARY:
+		return
+
+	for mode_k in (raw_modes as Dictionary):
+		var mk: String = str(mode_k).strip_edges().to_upper()
+		var m_body: Variant = (raw_modes as Dictionary)[mode_k]
+		if typeof(m_body) != TYPE_DICTIONARY:
+			continue
+		var m_dict: Dictionary = m_body as Dictionary
+
+		var raw_hub: Dictionary = m_dict.get("hub", {}) if typeof(m_dict.get("hub", {})) == TYPE_DICTIONARY else {}
+		var hub_pos_arr: Array = raw_hub.get("map_pos", [0.07, 0.50]) if typeof(raw_hub.get("map_pos", [])) == TYPE_ARRAY else [0.07, 0.50]
+		var hub_conn: Array[String] = []
+		if typeof(raw_hub.get("connected_sector_ids", [])) == TYPE_ARRAY:
+			for cid in (raw_hub["connected_sector_ids"] as Array):
+				var cs: String = str(cid).strip_edges()
+				if not cs.is_empty() and not hub_conn.has(cs):
+					hub_conn.append(cs)
+		world_hubs_by_mode[mk] = {
+			"id": str(raw_hub.get("id", "citadel_hub")),
+			"name": str(raw_hub.get("name", "아군 성벽 (본진)")),
+			"map_pos": Vector2(
+				clampf(float(hub_pos_arr[0]) if hub_pos_arr.size() >= 1 else 0.07, 0.03, 0.97),
+				clampf(float(hub_pos_arr[1]) if hub_pos_arr.size() >= 2 else 0.50, 0.06, 0.94)
+			),
+			"connected_sector_ids": hub_conn,
+		}
+
+		var norm_list: Array[Dictionary] = []
+		var raw_sectors: Variant = m_dict.get("sectors", [])
+		if typeof(raw_sectors) == TYPE_ARRAY:
+			for raw_s in (raw_sectors as Array):
+				if typeof(raw_s) != TYPE_DICTIONARY:
+					continue
+				var ns: Dictionary = _normalize_world_sector(raw_s as Dictionary, mk)
+				if str(ns.get("id", "")).is_empty():
+					continue
+				norm_list.append(ns)
+				world_sector_map[str(ns["id"])] = ns
+		world_sectors_by_mode[mk] = norm_list
+
+
+func _normalize_world_sector(raw: Dictionary, mode_key: String) -> Dictionary:
+	var sid: String = str(raw.get("id", "")).strip_edges()
+	var pos_arr: Array = raw.get("map_pos", [0.5, 0.5]) if typeof(raw.get("map_pos", [])) == TYPE_ARRAY else [0.5, 0.5]
+	var conn_ids: Array[String] = []
+	if typeof(raw.get("connected_sector_ids", [])) == TYPE_ARRAY:
+		for c in (raw["connected_sector_ids"] as Array):
+			var cs: String = str(c).strip_edges()
+			if not cs.is_empty() and not conn_ids.has(cs):
+				conn_ids.append(cs)
+	var req_any: Array[String] = []
+	if typeof(raw.get("unlock_requires_any", [])) == TYPE_ARRAY:
+		for r in (raw["unlock_requires_any"] as Array):
+			var rs: String = str(r).strip_edges()
+			if not rs.is_empty() and not req_any.has(rs):
+				req_any.append(rs)
+	var dom_elems: Array[String] = []
+	if typeof(raw.get("dominant_elements", [])) == TYPE_ARRAY:
+		for el in (raw["dominant_elements"] as Array):
+			var en: String = normalize_element_id(el, false)
+			if not en.is_empty() and en != "NONE" and not dom_elems.has(en):
+				dom_elems.append(en)
+	if dom_elems.is_empty():
+		dom_elems = ["EARTH", "FIRE"]
+	var mini_ids: Array[String] = []
+	if typeof(raw.get("mini_dungeon_ids", [])) == TYPE_ARRAY:
+		for mid in (raw["mini_dungeon_ids"] as Array):
+			var ms: String = str(mid).strip_edges()
+			if not ms.is_empty() and not mini_ids.has(ms):
+				mini_ids.append(ms)
+	var drop_ids: Array[String] = []
+	if typeof(raw.get("drop_equipment_ids", [])) == TYPE_ARRAY:
+		for did in (raw["drop_equipment_ids"] as Array):
+			var ds: String = str(did).strip_edges()
+			if not ds.is_empty() and not drop_ids.has(ds):
+				drop_ids.append(ds)
+	var tags: Array[String] = []
+	if typeof(raw.get("tags", [])) == TYPE_ARRAY:
+		for tg in (raw["tags"] as Array):
+			var ts: String = str(tg).strip_edges().to_upper()
+			if not ts.is_empty() and not tags.has(ts):
+				tags.append(ts)
+	var raw_plc: Dictionary = raw.get("placement", {}) if typeof(raw.get("placement", {})) == TYPE_DICTIONARY else {}
+	var raw_obj: Dictionary = raw.get("objectives", {}) if typeof(raw.get("objectives", {})) == TYPE_DICTIONARY else {}
+	var raw_rew: Dictionary = raw.get("conquest_rewards", {}) if typeof(raw.get("conquest_rewards", {})) == TYPE_DICTIONARY else {}
+	var raw_inc: Dictionary = raw_rew.get("daily_income", {}) if typeof(raw_rew.get("daily_income", {})) == TYPE_DICTIONARY else {}
+	var clean_inc: Dictionary = {}
+	for rk in raw_inc:
+		var iv: int = maxi(0, int(raw_inc[rk]))
+		if iv > 0:
+			clean_inc[str(rk)] = iv
+	var wave_tpls: Array = (raw.get("large_camp_wave_templates", []) as Array).duplicate(true) if typeof(raw.get("large_camp_wave_templates", [])) == TYPE_ARRAY else []
+	var raw_env: Variant = raw.get("environment_gimmick", {})
+	var env_gimmick: Dictionary = {}
+	if typeof(raw_env) == TYPE_DICTIONARY and not (raw_env as Dictionary).is_empty():
+		var ed: Dictionary = raw_env as Dictionary
+		env_gimmick = {
+			"id": str(ed.get("id", "NONE")).strip_edges().to_upper(),
+			"name": str(ed.get("name", "")).strip_edges(),
+			"summary": str(ed.get("summary", "")).strip_edges(),
+			"threat_step_delta": clampi(int(ed.get("threat_step_delta", 0)), -2, 3),
+			"supply_bonus_mult": clampf(float(ed.get("supply_bonus_mult", 1.0)), 0.5, 2.0),
+		}
+
+	var large_camp_cnt: int = clampi(int(raw_plc.get("large_camp_count", 1)), 0, 4)
+	var mini_cnt: int = clampi(int(raw_plc.get("mini_dungeon_count", 1)), 0, 3)
+	var has_boss: bool = bool(raw_plc.get("has_sector_boss", false))
+
+	return {
+		"id": sid,
+		"mode": mode_key,
+		"name": str(raw.get("name", sid)),
+		"description": str(raw.get("description", "")),
+		"ring": clampi(int(raw.get("ring", 1)), 1, 5),
+		"is_starting_sector": bool(raw.get("is_starting_sector", false)),
+		"map_pos": Vector2(
+			clampf(float(pos_arr[0]) if pos_arr.size() >= 1 else 0.5, 0.05, 0.96),
+			clampf(float(pos_arr[1]) if pos_arr.size() >= 2 else 0.5, 0.08, 0.92)
+		),
+		"connected_sector_ids": conn_ids,
+		"unlock_requires_any": req_any,
+		"theme": str(raw.get("theme", "외곽 전선")),
+		"dominant_elements": dom_elems,
+		"danger_tier": clampi(int(raw.get("danger_tier", 1)), 1, 5),
+		"difficulty_bonus": maxf(0.0, float(raw.get("difficulty_bonus", 0.0))),
+		"grid_width": clampi(int(raw.get("grid_width", 17)), 9, 25),
+		"grid_height": clampi(int(raw.get("grid_height", 11)), 7, 19),
+		"layout_style": str(raw.get("layout_style", "CONCENTRIC_CITADEL")).strip_edges().to_upper(),
+		"base_dungeon_id": str(raw.get("base_dungeon_id", "dun_outer_wasteland")).strip_edges(),
+		"mini_dungeon_ids": mini_ids,
+		"drop_equipment_ids": drop_ids,
+		"tags": tags,
+		"environment_gimmick": env_gimmick,
+		"large_camp_wave_templates": wave_tpls,
+		"placement": {
+			"large_camp_count": large_camp_cnt,
+			"large_camp_waves": clampi(int(raw_plc.get("large_camp_waves", 3)), 2, 5),
+			"mini_dungeon_count": mini_cnt,
+			"has_sector_boss": has_boss,
+			"outpost_count": clampi(int(raw_plc.get("outpost_count", 2)), 0, 6),
+			"treasure_count": clampi(int(raw_plc.get("treasure_count", 3)), 1, 6),
+			"supply_count": clampi(int(raw_plc.get("supply_count", 2)), 1, 5),
+			"event_count": clampi(int(raw_plc.get("event_count", 3)), 1, 6),
+		},
+		"objectives": {
+			"require_large_camps": bool(raw_obj.get("require_large_camps", large_camp_cnt > 0)),
+			"require_mini_dungeons": bool(raw_obj.get("require_mini_dungeons", false)),
+			"require_sector_boss": bool(raw_obj.get("require_sector_boss", has_boss)),
+		},
+		"conquest_rewards": {
+			"daily_income": clean_inc,
+			"max_deploy_cost_bonus": maxi(0, int(raw_rew.get("max_deploy_cost_bonus", 0))),
+			"defense_weaken_stacks": maxi(0, int(raw_rew.get("defense_weaken_stacks", 1))),
+			"offer_relic": bool(raw_rew.get("offer_relic", true)),
+		},
+	}
+
+
+func get_world_sectors_for_mode(mode_key: String) -> Array[Dictionary]:
+	var mk: String = mode_key.strip_edges().to_upper()
+	if world_sectors_by_mode.has(mk):
+		return world_sectors_by_mode[mk]
+	if world_sectors_by_mode.has("SCENARIO_3Y"):
+		return world_sectors_by_mode["SCENARIO_3Y"]
+	return []
+
+
+func get_world_hub_for_mode(mode_key: String) -> Dictionary:
+	var mk: String = mode_key.strip_edges().to_upper()
+	if world_hubs_by_mode.has(mk):
+		return world_hubs_by_mode[mk]
+	if world_hubs_by_mode.has("SCENARIO_3Y"):
+		return world_hubs_by_mode["SCENARIO_3Y"]
+	return {"id": "citadel_hub", "name": "아군 성벽 (본진)", "map_pos": Vector2(0.07, 0.50), "connected_sector_ids": []}
+
+
+func get_world_sector(sector_id: String, mode_key: String = "") -> Dictionary:
+	var sid: String = sector_id.strip_edges()
+	if world_sector_map.has(sid):
+		return world_sector_map[sid]
+	if not mode_key.is_empty():
+		for s in get_world_sectors_for_mode(mode_key):
+			if str(s.get("id", "")) == sid:
+				return s
+	return {}
+
+
+func get_world_sector_tuning() -> Dictionary:
+	return world_sector_tuning.duplicate(true)

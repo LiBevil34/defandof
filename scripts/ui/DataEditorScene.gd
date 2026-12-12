@@ -360,6 +360,14 @@ var enemy_ap_spin: SpinBox = null
 var enemy_dmg_type_option: OptionButton = null
 var enemy_scale_preview_label: Label = null
 var enemy_palette_swap_button: Button = null
+var _enemy_boss_config_panel: PanelContainer = null
+var _enemy_boss_title_edit: LineEdit = null
+var _enemy_boss_enrage_hp_spin: SpinBox = null
+var _enemy_boss_enrage_atk_spin: SpinBox = null
+var _enemy_boss_enrage_spd_spin: SpinBox = null
+var _enemy_boss_cc_resist_spin: SpinBox = null
+var _enemy_boss_pat_cd_spin: SpinBox = null
+var _enemy_boss_pattern_checks: Dictionary = {} # pattern_key -> CheckBox
 
 var tower_role_option: OptionButton = null
 var tower_cost_wood_spin: SpinBox = null
@@ -438,6 +446,29 @@ var _temp_hint_edit: LineEdit = null
 var _temp_stat_spins: Dictionary = {} # stat_key -> SpinBox
 var _temp_status_label: Label = null
 var _temp_delete_button: Button = null
+
+# --- 15. 유물(Relics) 편집기 UI (data/relics.json) ---
+var _selected_relic_id: String = ""
+var _relic_list: ItemList = null
+var _relic_cat_filter_option: OptionButton = null
+var _relic_rarity_filter_option: OptionButton = null
+var _relic_id_label: Label = null
+var _relic_id_edit: LineEdit = null
+var _relic_name_edit: LineEdit = null
+var _relic_rarity_option: OptionButton = null
+var _relic_category_option: OptionButton = null
+var _relic_mode_scope_checks: Dictionary = {} # scope_key -> CheckBox
+var _relic_icon_edit: LineEdit = null
+var _relic_icon_preview: TextureRect = null
+var _relic_desc_edit: TextEdit = null
+var _relic_stackable_check: CheckBox = null
+var _relic_enabled_check: CheckBox = null
+var _relic_effects_vbox: VBoxContainer = null
+var _relic_effect_rows: Array[Dictionary] = [] # [{ "type_opt", "val_spin", "target_edit", "preview_lbl" }]
+var _relic_summary_preview_label: Label = null
+var _relic_status_label: Label = null
+var _relic_delete_button: Button = null
+var _relic_delete_confirm_dialog: ConfirmationDialog = null
 
 
 func _ready() -> void:
@@ -523,6 +554,7 @@ func _ready() -> void:
 	_clear_item_form()
 	_clear_research_form()
 	_clear_story_form()
+	_clear_relic_form()
 
 
 func _set_editor_status(lbl: Label, msg: String, is_ok: bool = true) -> void:
@@ -1005,6 +1037,7 @@ func _build_dynamic_hierarchy_and_enemy_controls() -> void:
 		_build_story_tab(tab_ctrl as TabContainer)
 		_build_race_tab(tab_ctrl as TabContainer)
 		_build_temperament_tab(tab_ctrl as TabContainer)
+		_build_relic_tab(tab_ctrl as TabContainer)
 
 	_attach_all_search_bars()
 	_story_preview_overlay = STORY_OVERLAY_SCRIPT.new()
@@ -1111,6 +1144,8 @@ func _attach_all_search_bars() -> void:
 		_attach_search_filter("race", _race_list)
 	if _temp_list != null:
 		_attach_search_filter("temperament", _temp_list)
+	if _relic_list != null:
+		_attach_search_filter("relic", _relic_list)
 
 
 func _get_search_query(key: String) -> String:
@@ -1898,6 +1933,9 @@ func _enhance_enemy_tab() -> void:
 		for t_key in DataManager.ENEMY_TIERS:
 			enemy_tier_option.add_item(DataManager.get_enemy_tier_label(t_key))
 			enemy_tier_option.set_item_metadata(enemy_tier_option.item_count - 1, t_key)
+		enemy_tier_option.item_selected.connect(func(_idx: int) -> void:
+			_refresh_enemy_boss_config_visibility()
+		)
 		enemy_faction_option = OptionButton.new()
 		enemy_faction_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for pair in [["MONSTER", "괴물 (MONSTER)"], ["BANDIT", "산적단 (BANDIT)"], ["REBEL", "반란군 (REBEL)"], ["CULT", "교단 (CULT)"]]:
@@ -1936,6 +1974,68 @@ func _enhance_enemy_tab() -> void:
 		enemy_hp_spin.value_changed.connect(func(_v: float) -> void: _update_enemy_scale_preview())
 		enemy_atk_spin.value_changed.connect(func(_v: float) -> void: _update_enemy_scale_preview())
 		enemy_def_spin.value_changed.connect(func(_v: float) -> void: _update_enemy_scale_preview())
+
+		# BOSS 티어 전용 boss_config 편집 패널 (enemy_tier == "BOSS"일 때만 노출)
+		_enemy_boss_config_panel = PanelContainer.new()
+		_enemy_boss_config_panel.name = "EnemyBossConfigPanel"
+		_enemy_boss_config_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_enemy_boss_config_panel.add_theme_stylebox_override(
+			"panel",
+			AssetManager.make_panel_style(Color(0.14, 0.08, 0.10, 0.94), Color(0.95, 0.36, 0.32, 0.9), 8, 2, 10)
+		)
+		var bc_vb := VBoxContainer.new()
+		bc_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bc_vb.add_theme_constant_override("separation", 8)
+		_enemy_boss_config_panel.add_child(bc_vb)
+
+		var bc_hdr := Label.new()
+		bc_hdr.text = "🔥 BOSS 전용 설정 (boss_config — enemy_tier == BOSS)"
+		bc_hdr.modulate = Color(1.0, 0.65, 0.50)
+		bc_vb.add_child(bc_hdr)
+
+		var bc_grid := GridContainer.new()
+		bc_grid.columns = 6
+		bc_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bc_grid.add_theme_constant_override("h_separation", 8)
+		bc_grid.add_theme_constant_override("v_separation", 6)
+		_enemy_boss_title_edit = LineEdit.new()
+		_enemy_boss_title_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_enemy_boss_title_edit.placeholder_text = "보스 이명 (예: 심연의 재앙)"
+		_enemy_boss_enrage_hp_spin = _make_spin(0.10, 0.90, 0.05, 0.50)
+		_enemy_boss_enrage_atk_spin = _make_spin(1.00, 3.00, 0.05, 1.35)
+		_enemy_boss_enrage_spd_spin = _make_spin(1.00, 2.50, 0.05, 1.25)
+		_enemy_boss_cc_resist_spin = _make_spin(0.00, 1.00, 0.05, 0.50)
+		_enemy_boss_pat_cd_spin = _make_spin(3.0, 30.0, 0.5, 8.5)
+		_add_labeled_control(bc_grid, "보스 이명(title)", _enemy_boss_title_edit)
+		_add_labeled_control(bc_grid, "광폭 HP비율", _enemy_boss_enrage_hp_spin)
+		_add_labeled_control(bc_grid, "광폭 공격배율", _enemy_boss_enrage_atk_spin)
+		_add_labeled_control(bc_grid, "광폭 속도배율", _enemy_boss_enrage_spd_spin)
+		_add_labeled_control(bc_grid, "하드CC저항", _enemy_boss_cc_resist_spin)
+		_add_labeled_control(bc_grid, "패턴쿨(초)", _enemy_boss_pat_cd_spin)
+		bc_vb.add_child(bc_grid)
+
+		var pat_lbl := Label.new()
+		pat_lbl.text = "방어전 보스 패턴 (defense_patterns):"
+		pat_lbl.modulate = Color(0.95, 0.85, 0.65)
+		bc_vb.add_child(pat_lbl)
+
+		var pat_grid := GridContainer.new()
+		pat_grid.columns = 2
+		pat_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pat_grid.add_theme_constant_override("h_separation", 12)
+		pat_grid.add_theme_constant_override("v_separation", 4)
+		_enemy_boss_pattern_checks.clear()
+		for pkey in DataManager.BOSS_DEFENSE_PATTERNS:
+			var cb := CheckBox.new()
+			cb.text = str(DataManager.BOSS_DEFENSE_PATTERN_LABELS.get(pkey, pkey))
+			cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pat_grid.add_child(cb)
+			_enemy_boss_pattern_checks[pkey] = cb
+		bc_vb.add_child(pat_grid)
+
+		_enemy_boss_config_panel.visible = false
+		en_form_vb.add_child(_enemy_boss_config_panel)
+		en_form_vb.move_child(_enemy_boss_config_panel, enemy_scale_preview_label.get_index() + 1)
 
 	var save_parent := enemy_save_button.get_parent()
 	if save_parent != null:
@@ -3115,6 +3215,7 @@ func _on_reload_all_pressed() -> void:
 	_set_editor_status(_res_status_label, "연구 %d개를 다시 불러왔습니다." % DataManager.researches.size())
 	_set_editor_status(_story_status_label, "스토리 %d개를 다시 불러왔습니다." % DataManager.stories.size())
 	_set_editor_status(_race_status_label, "종족 %d개를 다시 불러왔습니다." % DataManager.races.size())
+	_set_editor_status(_relic_status_label, "유물 %d개를 다시 불러왔습니다." % DataManager.relics.size())
 
 
 func _refresh_lists() -> void:
@@ -3389,6 +3490,36 @@ func _refresh_lists() -> void:
 			if not _selected_temperament_id.is_empty() and tid == _selected_temperament_id:
 				_temp_list.select(idx)
 		_update_list_count_title("temperament", _temp_list.item_count, DataManager.temperaments.size())
+
+	if _relic_list != null:
+		var q_rel: String = _get_search_query("relic")
+		var r_cat_flt: String = "ALL"
+		if _relic_cat_filter_option != null and _relic_cat_filter_option.selected >= 0:
+			r_cat_flt = str(_relic_cat_filter_option.get_item_metadata(_relic_cat_filter_option.selected))
+		var r_rar_flt: String = "ALL"
+		if _relic_rarity_filter_option != null and _relic_rarity_filter_option.selected >= 0:
+			r_rar_flt = str(_relic_rarity_filter_option.get_item_metadata(_relic_rarity_filter_option.selected))
+		_relic_list.clear()
+		for rel in DataManager.relics:
+			var rid: String = str(rel.get("id", ""))
+			var rcat: String = str(rel.get("category", "DEFENSE"))
+			var rrar: String = str(rel.get("rarity", "COMMON"))
+			if r_cat_flt != "ALL" and rcat != r_cat_flt:
+				continue
+			if r_rar_flt != "ALL" and rrar != r_rar_flt:
+				continue
+			var dis_tag: String = "[비활성]" if not bool(rel.get("enabled", true)) else ""
+			var txt: String = "%s[%s][%s] %s — %s" % [
+				dis_tag, rrar, rcat, str(rel.get("name", rid)), DataManager.format_relic_effects_summary(rel, 1)
+			]
+			if not q_rel.is_empty() and (txt + " " + rid + " " + str(rel.get("description", ""))).to_lower().find(q_rel) == -1:
+				continue
+			var idx: int = _relic_list.add_item(txt)
+			_relic_list.set_item_metadata(idx, rid)
+			_relic_list.set_item_custom_fg_color(idx, DataManager.get_relic_rarity_color(rrar).lightened(0.15))
+			if not _selected_relic_id.is_empty() and rid == _selected_relic_id:
+				_relic_list.select(idx)
+		_update_list_count_title("relic", _relic_list.item_count, DataManager.relics.size())
 
 
 # ==========================================
@@ -4999,6 +5130,8 @@ func _on_enemy_selected(index: int) -> void:
 	enemy_seasons_edit.text = ", ".join(s_arr)
 	enemy_desc_edit.text = str(en.get("description", ""))
 	_apply_enemy_skill_checks(en.get("passive_skill_ids", []), en.get("active_skill_ids", []))
+	_apply_enemy_boss_config_form(en.get("boss_config", {}))
+	_refresh_enemy_boss_config_visibility()
 	enemy_delete_button.disabled = false
 	_set_editor_status(enemy_status_label, "")
 	_update_enemy_scale_preview()
@@ -5056,6 +5189,8 @@ func _clear_enemy_form() -> void:
 	enemy_seasons_edit.text = "ALL"
 	enemy_desc_edit.text = ""
 	_apply_enemy_skill_checks([], [])
+	_apply_enemy_boss_config_form({})
+	_refresh_enemy_boss_config_visibility()
 	enemy_delete_button.disabled = true
 	_update_enemy_scale_preview()
 
@@ -5089,6 +5224,7 @@ func _on_enemy_save_pressed() -> void:
 	var min_d: float = enemy_min_diff_spin.value if enemy_min_diff_spin != null else 1.0
 	var max_d: float = maxf(min_d, enemy_max_diff_spin.value) if enemy_max_diff_spin != null else 99.0
 
+	var tier_val: String = _get_selected_dropdown_skill_id(enemy_tier_option) if enemy_tier_option != null else DataManager.normalize_enemy_tier("", enemy_type_option.get_item_text(enemy_type_option.selected))
 	var payload: Dictionary = {
 		"name": e_name,
 		"description": enemy_desc_edit.text.strip_edges(),
@@ -5097,7 +5233,7 @@ func _on_enemy_save_pressed() -> void:
 		"archetype": arch_id,
 		"element": _get_selected_dropdown_skill_id(enemy_element_option),
 		"enemy_type": enemy_type_option.get_item_text(enemy_type_option.selected),
-		"enemy_tier": _get_selected_dropdown_skill_id(enemy_tier_option) if enemy_tier_option != null else DataManager.normalize_enemy_tier("", enemy_type_option.get_item_text(enemy_type_option.selected)),
+		"enemy_tier": tier_val,
 		"max_hp": int(enemy_hp_spin.value),
 		"ad": int(enemy_atk_spin.value),
 		"ap": int(enemy_ap_spin.value) if enemy_ap_spin != null else int(enemy_atk_spin.value),
@@ -5114,6 +5250,8 @@ func _on_enemy_save_pressed() -> void:
 		"active_skill_ids": a_ids,
 		"allowed_seasons": seasons,
 	}
+	if tier_val == "BOSS":
+		payload["boss_config"] = _collect_enemy_boss_config_form()
 	var saved_id: String = DataManager.save_enemy(payload, _selected_enemy_id)
 	if saved_id.is_empty():
 		_set_editor_status(enemy_status_label, "저장 실패: enemies.json 쓰기 권한을 확인하세요.", false)
@@ -6191,3 +6329,575 @@ func _on_temperament_delete_pressed() -> void:
 		_set_editor_status(_temp_status_label, "삭제 완료: %s" % target_id)
 	else:
 		_set_editor_status(_temp_status_label, "삭제 실패: 기질을 찾을 수 없습니다.", false)
+
+
+# ==========================================
+# 적 편집기 BOSS 전용 boss_config 헬퍼
+# ==========================================
+func _refresh_enemy_boss_config_visibility() -> void:
+	if _enemy_boss_config_panel == null or enemy_tier_option == null:
+		return
+	var tier_val: String = _get_selected_dropdown_skill_id(enemy_tier_option)
+	_enemy_boss_config_panel.visible = (tier_val == "BOSS")
+
+
+func _apply_enemy_boss_config_form(raw_cfg: Variant) -> void:
+	if _enemy_boss_config_panel == null:
+		return
+	var cfg: Dictionary = DataManager.normalize_boss_config(raw_cfg)
+	_enemy_boss_title_edit.text = str(cfg.get("title", ""))
+	_enemy_boss_enrage_hp_spin.value = float(cfg.get("enrage_hp_ratio", 0.5))
+	_enemy_boss_enrage_atk_spin.value = float(cfg.get("enrage_atk_mult", 1.35))
+	_enemy_boss_enrage_spd_spin.value = float(cfg.get("enrage_spd_mult", 1.25))
+	_enemy_boss_cc_resist_spin.value = float(cfg.get("cc_resist", 0.50))
+	_enemy_boss_pat_cd_spin.value = float(cfg.get("defense_pattern_cooldown", 8.5))
+	var pats: Array = cfg.get("defense_patterns", [])
+	for pkey in _enemy_boss_pattern_checks:
+		var cb: CheckBox = _enemy_boss_pattern_checks[pkey] as CheckBox
+		if cb != null:
+			cb.button_pressed = pats.has(pkey)
+
+
+func _collect_enemy_boss_config_form() -> Dictionary:
+	var pats: Array[String] = []
+	for pkey in DataManager.BOSS_DEFENSE_PATTERNS:
+		var cb: CheckBox = _enemy_boss_pattern_checks.get(pkey) as CheckBox
+		if cb != null and cb.button_pressed:
+			pats.append(pkey)
+	return DataManager.normalize_boss_config({
+		"title": _enemy_boss_title_edit.text.strip_edges(),
+		"enrage_hp_ratio": snappedf(_enemy_boss_enrage_hp_spin.value, 0.01),
+		"enrage_atk_mult": snappedf(_enemy_boss_enrage_atk_spin.value, 0.01),
+		"enrage_spd_mult": snappedf(_enemy_boss_enrage_spd_spin.value, 0.01),
+		"cc_resist": snappedf(_enemy_boss_cc_resist_spin.value, 0.01),
+		"defense_pattern_cooldown": snappedf(_enemy_boss_pat_cd_spin.value, 0.1),
+		"defense_patterns": pats,
+	})
+
+
+# ==========================================
+# 15. 유물(Relics) DB 편집기 (data/relics.json)
+# ==========================================
+func _build_relic_tab(tab_ctrl: TabContainer) -> void:
+	var tab := HBoxContainer.new()
+	tab.name = "15. 유물(Relics)"
+	tab.add_theme_constant_override("separation", 14)
+
+	# 좌측: 목록 + 검색 + 카테고리·등급 필터 + 생성/복제/삭제 버튼
+	var left_vb := VBoxContainer.new()
+	left_vb.custom_minimum_size = Vector2(360, 0)
+	left_vb.add_theme_constant_override("separation", 8)
+	tab.add_child(left_vb)
+
+	var l_title := Label.new()
+	l_title.text = "유물 목록 (data/relics.json)"
+	left_vb.add_child(l_title)
+
+	var flt_hb := HBoxContainer.new()
+	flt_hb.add_theme_constant_override("separation", 6)
+	_relic_cat_filter_option = OptionButton.new()
+	_relic_cat_filter_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_relic_cat_filter_option.add_item("전체 분류")
+	_relic_cat_filter_option.set_item_metadata(0, "ALL")
+	for c_key in DataManager.RELIC_CATEGORIES:
+		_relic_cat_filter_option.add_item(DataManager.get_relic_category_label(c_key))
+		_relic_cat_filter_option.set_item_metadata(_relic_cat_filter_option.item_count - 1, c_key)
+	_relic_cat_filter_option.item_selected.connect(func(_idx: int) -> void: _refresh_lists())
+	flt_hb.add_child(_relic_cat_filter_option)
+
+	_relic_rarity_filter_option = OptionButton.new()
+	_relic_rarity_filter_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_relic_rarity_filter_option.add_item("전체 등급")
+	_relic_rarity_filter_option.set_item_metadata(0, "ALL")
+	for r_key in DataManager.RELIC_RARITIES:
+		_relic_rarity_filter_option.add_item(DataManager.get_relic_rarity_label(r_key))
+		_relic_rarity_filter_option.set_item_metadata(_relic_rarity_filter_option.item_count - 1, r_key)
+	_relic_rarity_filter_option.item_selected.connect(func(_idx: int) -> void: _refresh_lists())
+	flt_hb.add_child(_relic_rarity_filter_option)
+	left_vb.add_child(flt_hb)
+
+	_relic_list = ItemList.new()
+	_relic_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_relic_list.item_selected.connect(_on_relic_selected)
+	left_vb.add_child(_relic_list)
+
+	var left_btn_hb := HBoxContainer.new()
+	left_btn_hb.add_theme_constant_override("separation", 6)
+	var new_btn := Button.new()
+	new_btn.text = "+ 새 유물"
+	new_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	AssetManager.style_cta_button(new_btn, "slate", 6)
+	new_btn.pressed.connect(_clear_relic_form)
+	var dup_btn := Button.new()
+	dup_btn.text = "복제"
+	dup_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	AssetManager.style_cta_button(dup_btn, "gold", 6)
+	dup_btn.pressed.connect(_on_relic_duplicate_pressed)
+	_relic_delete_button = Button.new()
+	_relic_delete_button.text = "삭제"
+	_relic_delete_button.disabled = true
+	_relic_delete_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	AssetManager.style_cta_button(_relic_delete_button, "crimson", 6)
+	_relic_delete_button.pressed.connect(_on_relic_delete_requested)
+	left_btn_hb.add_child(new_btn)
+	left_btn_hb.add_child(dup_btn)
+	left_btn_hb.add_child(_relic_delete_button)
+	left_vb.add_child(left_btn_hb)
+
+	# 우측: 스크롤 폼 + 저장 버튼
+	var right_vb := VBoxContainer.new()
+	right_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_vb.add_theme_constant_override("separation", 8)
+	tab.add_child(right_vb)
+
+	_relic_id_label = Label.new()
+	_relic_id_label.text = "유물 ID: (새 유물로 저장됨)"
+	right_vb.add_child(_relic_id_label)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = false
+	right_vb.add_child(scroll)
+
+	var form_vb := VBoxContainer.new()
+	form_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	form_vb.add_theme_constant_override("separation", 10)
+	scroll.add_child(form_vb)
+
+	# 1) 기본 필드 그리드
+	var g_basic := GridContainer.new()
+	g_basic.columns = 4
+	g_basic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g_basic.add_theme_constant_override("h_separation", 8)
+	g_basic.add_theme_constant_override("v_separation", 6)
+	_relic_id_edit = LineEdit.new()
+	_relic_id_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_relic_id_edit.placeholder_text = "예: relic_stone_keystone (비우면 자동 생성)"
+	_relic_name_edit = LineEdit.new()
+	_relic_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_relic_name_edit.placeholder_text = "유물 표시 이름"
+	_relic_rarity_option = OptionButton.new()
+	_relic_rarity_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for rk in DataManager.RELIC_RARITIES:
+		_relic_rarity_option.add_item(DataManager.get_relic_rarity_label(rk))
+		_relic_rarity_option.set_item_metadata(_relic_rarity_option.item_count - 1, rk)
+	_relic_category_option = OptionButton.new()
+	_relic_category_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for ck in DataManager.RELIC_CATEGORIES:
+		_relic_category_option.add_item(DataManager.get_relic_category_label(ck))
+		_relic_category_option.set_item_metadata(_relic_category_option.item_count - 1, ck)
+	_relic_category_option.item_selected.connect(func(_idx: int) -> void: _update_relic_icon_preview())
+	_add_labeled_control(g_basic, "유물 ID", _relic_id_edit)
+	_add_labeled_control(g_basic, "유물 이름", _relic_name_edit)
+	_add_labeled_control(g_basic, "등급(rarity)", _relic_rarity_option)
+	_add_labeled_control(g_basic, "카테고리", _relic_category_option)
+	form_vb.add_child(g_basic)
+
+	# 2) 플래그 + mode_scope 체크박스
+	var flag_hb := HBoxContainer.new()
+	flag_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	flag_hb.add_theme_constant_override("separation", 16)
+	_relic_stackable_check = CheckBox.new()
+	_relic_stackable_check.text = "중복 획득·중첩 가능 (stackable)"
+	_relic_enabled_check = CheckBox.new()
+	_relic_enabled_check.text = "드래프트 풀 활성화 (enabled)"
+	_relic_enabled_check.button_pressed = true
+	flag_hb.add_child(_relic_stackable_check)
+	flag_hb.add_child(_relic_enabled_check)
+	form_vb.add_child(flag_hb)
+
+	var scope_hb := HBoxContainer.new()
+	scope_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scope_hb.add_theme_constant_override("separation", 12)
+	var scope_lbl := Label.new()
+	scope_lbl.text = "적용 모드 (mode_scope):"
+	scope_hb.add_child(scope_lbl)
+	_relic_mode_scope_checks.clear()
+	for sc_key in DataManager.RELIC_MODE_SCOPES:
+		var cb := CheckBox.new()
+		cb.text = str(DataManager.RELIC_MODE_SCOPE_LABELS.get(sc_key, sc_key))
+		cb.button_pressed = (sc_key == "ALL")
+		scope_hb.add_child(cb)
+		_relic_mode_scope_checks[sc_key] = cb
+	form_vb.add_child(scope_hb)
+
+	# 3) 아이콘 경로 + 미리보기
+	var icon_hb := HBoxContainer.new()
+	icon_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	icon_hb.add_theme_constant_override("separation", 8)
+	var icon_lbl := Label.new()
+	icon_lbl.text = "아이콘(icon_path):"
+	icon_hb.add_child(icon_lbl)
+	_relic_icon_edit = LineEdit.new()
+	_relic_icon_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_relic_icon_edit.placeholder_text = "res://assets/relics/... (비우면 카테고리 기본 엠블럼)"
+	_relic_icon_edit.text_changed.connect(func(_t: String) -> void: _update_relic_icon_preview())
+	icon_hb.add_child(_relic_icon_edit)
+	var pick_icon_btn := Button.new()
+	pick_icon_btn.text = "파일 선택"
+	AssetManager.style_cta_button(pick_icon_btn, "azure", 5)
+	pick_icon_btn.pressed.connect(func() -> void: _open_portrait_file_dialog(_relic_icon_edit, _relic_icon_preview))
+	icon_hb.add_child(pick_icon_btn)
+	_relic_icon_preview = TextureRect.new()
+	_relic_icon_preview.custom_minimum_size = Vector2(36, 36)
+	_relic_icon_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_relic_icon_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon_hb.add_child(_relic_icon_preview)
+	form_vb.add_child(icon_hb)
+
+	# 4) 설명
+	var desc_lbl := Label.new()
+	desc_lbl.text = "유물 설명 (description):"
+	form_vb.add_child(desc_lbl)
+	_relic_desc_edit = TextEdit.new()
+	_relic_desc_edit.custom_minimum_size = Vector2(0, 68)
+	_relic_desc_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_relic_desc_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	form_vb.add_child(_relic_desc_edit)
+
+	# 5) effects[] 동적 행 영역
+	var eff_hdr_hb := HBoxContainer.new()
+	eff_hdr_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	eff_hdr_hb.add_theme_constant_override("separation", 8)
+	var eff_hdr := Label.new()
+	eff_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	eff_hdr.text = "효과 목록 (effects[] — 비율은 소수 예: 0.20 = +20%, 고정치는 정수 예: 40):"
+	eff_hdr.modulate = AssetManager.COL_TEXT_GOLD
+	eff_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	eff_hdr_hb.add_child(eff_hdr)
+	var add_eff_btn := Button.new()
+	add_eff_btn.text = "+ 효과 행 추가"
+	AssetManager.style_cta_button(add_eff_btn, "emerald", 6)
+	add_eff_btn.pressed.connect(func() -> void: _add_relic_effect_row({}))
+	eff_hdr_hb.add_child(add_eff_btn)
+	form_vb.add_child(eff_hdr_hb)
+
+	_relic_effects_vbox = VBoxContainer.new()
+	_relic_effects_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_relic_effects_vbox.add_theme_constant_override("separation", 6)
+	form_vb.add_child(_relic_effects_vbox)
+
+	var prev_panel := PanelContainer.new()
+	prev_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prev_panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.08, 0.11, 0.17, 0.94), Color(0.40, 0.72, 0.56, 0.8), 6, 1, 8))
+	_relic_summary_preview_label = Label.new()
+	_relic_summary_preview_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_relic_summary_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_relic_summary_preview_label.modulate = Color(0.68, 0.96, 0.78)
+	_relic_summary_preview_label.text = "효과 프리뷰: (효과 행을 추가하세요)"
+	prev_panel.add_child(_relic_summary_preview_label)
+	form_vb.add_child(prev_panel)
+
+	# 하단 저장 바
+	var save_hb := HBoxContainer.new()
+	save_hb.add_theme_constant_override("separation", 8)
+	var save_btn := Button.new()
+	save_btn.text = "JSON 파일로 저장 (data/relics.json) 및 즉시 리로드"
+	save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_btn.custom_minimum_size = Vector2(0, 38)
+	AssetManager.style_cta_button(save_btn, "gold", 6)
+	save_btn.pressed.connect(_on_relic_save_pressed)
+	save_hb.add_child(save_btn)
+	right_vb.add_child(save_hb)
+
+	_relic_status_label = Label.new()
+	_relic_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_relic_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_vb.add_child(_relic_status_label)
+
+	_relic_delete_confirm_dialog = ConfirmationDialog.new()
+	_relic_delete_confirm_dialog.title = "유물 삭제 확인"
+	_relic_delete_confirm_dialog.ok_button_text = "삭제"
+	_relic_delete_confirm_dialog.cancel_button_text = "취소"
+	_relic_delete_confirm_dialog.confirmed.connect(_on_relic_delete_confirmed)
+	add_child(_relic_delete_confirm_dialog)
+
+	tab_ctrl.add_child(tab)
+
+
+func _update_relic_icon_preview() -> void:
+	if _relic_icon_preview == null:
+		return
+	var cat_id: String = _get_selected_dropdown_skill_id(_relic_category_option) if _relic_category_option != null else "DEFENSE"
+	var fallback: Texture2D = AssetManager.get_relic_emblem_texture(cat_id)
+	_update_portrait_preview_tex(_relic_icon_edit, _relic_icon_preview, fallback)
+
+
+func _rebuild_relic_effect_rows(effects: Array) -> void:
+	if _relic_effects_vbox == null:
+		return
+	GlobalData.clear_children(_relic_effects_vbox)
+	_relic_effect_rows.clear()
+	for raw_e in effects:
+		if typeof(raw_e) == TYPE_DICTIONARY:
+			_add_relic_effect_row(raw_e as Dictionary)
+	_refresh_relic_effects_preview()
+
+
+func _add_relic_effect_row(eff_data: Dictionary = {}) -> void:
+	if _relic_effects_vbox == null:
+		return
+	var row_panel := PanelContainer.new()
+	row_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row_panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.11, 0.13, 0.20, 0.94), Color(0.28, 0.36, 0.50, 0.85), 6, 1, 6))
+
+	var row_vb := VBoxContainer.new()
+	row_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row_vb.add_theme_constant_override("separation", 4)
+	row_panel.add_child(row_vb)
+
+	var top_hb := HBoxContainer.new()
+	top_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_hb.add_theme_constant_override("separation", 6)
+	row_vb.add_child(top_hb)
+
+	var type_opt := OptionButton.new()
+	type_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	type_opt.size_flags_stretch_ratio = 2.0
+	var effect_keys: Array = DataManager.RELIC_EFFECT_TYPES.keys()
+	for ek in effect_keys:
+		var info: Dictionary = DataManager.RELIC_EFFECT_TYPES[ek]
+		type_opt.add_item("%s (%s)" % [str(info.get("label", ek)), str(ek)])
+		type_opt.set_item_metadata(type_opt.item_count - 1, str(ek))
+	var init_type: String = str(eff_data.get("type", str(effect_keys[0]) if not effect_keys.is_empty() else ""))
+	if not init_type.is_empty():
+		var found: bool = false
+		for i in range(type_opt.item_count):
+			if str(type_opt.get_item_metadata(i)) == init_type:
+				type_opt.select(i)
+				found = true
+				break
+		if not found:
+			type_opt.add_item("커스텀 (%s)" % init_type)
+			type_opt.set_item_metadata(type_opt.item_count - 1, init_type)
+			type_opt.select(type_opt.item_count - 1)
+	top_hb.add_child(type_opt)
+
+	var val_spin := _make_spin(-999.0, 9999.0, 0.01, float(eff_data.get("value", 0.20)))
+	val_spin.size_flags_stretch_ratio = 0.9
+	top_hb.add_child(val_spin)
+
+	var target_edit := LineEdit.new()
+	target_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	target_edit.size_flags_stretch_ratio = 0.9
+	target_edit.placeholder_text = "target (선택)"
+	target_edit.text = str(eff_data.get("target", ""))
+	top_hb.add_child(target_edit)
+
+	var del_btn := Button.new()
+	del_btn.custom_minimum_size = Vector2(32, 30)
+	del_btn.text = "✕"
+	del_btn.tooltip_text = "이 효과 행 삭제"
+	AssetManager.style_cta_button(del_btn, "crimson", 5)
+	top_hb.add_child(del_btn)
+
+	var prev_lbl := Label.new()
+	prev_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prev_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	prev_lbl.add_theme_font_size_override("font_size", 12)
+	prev_lbl.modulate = Color(0.74, 0.92, 0.82)
+	row_vb.add_child(prev_lbl)
+
+	var row_rec: Dictionary = {
+		"panel": row_panel,
+		"type_opt": type_opt,
+		"val_spin": val_spin,
+		"target_edit": target_edit,
+		"preview_lbl": prev_lbl,
+	}
+	_relic_effect_rows.append(row_rec)
+	_relic_effects_vbox.add_child(row_panel)
+
+	type_opt.item_selected.connect(func(_idx: int) -> void: _refresh_relic_effects_preview())
+	val_spin.value_changed.connect(func(_v: float) -> void: _refresh_relic_effects_preview())
+	target_edit.text_changed.connect(func(_t: String) -> void: _refresh_relic_effects_preview())
+	del_btn.pressed.connect(func() -> void:
+		_relic_effect_rows.erase(row_rec)
+		if is_instance_valid(row_panel):
+			_relic_effects_vbox.remove_child(row_panel)
+			row_panel.queue_free()
+		_refresh_relic_effects_preview()
+	)
+	_refresh_relic_effects_preview()
+
+
+func _collect_relic_effects_from_form() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for row in _relic_effect_rows:
+		var opt: OptionButton = row.get("type_opt") as OptionButton
+		var sp: SpinBox = row.get("val_spin") as SpinBox
+		var te: LineEdit = row.get("target_edit") as LineEdit
+		if opt == null or sp == null:
+			continue
+		var etype: String = _get_selected_dropdown_skill_id(opt)
+		if etype.is_empty():
+			continue
+		out.append({
+			"type": etype,
+			"value": snappedf(sp.value, 0.001),
+			"target": te.text.strip_edges() if te != null else "",
+		})
+	return out
+
+
+func _refresh_relic_effects_preview() -> void:
+	var summary_parts: PackedStringArray = []
+	for row in _relic_effect_rows:
+		var opt: OptionButton = row.get("type_opt") as OptionButton
+		var sp: SpinBox = row.get("val_spin") as SpinBox
+		var te: LineEdit = row.get("target_edit") as LineEdit
+		var pl: Label = row.get("preview_lbl") as Label
+		if opt == null or sp == null:
+			continue
+		var eff_d: Dictionary = {
+			"type": _get_selected_dropdown_skill_id(opt),
+			"value": snappedf(sp.value, 0.001),
+			"target": te.text.strip_edges() if te != null else "",
+		}
+		var kr: String = DataManager.format_relic_effect_korean(eff_d, 1)
+		var tgt_s: String = (" [대상: %s]" % str(eff_d["target"])) if not str(eff_d["target"]).is_empty() else ""
+		if pl != null:
+			pl.text = "↳ 프리뷰: %s%s" % [kr, tgt_s]
+		summary_parts.append(kr)
+	if _relic_summary_preview_label != null:
+		_relic_summary_preview_label.text = (
+			"효과 프리뷰: " + " · ".join(summary_parts)
+			if not summary_parts.is_empty()
+			else "효과 프리뷰: (효과 행을 추가하세요)"
+		)
+
+
+func _on_relic_selected(index: int) -> void:
+	if _relic_list == null or index < 0 or index >= _relic_list.item_count:
+		return
+	var rid: String = str(_relic_list.get_item_metadata(index))
+	var r: Dictionary = DataManager.get_relic(rid)
+	if r.is_empty():
+		return
+	_selected_relic_id = rid
+	_relic_id_label.text = "유물 ID: %s (data/relics.json)" % rid
+	_relic_id_edit.text = rid
+	_relic_id_edit.editable = false
+	_relic_name_edit.text = str(r.get("name", ""))
+	_select_option_by_meta(_relic_rarity_option, str(r.get("rarity", "COMMON")))
+	_select_option_by_meta(_relic_category_option, str(r.get("category", "DEFENSE")))
+	var scopes: Array = r.get("mode_scope", ["ALL"])
+	for sc_key in _relic_mode_scope_checks:
+		var cb: CheckBox = _relic_mode_scope_checks[sc_key] as CheckBox
+		if cb != null:
+			cb.button_pressed = scopes.has(sc_key)
+	_relic_icon_edit.text = str(r.get("icon_path", ""))
+	_update_relic_icon_preview()
+	_relic_desc_edit.text = str(r.get("description", ""))
+	_relic_stackable_check.button_pressed = bool(r.get("stackable", false))
+	_relic_enabled_check.button_pressed = bool(r.get("enabled", true))
+	_rebuild_relic_effect_rows(r.get("effects", []))
+	_relic_delete_button.disabled = false
+	_set_editor_status(_relic_status_label, "")
+
+
+func _clear_relic_form() -> void:
+	if _relic_id_label == null:
+		return
+	_selected_relic_id = ""
+	if _relic_list != null:
+		_relic_list.deselect_all()
+	_relic_id_label.text = "유물 ID: (새 유물로 저장됨)"
+	_relic_id_edit.text = ""
+	_relic_id_edit.editable = true
+	_relic_name_edit.text = ""
+	_relic_rarity_option.select(0)
+	_relic_category_option.select(0)
+	for sc_key in _relic_mode_scope_checks:
+		var cb: CheckBox = _relic_mode_scope_checks[sc_key] as CheckBox
+		if cb != null:
+			cb.button_pressed = (sc_key == "ALL")
+	_relic_icon_edit.text = ""
+	_update_relic_icon_preview()
+	_relic_desc_edit.text = ""
+	_relic_stackable_check.button_pressed = false
+	_relic_enabled_check.button_pressed = true
+	_rebuild_relic_effect_rows([{"type": "wall_max_hp_flat", "value": 30.0, "target": "wall"}])
+	_relic_delete_button.disabled = true
+	_set_editor_status(_relic_status_label, "새 유물 작성 모드입니다.")
+
+
+func _on_relic_duplicate_pressed() -> void:
+	if _selected_relic_id.is_empty():
+		_set_editor_status(_relic_status_label, "복제할 유물을 먼저 선택하세요.", false)
+		return
+	var orig_id: String = _selected_relic_id
+	_selected_relic_id = ""
+	if _relic_list != null:
+		_relic_list.deselect_all()
+	_relic_id_edit.editable = true
+	_relic_id_edit.text = orig_id + "_copy"
+	_relic_name_edit.text = _relic_name_edit.text.strip_edges() + " (복사본)"
+	_relic_id_label.text = "유물 ID: (복제본 - 새 ID로 저장됨)"
+	_relic_delete_button.disabled = true
+	_set_editor_status(_relic_status_label, "현재 유물을 복제했습니다. 저장하면 새 유물로 등록됩니다.")
+
+
+func _on_relic_save_pressed() -> void:
+	var r_name: String = _relic_name_edit.text.strip_edges()
+	if r_name.is_empty():
+		_set_editor_status(_relic_status_label, "오류: 유물 이름을 입력해 주세요.", false)
+		return
+	var scopes: Array[String] = []
+	for sc_key in DataManager.RELIC_MODE_SCOPES:
+		var cb: CheckBox = _relic_mode_scope_checks.get(sc_key) as CheckBox
+		if cb != null and cb.button_pressed:
+			scopes.append(sc_key)
+	if scopes.is_empty():
+		scopes.append("ALL")
+	var effs: Array[Dictionary] = _collect_relic_effects_from_form()
+	if effs.is_empty():
+		_set_editor_status(_relic_status_label, "오류: 최소 1개 이상의 효과 행이 필요합니다.", false)
+		return
+	var payload: Dictionary = {
+		"id": _relic_id_edit.text.strip_edges(),
+		"name": r_name,
+		"rarity": _get_selected_dropdown_skill_id(_relic_rarity_option),
+		"category": _get_selected_dropdown_skill_id(_relic_category_option),
+		"mode_scope": scopes,
+		"icon_path": _relic_icon_edit.text.strip_edges(),
+		"description": _relic_desc_edit.text.strip_edges(),
+		"effects": effs,
+		"stackable": _relic_stackable_check.button_pressed,
+		"enabled": _relic_enabled_check.button_pressed,
+	}
+	var saved_id: String = DataManager.save_relic(payload, _selected_relic_id)
+	if saved_id.is_empty():
+		_set_editor_status(_relic_status_label, "저장 실패: data/relics.json 쓰기 권한을 확인하세요.", false)
+		return
+	_selected_relic_id = saved_id
+	_relic_id_edit.text = saved_id
+	_relic_id_edit.editable = false
+	_relic_id_label.text = "유물 ID: %s (data/relics.json)" % saved_id
+	_relic_delete_button.disabled = false
+	_refresh_lists()
+	_set_editor_status(_relic_status_label, "저장 및 리로드 완료: %s (%s)" % [DataManager.RELICS_FILE, saved_id])
+
+
+func _on_relic_delete_requested() -> void:
+	if _selected_relic_id.is_empty():
+		return
+	var r: Dictionary = DataManager.get_relic(_selected_relic_id)
+	var r_name: String = str(r.get("name", _selected_relic_id))
+	_relic_delete_confirm_dialog.dialog_text = "유물 [%s] (%s)을(를) data/relics.json에서 영구 삭제하시겠습니까?" % [r_name, _selected_relic_id]
+	_relic_delete_confirm_dialog.popup_centered()
+
+
+func _on_relic_delete_confirmed() -> void:
+	if _selected_relic_id.is_empty():
+		return
+	var target_id: String = _selected_relic_id
+	if DataManager.delete_relic(target_id):
+		_clear_relic_form()
+		_refresh_lists()
+		_set_editor_status(_relic_status_label, "삭제 완료: %s" % target_id)
+	else:
+		_set_editor_status(_relic_status_label, "삭제 실패: 유물을 찾을 수 없습니다.", false)

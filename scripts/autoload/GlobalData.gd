@@ -3,6 +3,8 @@ extends Node
 ## 성벽 디펜스, 3x3 던전 오펜스, 내정 경영 간의 공유 상태를 관리합니다.
 
 const DETAIL_INSPECT_OVERLAY_SCRIPT := preload("res://scripts/ui/DetailInspectOverlay.gd")
+const RELIC_DRAFT_OVERLAY_SCRIPT := preload("res://scripts/ui/RelicDraftOverlay.gd")
+const COMBAT_REPORT_OVERLAY_SCRIPT := preload("res://scripts/ui/CombatReportOverlay.gd")
 
 enum GamePhase {
 	MANAGEMENT, ## 내정 경영 페이즈
@@ -34,6 +36,8 @@ signal hero_recruited(hero: Dictionary)
 signal beginner_goal_completed(goal_id: String, title: String, reward_text: String)
 signal unity_buff_activated(reason: String, days: int)
 signal boss_defeated_for_story(dungeon_id: String, boss_count: int)
+signal relics_changed()
+signal relic_draft_completed(relic_id: String, skipped: bool, skip_gold: int)
 
 enum AutoBattleMode {
 	MANUAL = 0,        ## 수동
@@ -370,6 +374,7 @@ var owned_towers: Array[String] = []
 var equipped_tower_slots: Array[String] = ["", "", ""]
 var completed_research_ids: Array[String] = []
 var repeatable_research_levels: Dictionary = {} # research_id -> int (후반 반복 심화 연구 레벨)
+var owned_relics: Array[Dictionary] = [] # [{ "id": String, "stacks": int, "source": String, "acquired_day": int }]
 var active_research_id: String = ""
 var active_research_days_left: int = 0
 
@@ -391,8 +396,11 @@ var forced_ration_key: String = ""
 var forced_ration_days: int = 0
 var forced_schedule_mode: String = "" # "", "TOWN_LOCKDOWN"
 
-# --- 대형 던전(FIELD_GRID) 디펜스 주기 유지 상태 & 예상 적 속성 ---
+# --- 대형 던전(FIELD_GRID) 및 2단 전역 구획 지도(World Sectors) 영속 상태 ---
 var field_dungeon_state: Dictionary = {}
+var world_sector_state: Dictionary = {}
+var selected_sector_id: String = ""
+var sector_command_cost_bonus: int = 0
 var upcoming_defense_elements: Array[String] = []
 var dungeon_threat_enemy_mult: float = 1.0
 var dungeon_threat_loot_mult: float = 1.0
@@ -534,6 +542,7 @@ var battle_speed_mult: float = 1.0
 
 func _ready() -> void:
 	_init_dungeon_grid()
+	ensure_world_sector_state(true)
 	_init_party_presets()
 	call_deferred("_init_starter_roster_if_empty")
 
@@ -557,6 +566,8 @@ func _init_party_presets() -> void:
 ## 컨테이너의 기존 자식 노드를 동일 프레임 내에서 즉시 분리(remove_child) 후 해제(queue_free)하여
 ## 레이아웃 높이 계산 꼬임과 순간 겹침을 원천 차단합니다.
 var _detail_inspect_overlay: CanvasLayer = null
+var _relic_draft_overlay: CanvasLayer = null
+var _combat_report_overlay: CanvasLayer = null
 
 func clear_children(node: Node) -> void:
 	if not is_instance_valid(node):
@@ -604,7 +615,7 @@ func register_blocking_overlay(ctrl: Control) -> void:
 
 
 func is_blocking_overlay_visible() -> bool:
-	if is_detail_popup_visible():
+	if is_detail_popup_visible() or is_relic_draft_visible() or is_combat_report_visible():
 		return true
 	var alive: Array[Control] = []
 	var any_visible: bool = false
@@ -619,6 +630,14 @@ func is_blocking_overlay_visible() -> bool:
 
 func is_detail_popup_visible() -> bool:
 	return _detail_inspect_overlay != null and is_instance_valid(_detail_inspect_overlay) and _detail_inspect_overlay.visible
+
+
+func is_relic_draft_visible() -> bool:
+	return _relic_draft_overlay != null and is_instance_valid(_relic_draft_overlay) and _relic_draft_overlay.visible
+
+
+func is_combat_report_visible() -> bool:
+	return _combat_report_overlay != null and is_instance_valid(_combat_report_overlay) and _combat_report_overlay.visible
 
 
 ## 우측 소형 [ⓘ] 상세 버튼 생성 유틸리티
@@ -1855,7 +1874,8 @@ func get_hero_daily_upkeep_gold(hero: Dictionary) -> int:
 	if bool(hero.get("is_named", false)):
 		base_g += float(HERO_NAMED_UPKEEP_BONUS)
 	var tb: Dictionary = get_hero_temperament_bonuses(hero)
-	var mult: float = maxf(0.25, 1.0 + float(tb.get("upkeep_mult", 0.0)))
+	var relic_disc: float = clampf(get_relic_bonus("hero_upkeep_discount_pct"), 0.0, 0.70)
+	var mult: float = maxf(0.20, (1.0 + float(tb.get("upkeep_mult", 0.0))) * (1.0 - relic_disc))
 	return maxi(1, roundi(base_g * mult))
 
 
@@ -2108,7 +2128,7 @@ func get_guard_tower_damage_mult() -> float:
 
 func get_reserve_wall_damage_reduction_mult() -> float:
 	var res_b: Dictionary = calculate_reserve_party_benefits()
-	var dr: float = clampf(float(res_b.get("wall_dr_pct", 0.0)), 0.0, 0.25)
+	var dr: float = clampf(float(res_b.get("wall_dr_pct", 0.0)), 0.0, 0.38)
 	return maxf(0.5, 1.0 - dr)
 
 
@@ -3330,12 +3350,39 @@ func add_equipment_to_inventory(equip_id: String, emit_sig: bool = true, upgrade
 		"inst_id": next_equip_inst_id,
 		"equip_id": equip_id,
 		"upgrade_level": clampi(upgrade_level, 0, MAX_EQUIP_UPGRADE_LEVEL),
+		"locked": false,
 	}
 	next_equip_inst_id += 1
 	equipment_inventory.append(inst)
 	if emit_sig:
 		inventory_changed.emit()
 	return inst
+
+
+func is_equipment_locked(inst_id: int) -> bool:
+	var inst: Dictionary = get_equipment_instance(inst_id)
+	if inst.is_empty():
+		return false
+	return bool(inst.get("locked", false))
+
+
+func set_equipment_locked(inst_id: int, locked: bool) -> bool:
+	var inst: Dictionary = get_equipment_instance(inst_id)
+	if inst.is_empty():
+		return false
+	inst["locked"] = locked
+	inventory_changed.emit()
+	return true
+
+
+func toggle_equipment_lock(inst_id: int) -> bool:
+	var inst: Dictionary = get_equipment_instance(inst_id)
+	if inst.is_empty():
+		return false
+	var next_state: bool = not bool(inst.get("locked", false))
+	inst["locked"] = next_state
+	inventory_changed.emit()
+	return next_state
 
 
 func get_equipment_upgrade_level(inst_id: int) -> int:
@@ -3617,6 +3664,8 @@ func can_disassemble_equipment(inst_id: int) -> Dictionary:
 		return {"ok": false, "reason": "장비 데이터가 유효하지 않습니다."}
 	if get_equipment_owner_uid(inst_id) != -1:
 		return {"ok": false, "reason": "영웅이 장착 중인 장비는 분해할 수 없습니다."}
+	if bool(inst.get("locked", false)):
+		return {"ok": false, "reason": "잠금 보호된 장비는 분해할 수 없습니다."}
 	if bool(tpl.get("is_named", false)) or bool(tpl.get("is_unique", false)) or not str(tpl.get("exclusive_hero_id", "")).strip_edges().is_empty():
 		return {"ok": false, "reason": "네임드·유일 전용 장비는 실수 방지를 위해 분해할 수 없습니다."}
 	return {"ok": true}
@@ -3682,6 +3731,57 @@ func get_hero_equipment_bonuses(hero: Dictionary) -> Dictionary:
 	return totals
 
 
+func get_bulk_dismantle_preview(target_rarities: Array = ["N", "R"]) -> Dictionary:
+	var eligible_ids: Array[int] = []
+	var n_count: int = 0
+	var r_count: int = 0
+	var total_materials: int = 0
+	var total_gold: int = 0
+	var excluded_equipped: int = 0
+	var excluded_locked: int = 0
+	var excluded_high: int = 0
+	var excluded_special: int = 0
+	for inst in equipment_inventory:
+		var inst_id: int = int(inst.get("inst_id", -1))
+		if get_equipment_owner_uid(inst_id) != -1:
+			excluded_equipped += 1
+			continue
+		var tpl: Dictionary = DataManager.get_equipment(str(inst.get("equip_id", "")))
+		if tpl.is_empty():
+			continue
+		var rr: String = DataManager.normalize_rarity(tpl.get("rarity", "N"))
+		if not target_rarities.has(rr):
+			excluded_high += 1
+			continue
+		if bool(inst.get("locked", false)):
+			excluded_locked += 1
+			continue
+		var chk: Dictionary = can_disassemble_equipment(inst_id)
+		if not bool(chk.get("ok", false)):
+			excluded_special += 1
+			continue
+		var rw: Dictionary = get_equipment_disassemble_reward(tpl)
+		eligible_ids.append(inst_id)
+		if rr == "N":
+			n_count += 1
+		elif rr == "R":
+			r_count += 1
+		total_materials += int(rw["materials"])
+		total_gold += int(rw["gold"])
+	return {
+		"count": eligible_ids.size(),
+		"inst_ids": eligible_ids,
+		"n_count": n_count,
+		"r_count": r_count,
+		"materials": total_materials,
+		"gold": total_gold,
+		"excluded_equipped": excluded_equipped,
+		"excluded_locked": excluded_locked,
+		"excluded_high": excluded_high,
+		"excluded_special": excluded_special,
+	}
+
+
 func disassemble_all_unequipped_low_rarity(target_rarities: Array = ["N", "R"]) -> Dictionary:
 	var removed_count: int = 0
 	var total_materials: int = 0
@@ -3710,6 +3810,70 @@ func disassemble_all_unequipped_low_rarity(target_rarities: Array = ["N", "R"]) 
 		"count": removed_count,
 		"materials": total_materials,
 		"gold": total_gold,
+	}
+
+
+## 두 영웅의 장착 장비(무기·방어구·장신구)를 통째로 맞바꿉니다.
+## 직업군/전용 제한으로 상대가 착용할 수 없는 장비는 안전하게 가방(미장착)으로 반환됩니다.
+func swap_heroes_equipment(uid_a: int, uid_b: int) -> Dictionary:
+	if uid_a == uid_b:
+		return {"ok": false, "reason": "같은 영웅끼리는 장비를 스왑할 수 없습니다."}
+	var hero_a: Dictionary = get_hero_by_uid(uid_a)
+	var hero_b: Dictionary = get_hero_by_uid(uid_b)
+	if hero_a.is_empty() or hero_b.is_empty():
+		return {"ok": false, "reason": "대상 영웅을 찾을 수 없습니다."}
+	if not hero_a.has("equipped_items") or typeof(hero_a["equipped_items"]) != TYPE_DICTIONARY:
+		hero_a["equipped_items"] = {"WEAPON": null, "ARMOR": null, "ACCESSORY": null}
+	if not hero_b.has("equipped_items") or typeof(hero_b["equipped_items"]) != TYPE_DICTIONARY:
+		hero_b["equipped_items"] = {"WEAPON": null, "ARMOR": null, "ACCESSORY": null}
+
+	var eq_a: Dictionary = hero_a["equipped_items"]
+	var eq_b: Dictionary = hero_b["equipped_items"]
+	var old_a: Dictionary = eq_a.duplicate()
+	var old_b: Dictionary = eq_b.duplicate()
+	var swapped_count: int = 0
+	var returned_to_bag: Array[String] = []
+
+	for slot in DataManager.SLOT_TYPES:
+		var a_val: Variant = old_a.get(slot, null)
+		var b_val: Variant = old_b.get(slot, null)
+		eq_a[slot] = null
+		eq_b[slot] = null
+
+		if b_val != null:
+			var b_id: int = int(b_val)
+			var b_tpl: Dictionary = get_equipment_template_for_instance(b_id)
+			if not b_tpl.is_empty():
+				if can_equip(hero_a, b_tpl):
+					eq_a[slot] = b_id
+					swapped_count += 1
+				else:
+					returned_to_bag.append("%s → 가방(%s)" % [str(b_tpl.get("name", "장비")), get_equip_block_reason(hero_a, b_tpl)])
+
+		if a_val != null:
+			var a_id: int = int(a_val)
+			var a_tpl: Dictionary = get_equipment_template_for_instance(a_id)
+			if not a_tpl.is_empty():
+				if can_equip(hero_b, a_tpl):
+					eq_b[slot] = a_id
+					swapped_count += 1
+				else:
+					returned_to_bag.append("%s → 가방(%s)" % [str(a_tpl.get("name", "장비")), get_equip_block_reason(hero_b, a_tpl)])
+
+	for h in [hero_a, hero_b]:
+		var eff_max_hp: int = maxi(1, roundi(get_effective_stat(h, "max_hp")))
+		h["hp"] = clampi(int(h.get("hp", eff_max_hp)), 0, eff_max_hp)
+		var eff_max_mp: int = maxi(0, roundi(get_effective_stat(h, "max_mana")))
+		h["mana"] = clampi(int(h.get("mana", eff_max_mp)), 0, eff_max_mp)
+
+	roster_changed.emit()
+	inventory_changed.emit()
+	return {
+		"ok": true,
+		"hero_a_name": str(hero_a.get("name", "영웅 A")),
+		"hero_b_name": str(hero_b.get("name", "영웅 B")),
+		"swapped_count": swapped_count,
+		"returned_to_bag": returned_to_bag,
 	}
 
 
@@ -4812,7 +4976,8 @@ func apply_party_move_fatigue() -> Array[Dictionary]:
 		if str(hero.get("class_group", "")) == "선봉":
 			cost = maxi(0, cost - 1)
 		if cost > 0:
-			cost = maxi(1, roundi(float(cost) * get_hero_fatigue_multiplier(hero)))
+			var relic_move_red: float = clampf(get_relic_bonus("dungeon_move_fatigue_reduce_pct"), 0.0, 0.70)
+			cost = maxi(1, roundi(float(cost) * get_hero_fatigue_multiplier(hero) * (1.0 - relic_move_red)))
 		var prev_f: int = int(hero.get("fatigue", 0))
 		var next_f: int = clampi(prev_f + cost, 0, MAX_FATIGUE)
 		hero["fatigue"] = next_f
@@ -4942,6 +5107,10 @@ func select_party_preset(preset_idx: int) -> void:
 	if party_presets.is_empty():
 		_init_party_presets()
 	selected_party_index = clampi(preset_idx, 0, MAX_PARTY_PRESETS - 1)
+	# 주력 출격 파티로 선택된 부대가 점령 구획에 파견 중이면 충돌 방지를 위해 자동 복귀
+	var prev_sec: String = get_party_assigned_sector_id(selected_party_index)
+	if not prev_sec.is_empty():
+		unassign_party_from_sector(prev_sec)
 	_sync_dungeon_party_grid_from_preset()
 	party_presets_changed.emit()
 
@@ -4957,7 +5126,7 @@ func get_rank_bonus_summary(rank: int) -> String:
 
 func get_max_deploy_cost() -> int:
 	var res_pb: Dictionary = get_research_passive_bonuses()
-	return BASE_MAX_DEPLOY_COST + int(round(float(res_pb.get("deploy_cost_bonus", 0.0))))
+	return BASE_MAX_DEPLOY_COST + int(round(float(res_pb.get("deploy_cost_bonus", 0.0)))) + int(round(get_relic_bonus("max_deploy_cost_flat"))) + maxi(0, sector_command_cost_bonus)
 
 
 func get_hero_deploy_cost(hero: Dictionary) -> int:
@@ -5057,11 +5226,12 @@ func calculate_reserve_party_benefits() -> Dictionary:
 			has_leyline = true
 			break
 	var patrol_mult: float = 1.50 if has_leyline else 1.0
-	var tower_pct: float = float(r_cnt) * RESERVE_TOWER_BONUS_PER_HERO
-	var wall_dr: float = float(r_cnt) * RESERVE_WALL_DR_PER_HERO
-	var p_food: int = roundi(float(r_cnt * RESERVE_PATROL_FOOD_PER_HERO) * patrol_mult)
-	var p_wood: int = roundi(float(r_cnt * RESERVE_PATROL_WOOD_PER_HERO) * patrol_mult)
-	var p_gold: int = roundi(float(r_cnt * RESERVE_PATROL_GOLD_PER_HERO) * patrol_mult)
+	var relic_garrison_mult: float = 1.0 + maxf(0.0, get_relic_bonus("reserve_garrison_bonus_mult"))
+	var tower_pct: float = float(r_cnt) * RESERVE_TOWER_BONUS_PER_HERO * relic_garrison_mult
+	var wall_dr: float = float(r_cnt) * RESERVE_WALL_DR_PER_HERO * relic_garrison_mult
+	var p_food: int = roundi(float(r_cnt * RESERVE_PATROL_FOOD_PER_HERO) * patrol_mult * relic_garrison_mult)
+	var p_wood: int = roundi(float(r_cnt * RESERVE_PATROL_WOOD_PER_HERO) * patrol_mult * relic_garrison_mult)
+	var p_gold: int = roundi(float(r_cnt * RESERVE_PATROL_GOLD_PER_HERO) * patrol_mult * relic_garrison_mult)
 	var summary_txt: String = ""
 	if r_cnt > 0:
 		var p_labels: PackedStringArray = []
@@ -5119,6 +5289,38 @@ func clear_party_slot(preset_idx: int, rank: int, row: int) -> void:
 	if clampi(preset_idx, 0, MAX_PARTY_PRESETS - 1) == selected_party_index:
 		_sync_dungeon_party_grid_from_preset()
 	party_presets_changed.emit()
+
+
+## 같은 파티 프리셋 내에서 두 3×3 슬롯의 영웅 위치를 맞바꾸거나 빈 슬롯으로 이동합니다.
+func swap_party_slots(preset_idx: int, rank_a: int, row_a: int, rank_b: int, row_b: int) -> bool:
+	var ra: int = clampi(rank_a, 0, 2)
+	var rwa: int = clampi(row_a, 0, 2)
+	var rb: int = clampi(rank_b, 0, 2)
+	var rwb: int = clampi(row_b, 0, 2)
+	if ra == rb and rwa == rwb:
+		return false
+	var preset: Dictionary = get_party_preset(preset_idx)
+	var slots: Dictionary = preset["slots"]
+	var ka: String = _slot_key_str(ra, rwa)
+	var kb: String = _slot_key_str(rb, rwb)
+	var has_a: bool = slots.has(ka)
+	var has_b: bool = slots.has(kb)
+	if not has_a and not has_b:
+		return false
+	var uid_a: int = int(slots.get(ka, -1))
+	var uid_b: int = int(slots.get(kb, -1))
+	if has_a:
+		slots.erase(ka)
+	if has_b:
+		slots.erase(kb)
+	if has_a and uid_a > 0:
+		slots[kb] = uid_a
+	if has_b and uid_b > 0:
+		slots[ka] = uid_b
+	if clampi(preset_idx, 0, MAX_PARTY_PRESETS - 1) == selected_party_index:
+		_sync_dungeon_party_grid_from_preset()
+	party_presets_changed.emit()
+	return true
 
 
 func clear_party_preset(preset_idx: int) -> void:
@@ -5305,6 +5507,8 @@ func get_party_exploration_bonuses() -> Dictionary:
 	var res_pb: Dictionary = get_research_passive_bonuses()
 	total_vision_bonus += int(round(float(res_pb.get("dungeon_vision_bonus", 0.0))))
 	tower_haste_bonus += float(res_pb.get("tower_haste_bonus", 0.0))
+	gold_bonus_mult += maxf(0.0, get_relic_bonus("loot_gold_pct"))
+	camp_bonus_mult += maxf(0.0, get_relic_bonus("camp_bonus_pct"))
 	var clamped_bonus: int = clampi(total_vision_bonus, 0, 3)
 	return {
 		"base_vision": 1,
@@ -5488,6 +5692,8 @@ func grant_hero_exp(uid: int, exp_amount: int, emit_sig: bool = true) -> Diction
 		req = get_required_exp_for_level(int(hero.get("level", prev_lv + levels_gained)))
 	hero["exp"] = cur_exp
 	hero["max_exp"] = req
+	if levels_gained > 0 and SoundManager != null:
+		SoundManager.play_sfx("level_up")
 	if emit_sig:
 		roster_changed.emit()
 	return {
@@ -6120,6 +6326,7 @@ func advance_day() -> void:
 	daily_fine_food_expedition_buff = false
 	daily_food_trade_used = false
 	town_ap = get_daily_max_town_ap()
+	apply_conquered_sectors_daily_income()
 	day_changed.emit(current_day)
 
 
@@ -6130,6 +6337,9 @@ func reset_game() -> void:
 	last_management_day = -1
 	last_policy_event_resolved_day = -1
 	hide_detail_popup()
+	hide_combat_report()
+	if _relic_draft_overlay != null and is_instance_valid(_relic_draft_overlay):
+		_relic_draft_overlay.visible = false
 	last_settled_day = -1
 	daily_train_count = 0
 	skipped_expedition_today = false
@@ -6195,6 +6405,7 @@ func reset_game() -> void:
 	equipped_tower_slots = ["", "", ""]
 	completed_research_ids.clear()
 	repeatable_research_levels.clear()
+	owned_relics.clear()
 	active_research_id = ""
 	active_research_days_left = 0
 	territory_debuff_name = ""
@@ -6212,6 +6423,9 @@ func reset_game() -> void:
 	forced_ration_days = 0
 	forced_schedule_mode = ""
 	field_dungeon_state.clear()
+	world_sector_state.clear()
+	selected_sector_id = ""
+	sector_command_cost_bonus = 0
 	upcoming_defense_elements.clear()
 	dungeon_threat_enemy_mult = 1.0
 	dungeon_threat_loot_mult = 1.0
@@ -6235,6 +6449,7 @@ func reset_game() -> void:
 	policy_event_deck_ids.clear()
 	last_policy_event_id = ""
 	_init_dungeon_grid()
+	ensure_world_sector_state(true)
 	_init_party_presets()
 	init_starter_roster()
 	init_starter_equipment()
@@ -6258,6 +6473,7 @@ func notify_all_changed() -> void:
 	battle_settings_changed.emit()
 	towers_changed.emit()
 	research_changed.emit()
+	relics_changed.emit()
 	dungeon_state_changed.emit()
 	run_stats_changed.emit()
 
@@ -6400,8 +6616,10 @@ func get_base_tower_stats() -> Dictionary:
 	var res_pb: Dictionary = get_research_passive_bonuses()
 	var eff_atk_lv: int = clampi(base_tower_atk_level, 1, MAX_BASE_TOWER_LEVEL)
 	var eff_spd_lv: int = clampi(base_tower_spd_level, 1, MAX_BASE_TOWER_LEVEL)
-	var atk_val: int = 14 + (eff_atk_lv - 1) * 5 + int(round(float(res_pb.get("tower_atk_bonus", 0.0))))
-	var interval_val: float = maxf(0.70, 1.35 - float(eff_spd_lv - 1) * 0.11)
+	var base_atk_raw: int = 14 + (eff_atk_lv - 1) * 5 + int(round(float(res_pb.get("tower_atk_bonus", 0.0))))
+	var atk_val: int = maxi(1, roundi(float(base_atk_raw) * (1.0 + maxf(0.0, get_relic_bonus("base_tower_atk_pct")))))
+	var base_interval: float = maxf(0.70, 1.35 - float(eff_spd_lv - 1) * 0.11)
+	var interval_val: float = maxf(0.35, base_interval / (1.0 + maxf(0.0, get_relic_bonus("base_tower_spd_pct"))))
 	return {
 		"atk": atk_val,
 		"attack_interval": interval_val,
@@ -6481,6 +6699,479 @@ func set_active_mini_dungeon_state(state: Dictionary) -> void:
 
 func clear_active_mini_dungeon_state() -> void:
 	active_mini_dungeon_state.clear()
+
+
+# ==========================================
+# 전역 구획 지도(World Sectors) 영속 상태 · 점령 보상 · 방어전 주기 순찰 리스폰
+# ==========================================
+func ensure_world_sector_state(force_reset: bool = false) -> void:
+	var mode_key: String = game_mode
+	var templates: Array[Dictionary] = DataManager.get_world_sectors_for_mode(mode_key)
+	if templates.is_empty():
+		return
+
+	if force_reset or world_sector_state.is_empty() or str(world_sector_state.get("mode", "")) != mode_key:
+		world_sector_state = {
+			"version": 1,
+			"mode": mode_key,
+			"active_sector_id": "",
+			"sectors": {},
+		}
+		sector_command_cost_bonus = 0
+
+	if typeof(world_sector_state.get("sectors", null)) != TYPE_DICTIONARY:
+		world_sector_state["sectors"] = {}
+	var sectors_dict: Dictionary = world_sector_state["sectors"]
+
+	for tpl in templates:
+		var sid: String = str(tpl.get("id", ""))
+		if sid.is_empty():
+			continue
+		var plc: Dictionary = tpl.get("placement", {})
+		if not sectors_dict.has(sid) or typeof(sectors_dict[sid]) != TYPE_DICTIONARY:
+			sectors_dict[sid] = {
+				"status": "UNLOCKED" if bool(tpl.get("is_starting_sector", false)) else "HIDDEN",
+				"conquered": false,
+				"conquest_reward_claimed": false,
+				"explored_ratio": 0.0,
+				"cleared_large_camps": 0,
+				"total_large_camps": int(plc.get("large_camp_count", 1)),
+				"cleared_mini_dungeons": 0,
+				"total_mini_dungeons": int(plc.get("mini_dungeon_count", 0)),
+				"boss_defeated": false,
+				"has_sector_boss": bool(plc.get("has_sector_boss", false)),
+				"assigned_party_index": -1,
+				"patrol_respawn_cycle": 0,
+				"grid_state": {},
+			}
+		else:
+			var st: Dictionary = sectors_dict[sid]
+			if not st.has("assigned_party_index"):
+				st["assigned_party_index"] = -1
+			if not st.has("patrol_respawn_cycle"):
+				st["patrol_respawn_cycle"] = 0
+			if not st.has("grid_state") or typeof(st["grid_state"]) != TYPE_DICTIONARY:
+				st["grid_state"] = {}
+			if not st.has("total_large_camps"):
+				st["total_large_camps"] = int(plc.get("large_camp_count", 1))
+			if not st.has("total_mini_dungeons"):
+				st["total_mini_dungeons"] = int(plc.get("mini_dungeon_count", 0))
+			if not st.has("has_sector_boss"):
+				st["has_sector_boss"] = bool(plc.get("has_sector_boss", false))
+
+	recompute_world_sector_unlocks()
+
+	# 선택 구획이 비어 있거나 잠겨 있으면 첫 개방 구획으로 자동 지정
+	var cur_sel_rt: Dictionary = sectors_dict.get(selected_sector_id, {})
+	if selected_sector_id.is_empty() or str(cur_sel_rt.get("status", "HIDDEN")) != "UNLOCKED":
+		for tpl in templates:
+			var sid2: String = str(tpl.get("id", ""))
+			if str((sectors_dict.get(sid2, {}) as Dictionary).get("status", "HIDDEN")) == "UNLOCKED":
+				selected_sector_id = sid2
+				break
+
+
+func recompute_world_sector_unlocks() -> Array[String]:
+	var newly_unlocked: Array[String] = []
+	var mode_key: String = str(world_sector_state.get("mode", game_mode))
+	var templates: Array[Dictionary] = DataManager.get_world_sectors_for_mode(mode_key)
+	var sectors_dict: Dictionary = world_sector_state.get("sectors", {})
+	if templates.is_empty() or sectors_dict.is_empty():
+		return newly_unlocked
+
+	# 1) 개방 상태 판정 및 지휘 코스트 보너스 재계산
+	var total_cost_bonus: int = 0
+	for tpl in templates:
+		var sid: String = str(tpl.get("id", ""))
+		if not sectors_dict.has(sid):
+			continue
+		var st: Dictionary = sectors_dict[sid]
+		var was_status: String = str(st.get("status", "HIDDEN"))
+		if bool(st.get("conquered", false)):
+			st["status"] = "UNLOCKED"
+			var rew: Dictionary = tpl.get("conquest_rewards", {})
+			total_cost_bonus += maxi(0, int(rew.get("max_deploy_cost_bonus", 0)))
+			continue
+		if bool(tpl.get("is_starting_sector", false)) or was_status == "UNLOCKED":
+			st["status"] = "UNLOCKED"
+			continue
+		var req_any: Array = tpl.get("unlock_requires_any", [])
+		var unlocked_now: bool = req_any.is_empty()
+		for req_id in req_any:
+			var req_st: Dictionary = sectors_dict.get(str(req_id), {})
+			if bool(req_st.get("conquered", false)):
+				unlocked_now = true
+				break
+		if unlocked_now:
+			st["status"] = "UNLOCKED"
+			if was_status != "UNLOCKED":
+				newly_unlocked.append(sid)
+
+	sector_command_cost_bonus = total_cost_bonus
+
+	# 2) 미개방 구획 중 UNLOCKED 구획과 인접한 구획은 안개(FOG_VISIBLE), 그 너머는 숨김(HIDDEN)
+	var adjacent_to_unlocked: Dictionary = {}
+	for tpl in templates:
+		var sid: String = str(tpl.get("id", ""))
+		var st: Dictionary = sectors_dict.get(sid, {})
+		if str(st.get("status", "HIDDEN")) == "UNLOCKED":
+			for cid in tpl.get("connected_sector_ids", []):
+				adjacent_to_unlocked[str(cid)] = true
+	for tpl in templates:
+		var sid: String = str(tpl.get("id", ""))
+		var st: Dictionary = sectors_dict.get(sid, {})
+		if str(st.get("status", "HIDDEN")) == "UNLOCKED":
+			continue
+		var is_adj: bool = adjacent_to_unlocked.has(sid)
+		if not is_adj:
+			for req_id in tpl.get("unlock_requires_any", []):
+				var rst: Dictionary = sectors_dict.get(str(req_id), {})
+				if str(rst.get("status", "HIDDEN")) == "UNLOCKED":
+					is_adj = true
+					break
+		st["status"] = "FOG_VISIBLE" if is_adj else "HIDDEN"
+
+	return newly_unlocked
+
+
+func get_world_sector_runtime(sector_id: String) -> Dictionary:
+	ensure_world_sector_state(false)
+	var sectors_dict: Dictionary = world_sector_state.get("sectors", {})
+	return sectors_dict.get(sector_id.strip_edges(), {})
+
+
+func get_unlocked_world_sectors() -> Array[Dictionary]:
+	ensure_world_sector_state(false)
+	var out: Array[Dictionary] = []
+	var mode_key: String = str(world_sector_state.get("mode", game_mode))
+	var sectors_dict: Dictionary = world_sector_state.get("sectors", {})
+	for tpl in DataManager.get_world_sectors_for_mode(mode_key):
+		var sid: String = str(tpl.get("id", ""))
+		var rt: Dictionary = sectors_dict.get(sid, {})
+		if str(rt.get("status", "HIDDEN")) == "UNLOCKED":
+			out.append({"template": tpl, "runtime": rt})
+	return out
+
+
+func save_sector_grid_state(sector_id: String, grid_state: Dictionary, progress: Dictionary = {}) -> void:
+	ensure_world_sector_state(false)
+	var sid: String = sector_id.strip_edges()
+	var sectors_dict: Dictionary = world_sector_state.get("sectors", {})
+	if sid.is_empty() or not sectors_dict.has(sid):
+		return
+	var st: Dictionary = sectors_dict[sid]
+	st["status"] = "UNLOCKED"
+	st["grid_state"] = grid_state.duplicate(true)
+	if progress.has("explored_ratio"):
+		st["explored_ratio"] = clampf(float(progress["explored_ratio"]), 0.0, 1.0)
+	if progress.has("cleared_large_camps"):
+		st["cleared_large_camps"] = maxi(0, int(progress["cleared_large_camps"]))
+	if progress.has("total_large_camps"):
+		st["total_large_camps"] = maxi(0, int(progress["total_large_camps"]))
+	if progress.has("cleared_mini_dungeons"):
+		st["cleared_mini_dungeons"] = maxi(0, int(progress["cleared_mini_dungeons"]))
+	if progress.has("total_mini_dungeons"):
+		st["total_mini_dungeons"] = maxi(0, int(progress["total_mini_dungeons"]))
+	if progress.has("boss_defeated"):
+		st["boss_defeated"] = bool(progress["boss_defeated"])
+	if progress.has("has_sector_boss"):
+		st["has_sector_boss"] = bool(progress["has_sector_boss"])
+	world_sector_state["active_sector_id"] = sid
+	selected_sector_id = sid
+	# 레거시 필드 참조(OffenseScene 세이브 가드 등)와도 호환되도록 미러링 유지
+	field_dungeon_state = grid_state.duplicate(true)
+	field_dungeon_state["sector_id"] = sid
+	dungeon_state_changed.emit()
+
+
+func is_sector_objectives_complete(sector_id: String) -> bool:
+	var tpl: Dictionary = DataManager.get_world_sector(sector_id, game_mode)
+	var st: Dictionary = get_world_sector_runtime(sector_id)
+	if tpl.is_empty() or st.is_empty():
+		return false
+	var obj: Dictionary = tpl.get("objectives", {})
+	if bool(obj.get("require_large_camps", false)):
+		if int(st.get("total_large_camps", 0)) > 0 and int(st.get("cleared_large_camps", 0)) < int(st.get("total_large_camps", 0)):
+			return false
+	if bool(obj.get("require_mini_dungeons", false)):
+		if int(st.get("total_mini_dungeons", 0)) > 0 and int(st.get("cleared_mini_dungeons", 0)) < int(st.get("total_mini_dungeons", 0)):
+			return false
+	if bool(obj.get("require_sector_boss", false)):
+		if bool(st.get("has_sector_boss", false)) and not bool(st.get("boss_defeated", false)):
+			return false
+	return true
+
+
+func try_conquer_world_sector(sector_id: String) -> Dictionary:
+	ensure_world_sector_state(false)
+	var sid: String = sector_id.strip_edges()
+	var tpl: Dictionary = DataManager.get_world_sector(sid, game_mode)
+	var sectors_dict: Dictionary = world_sector_state.get("sectors", {})
+	if tpl.is_empty() or not sectors_dict.has(sid):
+		return {"conquered_now": false}
+	var st: Dictionary = sectors_dict[sid]
+	if bool(st.get("conquered", false)):
+		return {"conquered_now": false, "already_conquered": true}
+	if not is_sector_objectives_complete(sid):
+		return {"conquered_now": false}
+
+	st["conquered"] = true
+	st["conquest_reward_claimed"] = true
+	var rew: Dictionary = tpl.get("conquest_rewards", {})
+	var weaken_add: int = maxi(0, int(rew.get("defense_weaken_stacks", 0)))
+	if weaken_add > 0:
+		outpost_weakened_stacks += weaken_add
+	var daily_inc: Dictionary = rew.get("daily_income", {})
+	if not daily_inc.is_empty():
+		apply_deltas(daily_inc)
+	var newly_unlocked_ids: Array[String] = recompute_world_sector_unlocks()
+	var newly_unlocked_names: Array[String] = []
+	for nid in newly_unlocked_ids:
+		var ntpl: Dictionary = DataManager.get_world_sector(nid, game_mode)
+		newly_unlocked_names.append(str(ntpl.get("name", nid)))
+	var tuning: Dictionary = DataManager.get_world_sector_tuning()
+	var should_relic: bool = bool(rew.get("offer_relic", true)) and bool(tuning.get("sector_clear_relic_guaranteed", true))
+	record_run_stat("dungeons_cleared", 1)
+	dungeon_state_changed.emit()
+	return {
+		"conquered_now": true,
+		"sector_name": str(tpl.get("name", sid)),
+		"daily_income": daily_inc.duplicate(true),
+		"max_deploy_cost_bonus": int(rew.get("max_deploy_cost_bonus", 0)),
+		"defense_weaken_stacks": weaken_add,
+		"newly_unlocked_ids": newly_unlocked_ids,
+		"newly_unlocked_names": newly_unlocked_names,
+		"offer_relic": should_relic,
+	}
+
+
+var last_sector_dispatch_summary: String = ""
+
+
+func get_party_assigned_sector_id(party_index: int) -> String:
+	if party_index < 0 or world_sector_state.is_empty():
+		return ""
+	var sectors_dict: Dictionary = world_sector_state.get("sectors", {})
+	for sid in sectors_dict:
+		var st: Variant = sectors_dict[sid]
+		if typeof(st) == TYPE_DICTIONARY and int((st as Dictionary).get("assigned_party_index", -1)) == party_index:
+			return str(sid)
+	return ""
+
+
+func _get_valid_dispatched_heroes_for_party(party_index: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if party_index < 0 or party_index >= MAX_PARTY_PRESETS or party_index == selected_party_index:
+		return out
+	for entry in get_preset_slots_list(party_index):
+		var h: Dictionary = entry.get("hero", {})
+		if not h.is_empty() and int(h.get("hp", 0)) > 0 and can_hero_deploy(h):
+			out.append(h)
+	return out
+
+
+func assign_party_to_sector(sector_id: String, party_index: int) -> Dictionary:
+	ensure_world_sector_state(false)
+	var sid: String = sector_id.strip_edges()
+	var sectors_dict: Dictionary = world_sector_state.get("sectors", {})
+	if sid.is_empty() or not sectors_dict.has(sid):
+		return {"ok": false, "reason": "유효하지 않은 구획입니다."}
+	var st: Dictionary = sectors_dict[sid]
+	if not bool(st.get("conquered", false)):
+		return {"ok": false, "reason": "점령을 완료한 구획에만 예비 파티를 파견할 수 있습니다."}
+	if party_index < 0 or party_index >= MAX_PARTY_PRESETS:
+		return {"ok": false, "reason": "유효하지 않은 파티 번호입니다."}
+	if party_index == selected_party_index:
+		return {"ok": false, "reason": "현재 주력 출격 파티(%d군)는 파견할 수 없습니다. 예비 파티(2·3군)를 배정하세요." % (party_index + 1)}
+	var valid_heroes: Array[Dictionary] = _get_valid_dispatched_heroes_for_party(party_index)
+	if valid_heroes.is_empty():
+		return {"ok": false, "reason": "%d군에 배치된 건강한 영웅이 없습니다. 마을 파티 편성에서 예비 파티를 구성하세요." % (party_index + 1)}
+
+	# 기존 다른 구획에 배정돼 있던 동일 파티는 자동 이동
+	for other_sid in sectors_dict:
+		var ost: Dictionary = sectors_dict[other_sid]
+		if int(ost.get("assigned_party_index", -1)) == party_index:
+			ost["assigned_party_index"] = -1
+	st["assigned_party_index"] = party_index
+	dungeon_state_changed.emit()
+	party_presets_changed.emit()
+	var tpl: Dictionary = DataManager.get_world_sector(sid, game_mode)
+	return {
+		"ok": true,
+		"sector_name": str(tpl.get("name", sid)),
+		"party_num": party_index + 1,
+		"hero_count": valid_heroes.size(),
+	}
+
+
+func unassign_party_from_sector(sector_id: String) -> bool:
+	if world_sector_state.is_empty():
+		return false
+	var sectors_dict: Dictionary = world_sector_state.get("sectors", {})
+	var sid: String = sector_id.strip_edges()
+	if not sectors_dict.has(sid):
+		return false
+	var st: Dictionary = sectors_dict[sid]
+	if int(st.get("assigned_party_index", -1)) == -1:
+		return false
+	st["assigned_party_index"] = -1
+	dungeon_state_changed.emit()
+	party_presets_changed.emit()
+	return true
+
+
+func get_conquered_sectors_daily_income() -> Dictionary:
+	ensure_world_sector_state(false)
+	var total: Dictionary = {}
+	var mode_key: String = str(world_sector_state.get("mode", game_mode))
+	var sectors_dict: Dictionary = world_sector_state.get("sectors", {})
+	for tpl in DataManager.get_world_sectors_for_mode(mode_key):
+		var sid: String = str(tpl.get("id", ""))
+		var st: Dictionary = sectors_dict.get(sid, {})
+		if not bool(st.get("conquered", false)):
+			continue
+		var assigned_p: int = int(st.get("assigned_party_index", -1))
+		var dispatch_mult: float = 1.5 if not _get_valid_dispatched_heroes_for_party(assigned_p).is_empty() else 1.0
+		var inc: Dictionary = (tpl.get("conquest_rewards", {}) as Dictionary).get("daily_income", {})
+		for rk in inc:
+			var amt: int = maxi(0, roundi(float(inc[rk]) * dispatch_mult))
+			total[str(rk)] = int(total.get(str(rk), 0)) + amt
+	return total
+
+
+func apply_conquered_sectors_daily_income() -> Dictionary:
+	var inc: Dictionary = get_conquered_sectors_daily_income()
+	if not inc.is_empty():
+		apply_deltas(inc)
+
+	# 파견된 예비 파티 일일 자동 순찰 EXP 및 디펜스 전날 정찰 약화(+1, 상한 3) 적용
+	var dispatch_notes: PackedStringArray = []
+	var mode_key: String = str(world_sector_state.get("mode", game_mode))
+	var sectors_dict: Dictionary = world_sector_state.get("sectors", {})
+	var scout_weaken_added: bool = false
+	for tpl in DataManager.get_world_sectors_for_mode(mode_key):
+		var sid: String = str(tpl.get("id", ""))
+		var st: Dictionary = sectors_dict.get(sid, {})
+		if not bool(st.get("conquered", false)):
+			continue
+		var assigned_p: int = int(st.get("assigned_party_index", -1))
+		var heroes: Array[Dictionary] = _get_valid_dispatched_heroes_for_party(assigned_p)
+		if heroes.is_empty():
+			continue
+		var tier: int = clampi(int(tpl.get("danger_tier", 1)), 1, 5)
+		var patrol_exp: int = 12 + tier * 6
+		for h in heroes:
+			grant_hero_exp(int(h.get("uid", -1)), patrol_exp, false)
+		if not scout_weaken_added and (current_day % 5 == 0) and outpost_weakened_stacks < 3:
+			outpost_weakened_stacks += 1
+			scout_weaken_added = true
+		dispatch_notes.append("%s(%d군·EXP+%d)" % [str(tpl.get("name", sid)), assigned_p + 1, patrol_exp])
+	if not dispatch_notes.is_empty():
+		roster_changed.emit()
+		var weak_s: String = " · 방어전 정찰 약화 +1" if scout_weaken_added else ""
+		last_sector_dispatch_summary = "🛡 [구획 파견 순찰] %s — 점령 보급 ×1.5%s" % [", ".join(dispatch_notes), weak_s]
+	else:
+		last_sector_dispatch_summary = ""
+	return inc
+
+
+## 5일차 방어전 주기 종료 시: 모든 구획의 시야·구조물·점령 상태를 영속 유지하고,
+## 이미 생성된 구획의 빈 경로(EMPTY)에만 잔당 순찰대(ambush_armed)를 소수(1~2기) 최소 리스폰합니다.
+func refresh_world_sectors_after_defense() -> int:
+	ensure_world_sector_state(false)
+	var tuning: Dictionary = DataManager.get_world_sector_tuning()
+	var min_p: int = clampi(int(tuning.get("defense_cycle_patrol_respawn_min", 1)), 0, 4)
+	var max_p: int = clampi(int(tuning.get("defense_cycle_patrol_respawn_max", 2)), min_p, 5)
+	var sectors_dict: Dictionary = world_sector_state.get("sectors", {})
+	var total_spawned: int = 0
+
+	for sid in sectors_dict:
+		var st: Dictionary = sectors_dict[sid]
+		if typeof(st) != TYPE_DICTIONARY:
+			continue
+		var gs: Dictionary = st.get("grid_state", {})
+		if typeof(gs) != TYPE_DICTIONARY or gs.is_empty():
+			continue
+		var raw_tiles: Variant = gs.get("tiles", [])
+		if typeof(raw_tiles) != TYPE_ARRAY or (raw_tiles as Array).is_empty():
+			continue
+		var tiles_arr: Array = raw_tiles as Array
+		var px: int = int(gs.get("player_x", -1))
+		var py: int = int(gs.get("player_y", -1))
+		var candidates: Array[int] = []
+		for i in range(tiles_arr.size()):
+			var td: Variant = tiles_arr[i]
+			if typeof(td) != TYPE_DICTIONARY:
+				continue
+			var tile_d: Dictionary = td as Dictionary
+			# FieldTileType.EMPTY == 1
+			if int(tile_d.get("type", -1)) == 1 and not bool(tile_d.get("ambush_armed", false)):
+				if int(tile_d.get("x", -1)) == px and int(tile_d.get("y", -1)) == py:
+					continue
+				candidates.append(i)
+		if not candidates.is_empty():
+			candidates.shuffle()
+			var want: int = randi_range(min_p, max_p)
+			var spawn_n: int = mini(want, candidates.size())
+			for j in range(spawn_n):
+				(tiles_arr[candidates[j]] as Dictionary)["ambush_armed"] = true
+			total_spawned += spawn_n
+		gs["threat_level"] = maxi(0, int(gs.get("threat_level", 0)) - 25)
+		st["patrol_respawn_cycle"] = int(st.get("patrol_respawn_cycle", 0)) + 1
+
+	# 활성 구획 미러링 동기화
+	var act_id: String = str(world_sector_state.get("active_sector_id", ""))
+	if not act_id.is_empty() and sectors_dict.has(act_id):
+		var act_gs: Dictionary = (sectors_dict[act_id] as Dictionary).get("grid_state", {})
+		if not act_gs.is_empty():
+			field_dungeon_state = act_gs.duplicate(true)
+			field_dungeon_state["sector_id"] = act_id
+	dungeon_threat_enemy_mult = 1.0
+	dungeon_threat_loot_mult = 1.0
+	dungeon_threat_equip_bonus = 0.0
+	dungeon_run_spd_bonus = 0
+	dungeon_state_changed.emit()
+	return total_spawned
+
+
+## 구형 세이브(단일 field_dungeon_state) 로드 시 크래시 없이 새 2단 구획 구조로 안전 마이그레이션합니다.
+func migrate_legacy_dungeon_state_to_sectors() -> void:
+	ensure_world_sector_state(false)
+	var mode_key: String = str(world_sector_state.get("mode", game_mode))
+	var templates: Array[Dictionary] = DataManager.get_world_sectors_for_mode(mode_key)
+	if templates.is_empty():
+		return
+	var sectors_dict: Dictionary = world_sector_state.get("sectors", {})
+	var first_sid: String = str(templates[0].get("id", ""))
+	for tpl in templates:
+		if bool(tpl.get("is_starting_sector", false)):
+			first_sid = str(tpl.get("id", ""))
+			break
+	if first_sid.is_empty() or not sectors_dict.has(first_sid):
+		return
+
+	if not field_dungeon_state.is_empty() and typeof(field_dungeon_state.get("tiles", null)) == TYPE_ARRAY and not (field_dungeon_state["tiles"] as Array).is_empty():
+		var first_rt: Dictionary = sectors_dict[first_sid]
+		if (first_rt.get("grid_state", {}) as Dictionary).is_empty():
+			var tiles_arr: Array = field_dungeon_state["tiles"] as Array
+			var rev_cnt: int = 0
+			var non_wall_cnt: int = 0
+			for td in tiles_arr:
+				if typeof(td) != TYPE_DICTIONARY:
+					continue
+				var ttype: int = int((td as Dictionary).get("type", 2))
+				if ttype != 2:
+					non_wall_cnt += 1
+					if bool((td as Dictionary).get("revealed", false)):
+						rev_cnt += 1
+			var exp_ratio: float = clampf(float(rev_cnt) / float(maxi(1, non_wall_cnt)), 0.0, 1.0)
+			var migrated_gs: Dictionary = field_dungeon_state.duplicate(true)
+			migrated_gs["migrated_from_legacy"] = true
+			migrated_gs["sector_id"] = first_sid
+			first_rt["grid_state"] = migrated_gs
+			first_rt["explored_ratio"] = exp_ratio
+			world_sector_state["active_sector_id"] = first_sid
+			selected_sector_id = first_sid
 
 
 func buy_item_from_shop(item_id: String, qty: int = 1) -> Dictionary:
@@ -7112,3 +7803,775 @@ func roll_rebellion_event_trigger() -> bool:
 ## 내정 반란 여파 활성화 또는 누적 위기 시 인간형 반란군/교단 주력 스폰 판단
 func is_rebellion_humanoid_preferred() -> bool:
 	return rebellion_suppression_active or should_trigger_rebellion_event()
+
+
+# ==========================================
+# 유물 (Relic) 런 상태 · 효과 집계 · 공용 드래프트 · 컴팩트 HUD 바
+# ==========================================
+func has_relic(relic_id: String) -> bool:
+	var rid: String = relic_id.strip_edges()
+	for entry in owned_relics:
+		if str(entry.get("id", "")) == rid and int(entry.get("stacks", 1)) > 0:
+			return true
+	return false
+
+
+func get_relic_stacks(relic_id: String) -> int:
+	var rid: String = relic_id.strip_edges()
+	for entry in owned_relics:
+		if str(entry.get("id", "")) == rid:
+			return maxi(0, int(entry.get("stacks", 1)))
+	return 0
+
+
+func get_owned_relic_entries() -> Array[Dictionary]:
+	return owned_relics
+
+
+const DEFAULT_MAX_RELIC_STACKS: int = 3
+
+
+func get_relic_max_stacks(relic_or_id: Variant) -> int:
+	var tpl: Dictionary = {}
+	if typeof(relic_or_id) == TYPE_DICTIONARY:
+		tpl = relic_or_id as Dictionary
+	else:
+		tpl = DataManager.get_relic(str(relic_or_id))
+	if tpl.is_empty():
+		return 1
+	if not bool(tpl.get("stackable", false)):
+		return 1
+	var raw_max: int = int(tpl.get("max_stacks", DEFAULT_MAX_RELIC_STACKS))
+	return clampi(raw_max if raw_max > 0 else DEFAULT_MAX_RELIC_STACKS, 1, 5)
+
+
+func add_relic(relic_id: String, source_tag: String = "") -> bool:
+	var rid: String = relic_id.strip_edges()
+	if rid.is_empty():
+		return false
+	var tpl: Dictionary = DataManager.get_relic(rid)
+	if tpl.is_empty():
+		return false
+	var max_st: int = get_relic_max_stacks(tpl)
+	var existing_idx: int = -1
+	for i in range(owned_relics.size()):
+		if str(owned_relics[i].get("id", "")) == rid:
+			existing_idx = i
+			break
+	if existing_idx != -1:
+		var cur_st: int = maxi(1, int(owned_relics[existing_idx].get("stacks", 1)))
+		if cur_st >= max_st:
+			return false
+		owned_relics[existing_idx]["stacks"] = cur_st + 1
+		if not source_tag.strip_edges().is_empty():
+			owned_relics[existing_idx]["source"] = source_tag.strip_edges()
+	else:
+		owned_relics.append({
+			"id": rid,
+			"stacks": 1,
+			"source": source_tag.strip_edges(),
+			"acquired_day": current_day,
+		})
+
+	# 즉시 반영이 필요한 성벽 최대 HP 유물 효과 적용
+	for eff in tpl.get("effects", []):
+		if typeof(eff) == TYPE_DICTIONARY and str((eff as Dictionary).get("type", "")) == "wall_max_hp_flat":
+			var hp_gain: int = maxi(0, roundi(float((eff as Dictionary).get("value", 0.0))))
+			if hp_gain > 0:
+				wall_max_hp += hp_gain
+				wall_hp = mini(wall_max_hp, wall_hp + hp_gain)
+				wall_hp_changed.emit(wall_hp, wall_max_hp)
+
+	relics_changed.emit()
+	facilities_changed.emit()
+	towers_changed.emit()
+	party_presets_changed.emit()
+	return true
+
+
+func get_relic_bonus(effect_type: String, target: String = "") -> float:
+	var key: String = effect_type.strip_edges()
+	if key.is_empty() or owned_relics.is_empty():
+		return 0.0
+	var tgt: String = target.strip_edges().to_lower()
+	var total: float = 0.0
+	for entry in owned_relics:
+		var rid: String = str(entry.get("id", ""))
+		var stacks: int = maxi(1, int(entry.get("stacks", 1)))
+		var tpl: Dictionary = DataManager.get_relic(rid)
+		if tpl.is_empty() or not bool(tpl.get("enabled", true)):
+			continue
+		for eff in tpl.get("effects", []):
+			if typeof(eff) != TYPE_DICTIONARY:
+				continue
+			var ed: Dictionary = eff as Dictionary
+			if str(ed.get("type", "")) != key:
+				continue
+			if not tgt.is_empty():
+				var etgt: String = str(ed.get("target", "")).strip_edges().to_lower()
+				if not etgt.is_empty() and etgt != "all" and etgt != tgt:
+					continue
+			total += float(ed.get("value", 0.0)) * float(stacks)
+	return total
+
+
+func show_relic_detail_popup(relic_or_id: Variant, owned_entry: Dictionary = {}) -> void:
+	var tpl: Dictionary = {}
+	if typeof(relic_or_id) == TYPE_DICTIONARY:
+		tpl = relic_or_id as Dictionary
+	else:
+		tpl = DataManager.get_relic(str(relic_or_id))
+	if tpl.is_empty():
+		return
+	var rid: String = str(tpl.get("id", ""))
+	var rarity: String = str(tpl.get("rarity", "COMMON"))
+	var r_col: Color = DataManager.get_relic_rarity_color(rarity)
+	var cat_lbl: String = DataManager.get_relic_category_label(str(tpl.get("category", "DEFENSE")))
+	var stacks: int = maxi(1, int(owned_entry.get("stacks", get_relic_stacks(rid) if has_relic(rid) else 1)))
+	var title_str: String = "%s%s" % [str(tpl.get("name", rid)), (" ×%d" % stacks) if stacks > 1 else ""]
+	var scopes: Array = tpl.get("mode_scope", ["ALL"])
+	var scope_names: PackedStringArray = []
+	for sc in scopes:
+		scope_names.append(str(DataManager.RELIC_MODE_SCOPE_LABELS.get(str(sc), str(sc))))
+	var subtitle: String = "%s  |  분류: %s  |  적용 모드: %s" % [
+		DataManager.get_relic_rarity_label(rarity),
+		cat_lbl,
+		", ".join(scope_names),
+	]
+	var lines: PackedStringArray = []
+	lines.append("[b][color=#f5d07a]■ 적용 효과[/color][/b]")
+	for eff in tpl.get("effects", []):
+		if typeof(eff) == TYPE_DICTIONARY:
+			var eff_txt: String = DataManager.format_relic_effect_korean(eff as Dictionary, stacks)
+			var tgt: String = str((eff as Dictionary).get("target", "")).strip_edges()
+			var tgt_tag: String = (" [color=#9bb2cc](대상: %s)[/color]" % tgt) if not tgt.is_empty() else ""
+			lines.append("• [color=#7cf5a4]%s[/color]%s" % [eff_txt, tgt_tag])
+	var desc: String = str(tpl.get("description", "")).strip_edges()
+	if not desc.is_empty():
+		lines.append("")
+		lines.append("[b][color=#f5d07a]■ 유물 설명[/color][/b]")
+		lines.append(desc)
+	lines.append("")
+	lines.append("[b][color=#f5d07a]■ 획득 · 속성 정보[/color][/b]")
+	var max_st_disp: int = get_relic_max_stacks(tpl)
+	lines.append("• 중첩 가능 여부: %s" % (("중첩 가능 (최대 %d중첩 · 현재 %d/%d)" % [max_st_disp, stacks, max_st_disp]) if bool(tpl.get("stackable", false)) else "고유 유물 (중복 획득 불가)"))
+	var src_str: String = str(owned_entry.get("source", "")).strip_edges()
+	var acq_day: int = int(owned_entry.get("acquired_day", 0))
+	if not src_str.is_empty() or acq_day > 0:
+		var src_kr: String = src_str
+		match src_str.to_lower():
+			"defense_boss":
+				src_kr = "방어전 월말/최종 보스 격파"
+			"miniboss", "mini_dungeon_boss":
+				src_kr = "중간보스 / 미니던전 정복"
+			"large_camp", "camp":
+				src_kr = "대형 야영지 발굴"
+			"debug":
+				src_kr = "디버그 테스트 지급"
+		lines.append("• 획득 출처: %s%s" % [src_kr if not src_kr.is_empty() else "런 보상", (" (%d일차)" % acq_day) if acq_day > 0 else ""])
+	show_detail_popup(title_str, subtitle, "\n".join(lines), r_col, rarity)
+
+
+func _ensure_relic_draft_overlay() -> CanvasLayer:
+	if _relic_draft_overlay != null and is_instance_valid(_relic_draft_overlay):
+		return _relic_draft_overlay
+	_relic_draft_overlay = RELIC_DRAFT_OVERLAY_SCRIPT.new()
+	_relic_draft_overlay.name = "GlobalRelicDraftOverlay"
+	_relic_draft_overlay.connect("draft_resolved", func(rid: String, skipped: bool, skip_gold: int) -> void:
+		relic_draft_completed.emit(rid, skipped, skip_gold)
+	)
+	add_child(_relic_draft_overlay)
+	return _relic_draft_overlay
+
+
+## 보스·중간보스·대형야영지 공용 유물 3택 1 선택 모달을 띄웁니다.
+## - 현재 game_mode(mode_scope), enabled, 미보유(stackable==false) 조건으로 필터링
+## - rarity_weights 예: {"COMMON": 40, "RARE": 35, "EPIC": 20, "LEGENDARY": 5}
+func offer_relic_draft(
+	source_tag: String,
+	count: int = 3,
+	rarity_weights: Dictionary = {},
+	on_finished: Callable = Callable()
+) -> bool:
+	var pool: Array[Dictionary] = []
+	for r in DataManager.relics:
+		if not bool(r.get("enabled", true)):
+			continue
+		if not DataManager.is_relic_allowed_in_mode(r, game_mode):
+			continue
+		var rid: String = str(r.get("id", ""))
+		if get_relic_stacks(rid) >= get_relic_max_stacks(r):
+			continue
+		pool.append(r)
+
+	if pool.is_empty():
+		# 모든 유물이 최대 중첩에 도달한 경우 빈 드래프트 대신 보상 골드로 안전 정산
+		apply_deltas({"gold": 120})
+		relic_draft_completed.emit("", true, 120)
+		if on_finished.is_valid():
+			on_finished.call({"id": "", "skipped": true, "skip_gold": 120})
+		return true
+
+	var default_weights: Dictionary = {
+		"COMMON": 42.0,
+		"RARE": 33.0,
+		"EPIC": 18.0,
+		"LEGENDARY": 7.0,
+	}
+	var src_norm: String = source_tag.strip_edges().to_lower()
+	if src_norm == "defense_boss" or src_norm == "sector_clear":
+		default_weights = {"COMMON": 18.0, "RARE": 37.0, "EPIC": 30.0, "LEGENDARY": 15.0}
+	elif src_norm == "large_camp":
+		default_weights = {"COMMON": 24.0, "RARE": 40.0, "EPIC": 26.0, "LEGENDARY": 10.0}
+	elif src_norm == "mini_dungeon":
+		default_weights = {"COMMON": 30.0, "RARE": 38.0, "EPIC": 24.0, "LEGENDARY": 8.0}
+	var weights: Dictionary = default_weights.duplicate()
+	for rk in rarity_weights:
+		weights[str(rk).strip_edges().to_upper()] = maxf(0.0, float(rarity_weights[rk]))
+
+	var chosen: Array[Dictionary] = []
+	var remaining: Array[Dictionary] = pool.duplicate()
+	var target_count: int = clampi(count, 1, 4)
+	while chosen.size() < target_count and not remaining.is_empty():
+		var total_w: float = 0.0
+		for cand in remaining:
+			var rw: float = maxf(0.1, float(weights.get(str(cand.get("rarity", "COMMON")), 10.0)))
+			total_w += rw
+		var roll: float = randf() * total_w
+		var acc: float = 0.0
+		var pick_idx: int = remaining.size() - 1
+		for i in range(remaining.size()):
+			var rw2: float = maxf(0.1, float(weights.get(str(remaining[i].get("rarity", "COMMON")), 10.0)))
+			acc += rw2
+			if roll <= acc:
+				pick_idx = i
+				break
+		chosen.append(remaining[pick_idx])
+		remaining.remove_at(pick_idx)
+
+	var skip_gold: int = 50 if src_norm in ["defense_boss", "sector_clear"] else (40 if src_norm in ["large_camp", "mini_dungeon"] else 35)
+	var overlay: CanvasLayer = _ensure_relic_draft_overlay()
+	overlay.call("open_draft", chosen, source_tag, skip_gold, on_finished)
+	return true
+
+
+## 마을·던전·방어전 HUD 공용 보유 유물 컴팩트 아이콘 바 채우기 (GEMINI.md 4대 철칙 준수)
+func populate_relic_hud_bar(container: HBoxContainer, empty_hint: String = "유물 없음") -> void:
+	if container == null or not is_instance_valid(container):
+		return
+	clear_children(container)
+
+	var hdr := Label.new()
+	hdr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hdr.add_theme_font_size_override("font_size", 11)
+	hdr.modulate = Color(0.95, 0.82, 0.42)
+	hdr.text = "🏺유물(%d):" % owned_relics.size()
+	container.add_child(hdr)
+
+	if owned_relics.is_empty():
+		var empty_lbl := Label.new()
+		empty_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		empty_lbl.add_theme_font_size_override("font_size", 11)
+		empty_lbl.modulate = Color(0.58, 0.64, 0.74)
+		empty_lbl.text = empty_hint
+		container.add_child(empty_lbl)
+		return
+
+	for entry in owned_relics:
+		var rid: String = str(entry.get("id", ""))
+		var tpl: Dictionary = DataManager.get_relic(rid)
+		if tpl.is_empty():
+			continue
+		var stacks: int = maxi(1, int(entry.get("stacks", 1)))
+		var r_col: Color = DataManager.get_relic_rarity_color(str(tpl.get("rarity", "COMMON")))
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(30, 28)
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.icon = AssetManager.get_relic_icon(tpl)
+		btn.expand_icon = true
+		btn.text = ("×%d" % stacks) if stacks > 1 else ""
+		btn.add_theme_font_size_override("font_size", 10)
+		btn.add_theme_stylebox_override("normal", AssetManager.make_button_style(Color(r_col.r * 0.22, r_col.g * 0.22, r_col.b * 0.22, 0.92), r_col, 5))
+		btn.add_theme_stylebox_override("hover", AssetManager.make_button_style(Color(r_col.r * 0.36, r_col.g * 0.36, r_col.b * 0.36, 0.98), r_col.lightened(0.25), 5))
+		btn.add_theme_stylebox_override("pressed", AssetManager.make_button_style(Color(r_col.r * 0.16, r_col.g * 0.16, r_col.b * 0.16, 0.98), r_col, 5))
+		btn.tooltip_text = "[%s] %s%s\n%s\n(클릭·우클릭: 상세 보기)" % [
+			str(tpl.get("rarity", "COMMON")),
+			str(tpl.get("name", rid)),
+			(" ×%d" % stacks) if stacks > 1 else "",
+			DataManager.format_relic_effects_summary(tpl, stacks, "\n"),
+		]
+		var entry_copy: Dictionary = entry.duplicate(true)
+		var inspect_cb := func() -> void:
+			show_relic_detail_popup(tpl, entry_copy)
+		bind_inspect_interaction(btn, inspect_cb, inspect_cb)
+		container.add_child(btn)
+
+
+# ==========================================
+# 공용 전투 결과 리포트 오버레이 (DefenseScene / OffenseScene 공용)
+# ==========================================
+func _ensure_combat_report_overlay() -> CanvasLayer:
+	if _combat_report_overlay != null and is_instance_valid(_combat_report_overlay):
+		return _combat_report_overlay
+	_combat_report_overlay = COMBAT_REPORT_OVERLAY_SCRIPT.new()
+	_combat_report_overlay.name = "GlobalCombatReportOverlay"
+	add_child(_combat_report_overlay)
+	return _combat_report_overlay
+
+
+## 영웅별 전투 통계 배열을 받아 가로 막대그래프 + MVP 배지 리포트 모달을 표시합니다.
+## 각 항목 딕셔너리: { "uid", "name", "rarity", "role_label", "damage_dealt", "healing_done", "damage_taken", "kills", "is_mvp"(선택) }
+func show_combat_report(stats_array: Array, title: String = "전투 결과 리포트", subtitle: String = "") -> void:
+	var overlay: CanvasLayer = _ensure_combat_report_overlay()
+	overlay.call("open_report", stats_array, title, subtitle)
+
+
+func hide_combat_report() -> void:
+	if _combat_report_overlay != null and is_instance_valid(_combat_report_overlay):
+		_combat_report_overlay.call("close_report")
+
+
+# ==========================================
+# 다음 방어전 웨이브 브리핑 (마을 [성벽] 탭 & 방어전 배치 준비 화면 공용)
+# ==========================================
+func get_upcoming_defense_briefing() -> Dictionary:
+	var days_left: int = TimeManager.get_days_until_defense()
+	var next_def_total_day: int = current_day + days_left
+	var next_def_dom: int = ((TimeManager.current_day_of_month - 1 + days_left) % TimeManager.DAYS_PER_MONTH) + 1
+	var is_monthly_boss: bool = (next_def_dom == TimeManager.DAYS_PER_MONTH) or (next_def_total_day > 0 and (next_def_total_day % 30) == 0)
+	var is_final_boss: bool = (not is_endless_mode and not victory_achieved and next_def_total_day >= get_target_final_day())
+	var is_boss_wave: bool = is_monthly_boss or is_final_boss
+
+	var season_key: String = TimeManager.get_season_key()
+	var cal_mult: float = get_calendar_difficulty_mult(0.0)
+	var pref_humanoid: bool = is_rebellion_humanoid_preferred()
+
+	# 예상 주 속성
+	var elem_names: PackedStringArray = []
+	if not upcoming_defense_elements.is_empty():
+		for e in upcoming_defense_elements:
+			elem_names.append(DataManager.get_element_badge_text(e))
+	else:
+		var sample_pool: Array[Dictionary] = DataManager.get_enemies_for_context(season_key, "NORMAL", [], pref_humanoid, cal_mult)
+		var elem_counts: Dictionary = {}
+		for en in sample_pool:
+			var eid: String = str(en.get("element", "FIRE"))
+			elem_counts[eid] = int(elem_counts.get(eid, 0)) + 1
+		var keys: Array = elem_counts.keys()
+		keys.sort_custom(func(a, b) -> bool: return int(elem_counts[a]) > int(elem_counts[b]))
+		for i in range(mini(2, keys.size())):
+			elem_names.append(DataManager.get_element_badge_text(str(keys[i])))
+	var elements_text: String = ", ".join(elem_names) if not elem_names.is_empty() else "혼합 속성"
+
+	# 주요 적 유형(아키타입) 집계
+	var arch_tag_map: Dictionary = {
+		"SWARMER": "군집 돌격",
+		"VOLATILE": "자폭병",
+		"SPITTER": "원거리 산성",
+		"THORNBACK": "가시 반사",
+		"BROODMOTHER": "분열 소환",
+		"FOOTMAN": "근접 보병",
+		"PHALANX": "중갑 방패",
+		"CUTTHROAT": "고속 암살",
+		"ARCHER": "원거리 궁수",
+		"PREACHER": "치유·버프 교단",
+		"SIEGE_CREW": "공성 병기",
+	}
+	var arch_counts: Dictionary = {}
+	for t_type in ["NORMAL", "ELITE", "SIEGE"]:
+		var pool_t: Array[Dictionary] = DataManager.get_enemies_for_context(season_key, t_type, upcoming_defense_elements, pref_humanoid, cal_mult)
+		for en in pool_t:
+			var ak: String = str(en.get("archetype", ""))
+			if arch_tag_map.has(ak):
+				arch_counts[ak] = int(arch_counts.get(ak, 0)) + (2 if t_type == "SIEGE" else 1)
+	var arch_keys: Array = arch_counts.keys()
+	arch_keys.sort_custom(func(a, b) -> bool: return int(arch_counts[a]) > int(arch_counts[b]))
+	var main_types: PackedStringArray = []
+	for i in range(mini(4, arch_keys.size())):
+		main_types.append(str(arch_tag_map[arch_keys[i]]))
+	if not main_types.has("공성 병기"):
+		main_types.append("공성 병기")
+	var types_text: String = " · ".join(main_types)
+
+	# 예상 보스 후보
+	var boss_tpl: Dictionary = {}
+	var boss_name: String = ""
+	var boss_title: String = ""
+	var boss_elem: String = ""
+	if is_boss_wave:
+		var boss_pool: Array[Dictionary] = DataManager.get_enemies_for_context(season_key, "BOSS", upcoming_defense_elements, pref_humanoid, cal_mult)
+		if boss_pool.is_empty():
+			for en in DataManager.enemies:
+				if DataManager.is_true_boss(en):
+					boss_pool.append(en)
+		if not boss_pool.is_empty():
+			# 결정적 프리뷰 선택 (일수·웨이브 기반)
+			var pick_i: int = (defense_wave + next_def_total_day) % boss_pool.size()
+			boss_tpl = boss_pool[pick_i]
+			boss_name = str(boss_tpl.get("name", "공성 보스"))
+			var bcfg: Dictionary = DataManager.normalize_boss_config(boss_tpl.get("boss_config", {}))
+			boss_title = str(bcfg.get("title", ""))
+			boss_elem = DataManager.get_element_badge_text(str(boss_tpl.get("element", "DARK")))
+
+	var boss_summary: String = "없음 (일반 공성 병기 말미 출현)"
+	if is_boss_wave:
+		var b_full: String = ("«%s» %s" % [boss_title, boss_name]) if not boss_title.is_empty() else boss_name
+		var kind_lbl: String = "최종 결전 보스" if is_final_boss else "월말 공성 보스"
+		boss_summary = "🔥 %s: %s (%s)" % [kind_lbl, b_full if not b_full.is_empty() else "거대 공성 보스", boss_elem]
+
+	return {
+		"days_left": days_left,
+		"wave_num": defense_wave,
+		"elements_text": elements_text,
+		"types_text": types_text,
+		"is_boss_wave": is_boss_wave,
+		"is_final_boss": is_final_boss,
+		"boss_template": boss_tpl,
+		"boss_name": boss_name,
+		"boss_title": boss_title,
+		"boss_summary": boss_summary,
+		"faction_label": "반란군·교단 인간형 우세" if pref_humanoid else "야생 괴물·공성군 우세",
+		"compact_badge": "제%d차(%s) | 속성:[%s] | 유형:%s | 보스:%s" % [
+			defense_wave,
+			"오늘 D-Day" if days_left == 0 else "D-%d" % days_left,
+			elements_text,
+			types_text,
+			boss_summary,
+		],
+	}
+
+
+## 회차 종료(승리·패배·조기 귀환) 시 AccountManager 회차 연대기 저장용 스냅샷을 생성합니다.
+func build_run_chronicle_snapshot(outcome: String, rank_str: String = "", reason: String = "") -> Dictionary:
+	var party_list: Array[String] = []
+	var active_heroes: Array[Dictionary] = get_active_party_heroes()
+	var source_heroes: Array[Dictionary] = active_heroes if not active_heroes.is_empty() else hero_roster
+	for h in source_heroes:
+		var r: String = DataManager.normalize_rarity(h.get("rarity", "N"))
+		var nm: String = str(h.get("name", "영웅"))
+		var lv: int = int(h.get("level", 1))
+		party_list.append("[%s]%s Lv.%d" % [r, nm, lv])
+		if party_list.size() >= 6:
+			break
+
+	var relic_names: Array[String] = []
+	for entry in owned_relics:
+		var rid: String = str(entry.get("id", ""))
+		var tpl: Dictionary = DataManager.get_relic(rid)
+		var rname: String = str(tpl.get("name", rid))
+		var st_cnt: int = maxi(1, int(entry.get("stacks", 1)))
+		relic_names.append("%s×%d" % [rname, st_cnt] if st_cnt > 1 else rname)
+
+	var conquered_cnt: int = 0
+	var total_sec_cnt: int = 0
+	var secs: Variant = world_sector_state.get("sectors", {})
+	if typeof(secs) == TYPE_DICTIONARY:
+		total_sec_cnt = (secs as Dictionary).size()
+		for sk in (secs as Dictionary):
+			var s_rt: Variant = (secs as Dictionary)[sk]
+			if typeof(s_rt) == TYPE_DICTIONARY and bool((s_rt as Dictionary).get("conquered", false)):
+				conquered_cnt += 1
+
+	var final_rank: String = rank_str.strip_edges()
+	if final_rank.is_empty():
+		if outcome.strip_edges().to_upper() == "VICTORY":
+			final_rank = str(evaluate_victory_rank().get("rank", "C"))
+		else:
+			final_rank = "-"
+
+	var date_lbl: String = "%d년차 %s %d일" % [
+		TimeManager.current_year,
+		TimeManager.get_season_name(),
+		TimeManager.current_day_of_month,
+	]
+	return {
+		"recorded_at": Time.get_datetime_string_from_system(false, true),
+		"game_mode": game_mode,
+		"outcome": outcome.strip_edges().to_upper(),
+		"rank": final_rank,
+		"days_reached": maxi(1, current_day),
+		"date_label": date_lbl,
+		"reason": reason,
+		"party_summary": party_list,
+		"roster_count": hero_roster.size(),
+		"bosses_defeated": int(run_stats.get("bosses_defeated", 0)),
+		"defenses_won": int(run_stats.get("defenses_won", 0)),
+		"relic_names": relic_names,
+		"relic_count": owned_relics.size(),
+		"conquered_sectors": conquered_cnt,
+		"total_sectors": total_sec_cnt,
+	}
+
+
+# ==========================================
+# 던전 현장·웨이브 정비 공용 UI 헬퍼 (3×3 진형 배치 & 장비 교체)
+# ==========================================
+var _tactical_selected_slot: Vector2i = Vector2i(-1, -1) # x=rank(0..2), y=row(0..2)
+
+
+func reset_tactical_formation_selection() -> void:
+	_tactical_selected_slot = Vector2i(-1, -1)
+
+
+func populate_tactical_formation_grid(container: VBoxContainer, on_changed: Callable, status_label: Label = null) -> void:
+	if container == null or not is_instance_valid(container):
+		return
+	clear_children(container)
+
+	var hint := Label.new()
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.modulate = Color(0.82, 0.90, 0.98)
+	if _tactical_selected_slot.x >= 0:
+		var sel_h: Dictionary = get_party_slot_hero(selected_party_index, _tactical_selected_slot.x, _tactical_selected_slot.y)
+		hint.text = "▶ [%s] 선택됨 — 이동/교체할 목표 칸을 클릭하세요. (같은 칸 재클릭 시 취소)" % str(sel_h.get("name", "영웅"))
+		hint.modulate = Color(1.0, 0.90, 0.45)
+	else:
+		hint.text = "영웅이 배치된 칸을 클릭한 뒤, 이동하거나 맞바꿀 칸을 클릭해 3×3 진형을 즉시 조정합니다."
+	container.add_child(hint)
+
+	var col_order: Array[int] = [2, 1, 0] # 후열(2) | 중열(1) | 전열(0) — 오펜스 아군 진형과 동일
+	var col_titles: Dictionary = {2: "후열 (원거리·치유)", 1: "중열 (창·보조)", 0: "전열 (탱커·근접)"}
+	var hdr_grid := GridContainer.new()
+	hdr_grid.columns = 3
+	hdr_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_grid.add_theme_constant_override("h_separation", 8)
+	for rk in col_order:
+		var hl := Label.new()
+		hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hl.add_theme_font_size_override("font_size", 12)
+		hl.modulate = Color(0.95, 0.84, 0.48) if rk == 0 else (Color(0.76, 0.90, 1.0) if rk == 1 else Color(0.72, 0.96, 0.78))
+		hl.text = str(col_titles[rk])
+		hdr_grid.add_child(hl)
+	container.add_child(hdr_grid)
+
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	container.add_child(grid)
+
+	for row_i in range(3):
+		for rk in col_order:
+			var hero: Dictionary = get_party_slot_hero(selected_party_index, rk, row_i)
+			var is_sel: bool = (_tactical_selected_slot == Vector2i(rk, row_i))
+			var btn := Button.new()
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.custom_minimum_size = Vector2(0, 62)
+			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			btn.add_theme_font_size_override("font_size", 12)
+			if hero.is_empty():
+				btn.text = "(빈 칸)\n%d행" % (row_i + 1)
+				AssetManager.style_cta_button(btn, "azure" if _tactical_selected_slot.x >= 0 else "slate", 6)
+			else:
+				var h_hp: int = int(hero.get("hp", 0))
+				var h_max: int = maxi(1, roundi(get_effective_stat(hero, "max_hp")))
+				var r_tag: String = DataManager.normalize_rarity(hero.get("rarity", "N"))
+				var elem_ic: String = DataManager.get_element_icon(str(hero.get("element", "NONE")))
+				btn.text = "%s[%s]%s %s\nHP %d/%d · %s" % [
+					"★ " if is_sel else "",
+					r_tag,
+					elem_ic,
+					str(hero.get("name", "영웅")),
+					h_hp,
+					h_max,
+					str(hero.get("role_category", "")),
+				]
+				AssetManager.style_cta_button(btn, "gold" if is_sel else ("emerald" if h_hp > 0 else "crimson"), 6)
+
+			var cap_rk: int = rk
+			var cap_rw: int = row_i
+			btn.pressed.connect(func() -> void:
+				if _tactical_selected_slot.x < 0:
+					if not get_party_slot_hero(selected_party_index, cap_rk, cap_rw).is_empty():
+						_tactical_selected_slot = Vector2i(cap_rk, cap_rw)
+						if SoundManager != null:
+							SoundManager.play_sfx("ui_click")
+						if on_changed.is_valid():
+							on_changed.call()
+				else:
+					var src: Vector2i = _tactical_selected_slot
+					_tactical_selected_slot = Vector2i(-1, -1)
+					if src != Vector2i(cap_rk, cap_rw):
+						var ok: bool = swap_party_slots(selected_party_index, src.x, src.y, cap_rk, cap_rw)
+						if ok and status_label != null and is_instance_valid(status_label):
+							status_label.text = "⚔ 3×3 진형 배치를 변경했습니다! (다음 전투·웨이브 즉시 반영)"
+							status_label.modulate = Color(0.58, 0.96, 0.72)
+						if SoundManager != null:
+							SoundManager.play_sfx("ui_click")
+					if on_changed.is_valid():
+						on_changed.call()
+			)
+			grid.add_child(btn)
+
+
+func populate_tactical_equipment_panel(container: VBoxContainer, hero_uid: int, on_changed: Callable, status_label: Label = null) -> void:
+	if container == null or not is_instance_valid(container):
+		return
+	clear_children(container)
+
+	var hero: Dictionary = get_hero_by_uid(hero_uid)
+	if hero.is_empty():
+		var empty_h := Label.new()
+		empty_h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		empty_h.text = "상단에서 장비를 교체할 영웅을 먼저 선택하세요."
+		container.add_child(empty_h)
+		return
+
+	var title_lbl := Label.new()
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_lbl.add_theme_font_size_override("font_size", 13)
+	title_lbl.modulate = Color(1.0, 0.90, 0.52)
+	title_lbl.text = "🛡 [%s] %s (%s) — 현재 장착 장비 (원정 현장 교체)" % [
+		DataManager.normalize_rarity(hero.get("rarity", "N")),
+		str(hero.get("name", "영웅")),
+		str(hero.get("job_class", hero.get("class_group", ""))),
+	]
+	container.add_child(title_lbl)
+
+	var equipped: Dictionary = hero.get("equipped_items", {})
+	for slot_type in DataManager.SLOT_TYPES:
+		var slot_kr: String = DataManager.get_slot_label(slot_type)
+		var iv: Variant = equipped.get(slot_type, null)
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override(
+			"panel",
+			AssetManager.make_panel_style(Color(0.10, 0.13, 0.20, 0.96), AssetManager.COL_BORDER, 6, 1, 8)
+		)
+		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", 8)
+		card.add_child(row)
+
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.add_theme_font_size_override("font_size", 12)
+		if iv == null:
+			lbl.text = "%s: (비어 있음)" % slot_kr
+			lbl.modulate = Color(0.68, 0.74, 0.84)
+			row.add_child(lbl)
+		else:
+			var iid: int = int(iv)
+			var tpl: Dictionary = get_equipment_template_for_instance(iid)
+			var up_lv: int = get_equipment_upgrade_level(iid)
+			var up_s: String = " (+%d)" % up_lv if up_lv > 0 else ""
+			var r_s: String = DataManager.normalize_rarity(tpl.get("rarity", "N"))
+			var el_s: String = DataManager.normalize_element_id(tpl.get("element", "NONE"), true)
+			var el_ic: String = DataManager.get_element_icon(el_s) if el_s != "NONE" else ""
+			lbl.text = "%s: %s[%s] %s%s  |  %s" % [slot_kr, el_ic, r_s, str(tpl.get("name", "")), up_s, format_equipment_compact_stats(tpl, up_lv, 3)]
+			lbl.modulate = DataManager.get_rarity_color(r_s).lerp(Color.WHITE, 0.28)
+			row.add_child(lbl)
+
+			var cap_tpl: Dictionary = tpl
+			var cap_iid: int = iid
+			var cap_up: int = up_lv
+			var cap_hero: Dictionary = hero
+			row.add_child(create_inspect_icon_button(func() -> void: show_equipment_detail_popup(cap_tpl, cap_iid, cap_up, {}, cap_hero)))
+
+			var un_btn := Button.new()
+			un_btn.custom_minimum_size = Vector2(68, 30)
+			un_btn.add_theme_font_size_override("font_size", 11)
+			un_btn.text = "해제"
+			AssetManager.style_cta_button(un_btn, "slate", 5)
+			var cap_st: String = slot_type
+			un_btn.pressed.connect(func() -> void:
+				if unequip_slot(hero_uid, cap_st):
+					if status_label != null and is_instance_valid(status_label):
+						status_label.text = "%s 슬롯 장비를 해제했습니다." % slot_kr
+						status_label.modulate = Color(0.82, 0.90, 0.98)
+					if SoundManager != null:
+						SoundManager.play_sfx("ui_click")
+					if on_changed.is_valid():
+						on_changed.call()
+			)
+			row.add_child(un_btn)
+		container.add_child(card)
+
+	var bag_hdr := Label.new()
+	bag_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bag_hdr.add_theme_font_size_override("font_size", 12)
+	bag_hdr.modulate = Color(0.75, 0.88, 1.0)
+	bag_hdr.text = "■ 장착 가능한 가방(미장착) 장비 목록"
+	container.add_child(bag_hdr)
+
+	var candidates: Array[Dictionary] = []
+	for inst in equipment_inventory:
+		var iid: int = int(inst.get("inst_id", -1))
+		if get_equipment_owner_uid(iid) != -1:
+			continue
+		var tpl: Dictionary = DataManager.get_equipment(str(inst.get("equip_id", "")))
+		if tpl.is_empty() or not can_equip(hero, tpl):
+			continue
+		candidates.append({"inst": inst, "tpl": tpl, "score": compute_equipment_power_score(tpl, int(inst.get("upgrade_level", 0)))})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["score"]) > int(b["score"]))
+
+	if candidates.is_empty():
+		var none_lbl := Label.new()
+		none_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		none_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		none_lbl.add_theme_font_size_override("font_size", 12)
+		none_lbl.modulate = Color(0.66, 0.72, 0.82)
+		none_lbl.text = "현재 이 영웅이 추가로 장착할 수 있는 미장착 장비가 없습니다."
+		container.add_child(none_lbl)
+		return
+
+	for cand in candidates:
+		var inst: Dictionary = cand["inst"]
+		var tpl: Dictionary = cand["tpl"]
+		var iid: int = int(inst.get("inst_id", -1))
+		var up_lv: int = clampi(int(inst.get("upgrade_level", 0)), 0, MAX_EQUIP_UPGRADE_LEVEL)
+		var r_s: String = DataManager.normalize_rarity(tpl.get("rarity", "N"))
+		var r_col: Color = DataManager.get_rarity_color(r_s)
+		var sl_kr: String = DataManager.get_slot_label(str(tpl.get("slot_type", "WEAPON")))
+		var el_s: String = DataManager.normalize_element_id(tpl.get("element", "NONE"), true)
+		var el_ic: String = DataManager.get_element_icon(el_s) if el_s != "NONE" else ""
+
+		var row_card := PanelContainer.new()
+		row_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_card.add_theme_stylebox_override(
+			"panel",
+			AssetManager.make_panel_style(Color(0.09, 0.11, 0.17, 0.94), Color(r_col.r, r_col.g, r_col.b, 0.55), 6, 1, 7)
+		)
+		var hb := HBoxContainer.new()
+		hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hb.add_theme_constant_override("separation", 8)
+		row_card.add_child(hb)
+
+		var info_lbl := Label.new()
+		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info_lbl.add_theme_font_size_override("font_size", 12)
+		info_lbl.modulate = r_col.lerp(Color.WHITE, 0.22)
+		var up_s: String = " (+%d)" % up_lv if up_lv > 0 else ""
+		info_lbl.text = "[%s/%s] %s%s%s  |  %s" % [r_s, sl_kr, el_ic, str(tpl.get("name", "")), up_s, format_equipment_compact_stats(tpl, up_lv, 3)]
+		hb.add_child(info_lbl)
+
+		var c_tpl: Dictionary = tpl
+		var c_iid: int = iid
+		var c_up: int = up_lv
+		var c_hero: Dictionary = hero
+		hb.add_child(create_inspect_icon_button(func() -> void: show_equipment_detail_popup(c_tpl, c_iid, c_up, {}, c_hero)))
+
+		var eq_btn := Button.new()
+		eq_btn.custom_minimum_size = Vector2(72, 30)
+		eq_btn.add_theme_font_size_override("font_size", 11)
+		eq_btn.text = "장착"
+		AssetManager.style_cta_button(eq_btn, "emerald", 5)
+		eq_btn.pressed.connect(func() -> void:
+			if equip_item(hero_uid, c_iid):
+				if status_label != null and is_instance_valid(status_label):
+					status_label.text = "[%s] %s 장착 완료!" % [str(c_hero.get("name", "영웅")), str(c_tpl.get("name", "장비"))]
+					status_label.modulate = Color(0.56, 0.96, 0.72)
+				if SoundManager != null:
+					SoundManager.play_sfx("ui_click")
+				if on_changed.is_valid():
+					on_changed.call()
+		)
+		hb.add_child(eq_btn)
+		container.add_child(row_card)

@@ -116,6 +116,15 @@ var _selected_potential_hero_id: String = ""
 var _potential_feedback_text: String = ""
 var _potential_feedback_color: Color = Color(0.64, 0.94, 0.76)
 var _data_editor_button: Button = null
+var _chronicle_button: Button = null
+var _chronicle_overlay: ColorRect = null
+var _chronicle_summary_label: Label = null
+var _chronicle_list_vbox: VBoxContainer = null
+var _chronicle_mode_filter: String = "ALL"
+var _chronicle_filter_buttons: Dictionary = {}
+var _procedural_sfx_check: CheckButton = null
+var _camera_shake_check: CheckButton = null
+var _sfx_test_button: Button = null
 var _deck_clear_confirm_dialog: ConfirmationDialog = null
 var _deck_role_filter: String = "ALL"
 var _deck_rarity_filter: String = "ALL"
@@ -127,7 +136,8 @@ const DATA_EDITOR_SCENE_PATH: String = "res://scenes/ui/DataEditorScene.tscn"
 
 func _ready() -> void:
 	_apply_theme_styles()
-	_build_data_editor_nav_button()
+	_build_extra_title_nav_buttons()
+	_build_extra_settings_controls()
 	_connect_signals()
 	AssetManager.play_bgm("title")
 	_build_delete_confirm_dialog()
@@ -158,6 +168,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not ke.pressed or ke.echo or ke.keycode != KEY_ESCAPE:
 		return
 	if GlobalData.is_detail_popup_visible():
+		return
+	if _chronicle_overlay != null and _chronicle_overlay.visible:
+		_chronicle_overlay.visible = false
+		get_viewport().set_input_as_handled()
 		return
 	if lobby_overlay.visible:
 		_on_lobby_close_pressed()
@@ -303,21 +317,96 @@ func _build_delete_confirm_dialog() -> void:
 	add_child(_deck_clear_confirm_dialog)
 
 
-func _build_data_editor_nav_button() -> void:
-	if _data_editor_button != null or settings_button == null:
+func _build_extra_title_nav_buttons() -> void:
+	if settings_button == null:
 		return
 	var btn_parent: Node = settings_button.get_parent()
 	if not (btn_parent is BoxContainer):
 		return
-	_data_editor_button = Button.new()
-	_data_editor_button.name = "DataEditorButton"
-	_data_editor_button.custom_minimum_size = Vector2(148, 50)
-	_data_editor_button.add_theme_font_size_override("font_size", 15)
-	_data_editor_button.text = "데이터 에디터"
-	_data_editor_button.tooltip_text = "영웅·스킬·장비·던전·스토리 JSON 데이터 편집기를 엽니다."
-	AssetManager.style_cta_button(_data_editor_button, "slate", 8)
-	_data_editor_button.pressed.connect(_on_data_editor_pressed)
-	btn_parent.add_child(_data_editor_button)
+	if _chronicle_button == null:
+		_chronicle_button = Button.new()
+		_chronicle_button.name = "ChronicleButton"
+		_chronicle_button.custom_minimum_size = Vector2(126, 50)
+		_chronicle_button.add_theme_font_size_override("font_size", 15)
+		_chronicle_button.text = "📜 연대기"
+		_chronicle_button.tooltip_text = "지금까지 도전한 3년차 시나리오 및 1년차 로그라이크 회차 전적을 열람합니다."
+		AssetManager.style_cta_button(_chronicle_button, "azure", 8)
+		_chronicle_button.pressed.connect(_on_chronicle_pressed)
+		btn_parent.add_child(_chronicle_button)
+		btn_parent.move_child(_chronicle_button, continue_slots_button.get_index() + 1)
+
+	if _data_editor_button == null:
+		_data_editor_button = Button.new()
+		_data_editor_button.name = "DataEditorButton"
+		_data_editor_button.custom_minimum_size = Vector2(126, 50)
+		_data_editor_button.add_theme_font_size_override("font_size", 15)
+		_data_editor_button.text = "데이터 에디터"
+		_data_editor_button.tooltip_text = "영웅·스킬·장비·던전·스토리 JSON 데이터 편집기를 엽니다."
+		AssetManager.style_cta_button(_data_editor_button, "slate", 8)
+		_data_editor_button.pressed.connect(_on_data_editor_pressed)
+		btn_parent.add_child(_data_editor_button)
+
+
+func _build_extra_settings_controls() -> void:
+	if fullscreen_check == null or _procedural_sfx_check != null:
+		return
+	var vbox: Node = fullscreen_check.get_parent()
+	if not (vbox is VBoxContainer):
+		return
+	var insert_idx: int = fullscreen_check.get_index() + 1
+
+	_procedural_sfx_check = CheckButton.new()
+	_procedural_sfx_check.name = "ProceduralSfxCheck"
+	_procedural_sfx_check.text = "임시 신스 효과음 폴백 사용 (외부 오디오 파일 없을 때)"
+	_procedural_sfx_check.tooltip_text = "data/audio/ 또는 user://mods/audio/에 OGG/WAV 파일이 없으면 외부 파일 우선 재생, 없을 때만 경량 신스음을 재생합니다."
+	vbox.add_child(_procedural_sfx_check)
+	vbox.move_child(_procedural_sfx_check, insert_idx)
+	insert_idx += 1
+
+	_camera_shake_check = CheckButton.new()
+	_camera_shake_check.name = "CameraShakeCheck"
+	_camera_shake_check.text = "전투 타격감 카메라 쉐이크 연출"
+	_camera_shake_check.tooltip_text = "치명타·보스 성벽 강타·성벽 피격 시 화면 흔들림 연출을 켜거나 끕니다."
+	vbox.add_child(_camera_shake_check)
+	vbox.move_child(_camera_shake_check, insert_idx)
+	insert_idx += 1
+
+	var test_row := HBoxContainer.new()
+	test_row.name = "SfxTestRow"
+	test_row.add_theme_constant_override("separation", 8)
+	var hint_lbl := Label.new()
+	hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_lbl.add_theme_font_size_override("font_size", 11)
+	hint_lbl.modulate = Color(0.72, 0.78, 0.88)
+	hint_lbl.text = "커스텀 효과음 경로: data/audio/<키>.ogg(wav) · user://mods/audio/"
+	test_row.add_child(hint_lbl)
+
+	_sfx_test_button = Button.new()
+	_sfx_test_button.custom_minimum_size = Vector2(118, 32)
+	_sfx_test_button.add_theme_font_size_override("font_size", 12)
+	_sfx_test_button.text = "🔊 효과음 테스트"
+	AssetManager.style_cta_button(_sfx_test_button, "azure", 6)
+	_sfx_test_button.pressed.connect(_on_sfx_test_pressed)
+	test_row.add_child(_sfx_test_button)
+
+	vbox.add_child(test_row)
+	vbox.move_child(test_row, insert_idx)
+
+
+func _on_sfx_test_pressed() -> void:
+	SaveManager.save_settings(
+		master_slider.value,
+		bgm_slider.value,
+		sfx_slider.value,
+		fullscreen_check.button_pressed,
+		_procedural_sfx_check.button_pressed if _procedural_sfx_check != null else SaveManager.procedural_sfx_enabled,
+		_camera_shake_check.button_pressed if _camera_shake_check != null else SaveManager.camera_shake_enabled
+	)
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null and sm.has_method("play_sfx"):
+		sm.call("play_sfx", "ui_click")
+	settings_status_label.text = "현재 볼륨/신스 설정으로 효과음(ui_click)을 테스트 재생했습니다."
 
 
 func _on_data_editor_pressed() -> void:
@@ -458,9 +547,11 @@ func _open_save_slots_panel() -> void:
 	settings_panel.visible = false
 	roguelike_prep_overlay.visible = false
 	lobby_overlay.visible = false
+	if _chronicle_overlay != null:
+		_chronicle_overlay.visible = false
 	_pending_new_game_mode = GlobalData.GAME_MODE_SCENARIO
-	save_title_label.text = "3년차 시나리오 (360일) · 전용 저장 슬롯 (최대 3개)"
-	save_mode_hint_label.text = "3년차 시나리오 전용 슬롯입니다. (1년차 로그라이크는 별도의 전용 단일 런 슬롯으로 분리 저장됩니다.)"
+	save_title_label.text = "3년차 시나리오 (360일) · 저장 슬롯 (수동 3개 + 자동저장 1개)"
+	save_mode_hint_label.text = "자동저장 슬롯과 수동 슬롯 1~3이 분리 관리됩니다. (1년차 로그라이크는 전용 단일 런 파일로 별도 보존)"
 	_refresh_save_slots()
 
 
@@ -680,18 +771,21 @@ func _start_fresh_roguelike_run() -> void:
 
 
 # ==========================================
-# 저장 슬롯 관리
+# 저장 슬롯 관리 (자동저장 1슬롯 + 수동 3슬롯)
 # ==========================================
 func _refresh_save_slots() -> void:
 	GlobalData.clear_children(slots_vbox)
 
+	var auto_summary: Dictionary = SaveManager.get_autosave_summary()
+	slots_vbox.add_child(_build_slot_card(SaveManager.AUTOSAVE_SLOT_ID, auto_summary, true))
+
 	for slot_idx in range(1, SaveManager.MAX_SLOTS + 1):
 		var summary: Dictionary = SaveManager.get_slot_summary(slot_idx)
-		var card := _build_slot_card(slot_idx, summary)
+		var card := _build_slot_card(slot_idx, summary, false)
 		slots_vbox.add_child(card)
 
 
-func _build_slot_card(slot_idx: int, summary: Dictionary) -> PanelContainer:
+func _build_slot_card(slot_idx: int, summary: Dictionary, is_autosave: bool = false) -> PanelContainer:
 	var exists: bool = bool(summary.get("exists", false))
 	var slot_mode: String = str(summary.get("game_mode", GlobalData.GAME_MODE_SCENARIO))
 	var is_rogue_slot: bool = (slot_mode == GlobalData.GAME_MODE_ROGUELIKE)
@@ -701,23 +795,26 @@ func _build_slot_card(slot_idx: int, summary: Dictionary) -> PanelContainer:
 	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var border_col: Color = AssetManager.COL_BORDER
 	if exists:
-		border_col = Color(0.35, 0.78, 0.56, 0.95) if is_rogue_slot else AssetManager.COL_BORDER_GOLD
+		if is_autosave:
+			border_col = Color(0.42, 0.80, 1.0, 0.95)
+		else:
+			border_col = Color(0.35, 0.78, 0.56, 0.95) if is_rogue_slot else AssetManager.COL_BORDER_GOLD
 	panel.add_theme_stylebox_override(
 		"panel",
 		AssetManager.make_panel_style(
-			Color(0.11, 0.14, 0.22, 0.96) if exists else Color(0.08, 0.10, 0.15, 0.90),
+			Color(0.09, 0.14, 0.22, 0.96) if (exists and is_autosave) else (Color(0.11, 0.14, 0.22, 0.96) if exists else Color(0.08, 0.10, 0.15, 0.90)),
 			border_col,
 			8,
-			1,
+			2 if (exists and is_autosave) else 1,
 			0
 		)
 	)
 
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_top", 10)
 	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.add_theme_constant_override("margin_bottom", 10)
 	panel.add_child(margin)
 
 	var hbox := HBoxContainer.new()
@@ -725,12 +822,15 @@ func _build_slot_card(slot_idx: int, summary: Dictionary) -> PanelContainer:
 	margin.add_child(hbox)
 
 	var badge_lbl := Label.new()
-	badge_lbl.custom_minimum_size = Vector2(68, 42)
+	badge_lbl.custom_minimum_size = Vector2(74, 42)
 	badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	badge_lbl.add_theme_font_size_override("font_size", 14)
-	badge_lbl.text = "SLOT %d" % slot_idx
-	badge_lbl.modulate = (Color(0.55, 0.96, 0.72) if is_rogue_slot else AssetManager.COL_TEXT_GOLD) if exists else AssetManager.COL_TEXT_MUTED
+	badge_lbl.add_theme_font_size_override("font_size", 13)
+	badge_lbl.text = "AUTO" if is_autosave else ("SLOT %d" % slot_idx)
+	if exists:
+		badge_lbl.modulate = Color(0.56, 0.88, 1.0) if is_autosave else (Color(0.55, 0.96, 0.72) if is_rogue_slot else AssetManager.COL_TEXT_GOLD)
+	else:
+		badge_lbl.modulate = AssetManager.COL_TEXT_MUTED
 	hbox.add_child(badge_lbl)
 
 	var info_vbox := VBoxContainer.new()
@@ -752,28 +852,36 @@ func _build_slot_card(slot_idx: int, summary: Dictionary) -> PanelContainer:
 	if exists:
 		var season_enum: TimeManager.Season = int(summary["season"]) as TimeManager.Season
 		var phase_enum: GlobalData.GamePhase = int(summary["phase"]) as GlobalData.GamePhase
-		var mode_tag: String = "1년차 로그라이크" if is_rogue_slot else "3년차 시나리오"
+		var mode_tag: String = "자동저장 · 3년차 시나리오" if is_autosave else ("1년차 로그라이크" if is_rogue_slot else "3년차 시나리오")
 		title_lbl.text = "[%s]  %d년차 %s %d일 (총 %d일차) · [%s]" % [
 			mode_tag,
-			summary["year"],
+			int(summary.get("year", 1)),
 			TimeManager.get_season_name(season_enum),
-			summary["day_of_month"],
-			summary["total_day"],
+			int(summary.get("day_of_month", 1)),
+			int(summary.get("total_day", 1)),
 			TimeManager.get_phase_name(phase_enum),
 		]
-		title_lbl.modulate = Color(0.86, 1.0, 0.92) if is_rogue_slot else Color(0.98, 0.94, 0.82)
-		detail_lbl.text = "골드 %d  |  식량 %d  |  자재 %d  |  성벽 %d/%d   (저장: %s)" % [
-			summary["gold"],
-			summary["food"],
-			summary["materials"],
-			summary["wall_hp"],
-			summary["wall_max_hp"],
-			summary["saved_at"],
+		title_lbl.modulate = Color(0.84, 0.95, 1.0) if is_autosave else (Color(0.86, 1.0, 0.92) if is_rogue_slot else Color(0.98, 0.94, 0.82))
+		var sec_tot: int = int(summary.get("total_sectors", 0))
+		var sec_txt: String = "  |  구획 %d/%d" % [int(summary.get("conquered_sectors", 0)), sec_tot] if sec_tot > 0 else ""
+		detail_lbl.text = "영웅 %d명  |  유물 %d종%s  |  골드 %d  |  성벽 %d/%d   (저장: %s)" % [
+			int(summary.get("roster_count", 0)),
+			int(summary.get("relic_count", 0)),
+			sec_txt,
+			int(summary.get("gold", 0)),
+			int(summary.get("wall_hp", 100)),
+			int(summary.get("wall_max_hp", 100)),
+			str(summary.get("saved_at", "")),
 		]
 	else:
-		title_lbl.text = "비어 있는 시나리오 슬롯"
-		title_lbl.modulate = AssetManager.COL_TEXT_MUTED
-		detail_lbl.text = "새 회차 생성 가능 · [3년차 시나리오 (360일)] 전용 슬롯"
+		if is_autosave:
+			title_lbl.text = "자동저장 슬롯 (기록 없음)"
+			title_lbl.modulate = AssetManager.COL_TEXT_MUTED
+			detail_lbl.text = "3년차 시나리오 일차 정산·보스 방어전 완료 시 자동으로 기록됩니다."
+		else:
+			title_lbl.text = "비어 있는 시나리오 슬롯"
+			title_lbl.modulate = AssetManager.COL_TEXT_MUTED
+			detail_lbl.text = "새 회차 생성 가능 · [3년차 시나리오 (360일)] 전용 수동 슬롯"
 
 	info_vbox.add_child(title_lbl)
 	info_vbox.add_child(detail_lbl)
@@ -782,7 +890,7 @@ func _build_slot_card(slot_idx: int, summary: Dictionary) -> PanelContainer:
 		var load_btn := Button.new()
 		load_btn.custom_minimum_size = Vector2(108, 42)
 		load_btn.text = "불러오기"
-		AssetManager.style_cta_button(load_btn, "emerald", 7)
+		AssetManager.style_cta_button(load_btn, "azure" if is_autosave else "emerald", 7)
 		load_btn.pressed.connect(_on_load_slot_pressed.bind(slot_idx))
 		hbox.add_child(load_btn)
 
@@ -792,7 +900,7 @@ func _build_slot_card(slot_idx: int, summary: Dictionary) -> PanelContainer:
 		AssetManager.style_cta_button(delete_btn, "crimson", 7)
 		delete_btn.pressed.connect(_on_delete_slot_pressed.bind(slot_idx))
 		hbox.add_child(delete_btn)
-	else:
+	elif not is_autosave:
 		var new_btn := Button.new()
 		new_btn.custom_minimum_size = Vector2(168, 42)
 		new_btn.text = "시나리오 시작"
@@ -804,7 +912,8 @@ func _build_slot_card(slot_idx: int, summary: Dictionary) -> PanelContainer:
 
 
 func _on_load_slot_pressed(slot_idx: int) -> void:
-	if SaveManager.load_from_slot(slot_idx):
+	var loaded: bool = SaveManager.load_autosave() if slot_idx == SaveManager.AUTOSAVE_SLOT_ID else SaveManager.load_from_slot(slot_idx)
+	if loaded:
 		GlobalData.hide_detail_popup()
 		get_tree().change_scene_to_file(MAIN_GAME_SCENE_PATH)
 
@@ -817,17 +926,247 @@ func _on_new_slot_pressed(slot_idx: int) -> void:
 
 func _on_delete_slot_pressed(slot_idx: int) -> void:
 	if _delete_confirm_dialog == null:
-		SaveManager.delete_slot(slot_idx)
+		if slot_idx == SaveManager.AUTOSAVE_SLOT_ID:
+			SaveManager.delete_autosave()
+		else:
+			SaveManager.delete_slot(slot_idx)
 		return
 	_pending_delete_slot = slot_idx
-	_delete_confirm_dialog.dialog_text = "슬롯 %d의 저장 데이터를 정말 삭제하시겠습니까?\n(계정 영구 데이터·보유 영웅·잠재력은 유지됩니다.)" % slot_idx
+	var slot_name_txt: String = "자동저장 슬롯" if slot_idx == SaveManager.AUTOSAVE_SLOT_ID else ("슬롯 %d" % slot_idx)
+	_delete_confirm_dialog.dialog_text = "%s의 저장 데이터를 정말 삭제하시겠습니까?\n(계정 영구 데이터·보유 영웅·잠재력·회차 연대기는 유지됩니다.)" % slot_name_txt
 	_delete_confirm_dialog.popup_centered()
 
 
 func _on_confirm_delete_slot() -> void:
-	if _pending_delete_slot > 0:
+	if _pending_delete_slot == SaveManager.AUTOSAVE_SLOT_ID:
+		SaveManager.delete_autosave()
+		_pending_delete_slot = -1
+	elif _pending_delete_slot > 0:
 		SaveManager.delete_slot(_pending_delete_slot)
 		_pending_delete_slot = -1
+
+
+# ==========================================
+# 회차 연대기 (전적 기록) 모달
+# ==========================================
+func _on_chronicle_pressed() -> void:
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null and sm.has_method("play_sfx"):
+		sm.call("play_sfx", "ui_click")
+	_ensure_chronicle_overlay()
+	_refresh_chronicle_overlay()
+	_chronicle_overlay.visible = true
+
+
+func _ensure_chronicle_overlay() -> void:
+	if _chronicle_overlay != null:
+		return
+	_chronicle_overlay = ColorRect.new()
+	_chronicle_overlay.name = "RunChronicleOverlay"
+	_chronicle_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_chronicle_overlay.color = Color(0.02, 0.03, 0.06, 0.82)
+	_chronicle_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_chronicle_overlay.visible = false
+	_chronicle_overlay.z_index = 40
+	_chronicle_overlay.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_chronicle_overlay.visible = false
+	)
+	add_child(_chronicle_overlay)
+
+	var margin_outer := MarginContainer.new()
+	margin_outer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin_outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin_outer.add_theme_constant_override("margin_left", 72)
+	margin_outer.add_theme_constant_override("margin_top", 40)
+	margin_outer.add_theme_constant_override("margin_right", 72)
+	margin_outer.add_theme_constant_override("margin_bottom", 40)
+	_chronicle_overlay.add_child(margin_outer)
+
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.add_theme_stylebox_override(
+		"panel",
+		AssetManager.make_panel_style(Color(0.07, 0.09, 0.15, 0.98), AssetManager.COL_BORDER_GOLD, 12, 2, 0)
+	)
+	margin_outer.add_child(panel)
+
+	var inner := MarginContainer.new()
+	inner.add_theme_constant_override("margin_left", 22)
+	inner.add_theme_constant_override("margin_top", 18)
+	inner.add_theme_constant_override("margin_right", 22)
+	inner.add_theme_constant_override("margin_bottom", 18)
+	panel.add_child(inner)
+
+	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 10)
+	inner.add_child(vbox)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	vbox.add_child(head)
+
+	var title := Label.new()
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 22)
+	title.modulate = AssetManager.COL_TEXT_GOLD
+	title.text = "📜 회차 연대기 (원정 · 캠페인 전적 기록)"
+	head.add_child(title)
+
+	var close_btn := Button.new()
+	close_btn.custom_minimum_size = Vector2(88, 36)
+	close_btn.text = "닫기 [ESC]"
+	AssetManager.style_cta_button(close_btn, "slate", 6)
+	close_btn.pressed.connect(func() -> void: _chronicle_overlay.visible = false)
+	head.add_child(close_btn)
+
+	_chronicle_summary_label = Label.new()
+	_chronicle_summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_chronicle_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_chronicle_summary_label.add_theme_font_size_override("font_size", 13)
+	_chronicle_summary_label.modulate = Color(0.84, 0.90, 0.98)
+	vbox.add_child(_chronicle_summary_label)
+
+	var filter_row := HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(filter_row)
+	_chronicle_filter_buttons.clear()
+	for pair in [["ALL", "전체 기록"], ["SCENARIO", "3년차 시나리오"], ["ROGUELIKE", "1년차 로그라이크"]]:
+		var fk: String = str(pair[0])
+		var fb := Button.new()
+		fb.custom_minimum_size = Vector2(126, 32)
+		fb.add_theme_font_size_override("font_size", 12)
+		fb.text = str(pair[1])
+		fb.pressed.connect(_on_chronicle_filter_pressed.bind(fk))
+		filter_row.add_child(fb)
+		_chronicle_filter_buttons[fk] = fb
+
+	vbox.add_child(HSeparator.new())
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = false
+	vbox.add_child(scroll)
+
+	_chronicle_list_vbox = VBoxContainer.new()
+	_chronicle_list_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_chronicle_list_vbox.add_theme_constant_override("separation", 8)
+	scroll.add_child(_chronicle_list_vbox)
+
+
+func _on_chronicle_filter_pressed(mode_key: String) -> void:
+	_chronicle_mode_filter = mode_key
+	_refresh_chronicle_overlay()
+
+
+func _refresh_chronicle_overlay() -> void:
+	if _chronicle_list_vbox == null or AccountManager == null:
+		return
+	for fk in _chronicle_filter_buttons:
+		AssetManager.style_cta_button(_chronicle_filter_buttons[fk], "gold" if fk == _chronicle_mode_filter else "slate", 6)
+
+	var all_entries: Array[Dictionary] = AccountManager.get_run_chronicle("ALL")
+	var wins: int = 0
+	var max_day: int = 0
+	var total_bosses: int = 0
+	for e in all_entries:
+		if str(e.get("outcome", "")) == "VICTORY":
+			wins += 1
+		max_day = maxi(max_day, int(e.get("days_reached", 0)))
+		total_bosses += int(e.get("bosses_defeated", 0))
+	_chronicle_summary_label.text = "총 기록 %d회  |  승리 %d회  |  최장 도달 %d일차  |  누적 보스 격파 %d회" % [
+		all_entries.size(), wins, max_day, total_bosses
+	]
+
+	GlobalData.clear_children(_chronicle_list_vbox)
+	var list: Array[Dictionary] = AccountManager.get_run_chronicle(_chronicle_mode_filter)
+	if list.is_empty():
+		var empty_lbl := Label.new()
+		empty_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_lbl.add_theme_font_size_override("font_size", 14)
+		empty_lbl.modulate = AssetManager.COL_TEXT_MUTED
+		empty_lbl.text = "아직 기록된 회차 전적이 없습니다.\n3년차 시나리오 또는 1년차 로그라이크 원정을 마치면 이곳에 연대기가 영구 보존됩니다."
+		_chronicle_list_vbox.add_child(empty_lbl)
+		return
+
+	for rec in list:
+		var is_win: bool = (str(rec.get("outcome", "")) == "VICTORY")
+		var is_abandon: bool = (str(rec.get("outcome", "")) == "ABANDON")
+		var is_rogue: bool = (str(rec.get("game_mode", "")) == "ROGUELIKE")
+		var outcome_kr: String = "★ 승리" if is_win else ("🏳 귀환" if is_abandon else "✕ 패배")
+		var rank_s: String = str(rec.get("rank", "-"))
+		var rank_tag: String = " · %s랭크" % rank_s if (rank_s != "-" and not rank_s.is_empty()) else ""
+		var border_col: Color = AssetManager.COL_BORDER_GOLD if is_win else (Color(0.45, 0.72, 0.96, 0.90) if is_abandon else Color(0.86, 0.36, 0.36, 0.90))
+
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		card.add_theme_stylebox_override(
+			"panel",
+			AssetManager.make_panel_style(Color(0.10, 0.13, 0.20, 0.96), border_col, 8, 1, 0)
+		)
+		var cm := MarginContainer.new()
+		cm.add_theme_constant_override("margin_left", 14)
+		cm.add_theme_constant_override("margin_top", 10)
+		cm.add_theme_constant_override("margin_right", 14)
+		cm.add_theme_constant_override("margin_bottom", 10)
+		card.add_child(cm)
+
+		var cv := VBoxContainer.new()
+		cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cv.add_theme_constant_override("separation", 4)
+		cm.add_child(cv)
+
+		var top_lbl := Label.new()
+		top_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		top_lbl.add_theme_font_size_override("font_size", 14)
+		top_lbl.modulate = Color(1.0, 0.90, 0.50) if is_win else (Color(0.75, 0.90, 1.0) if is_abandon else Color(1.0, 0.62, 0.56))
+		var mode_kr: String = "1년차 로그라이크" if is_rogue else "3년차 시나리오"
+		var date_s: String = str(rec.get("date_label", ""))
+		var date_part: String = " (%s)" % date_s if not date_s.is_empty() else ""
+		top_lbl.text = "[%s]  %s%s  —  도달 %d일차%s   (%s)" % [
+			mode_kr, outcome_kr, rank_tag, int(rec.get("days_reached", 1)), date_part, str(rec.get("recorded_at", ""))
+		]
+		cv.add_child(top_lbl)
+
+		var stats_lbl := Label.new()
+		stats_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stats_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		stats_lbl.add_theme_font_size_override("font_size", 12)
+		stats_lbl.modulate = Color(0.86, 0.92, 0.98)
+		var sec_tot: int = int(rec.get("total_sectors", 0))
+		var sec_str: String = "%d/%d" % [int(rec.get("conquered_sectors", 0)), sec_tot] if sec_tot > 0 else ("%d" % int(rec.get("conquered_sectors", 0)))
+		stats_lbl.text = "🔥 보스 격파 %d회  |  🛡 디펜스 승리 %d회  |  🗺 점령 구획 %s  |  🏺 유물 %d종  |  영웅 %d명" % [
+			int(rec.get("bosses_defeated", 0)),
+			int(rec.get("defenses_won", 0)),
+			sec_str,
+			int(rec.get("relic_count", 0)),
+			int(rec.get("roster_count", 0)),
+		]
+		cv.add_child(stats_lbl)
+
+		var party_arr: Array = rec.get("party_summary", [])
+		var party_str: String = ", ".join(PackedStringArray(party_arr)) if not party_arr.is_empty() else "기록 없음"
+		var relic_arr: Array = rec.get("relic_names", [])
+		var relic_str: String = ", ".join(PackedStringArray(relic_arr)) if not relic_arr.is_empty() else "없음"
+		var detail_lbl := Label.new()
+		detail_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		detail_lbl.add_theme_font_size_override("font_size", 11)
+		detail_lbl.modulate = Color(0.74, 0.80, 0.90)
+		detail_lbl.text = "최종 파티: %s\n보유 유물: %s" % [party_str, relic_str]
+		cv.add_child(detail_lbl)
+
+		_chronicle_list_vbox.add_child(card)
 
 
 # ==========================================
@@ -841,6 +1180,10 @@ func _load_settings_to_ui() -> void:
 	sfx_slider.value = SaveManager.sfx_volume
 	sfx_value_label.text = "%d%%" % roundi(SaveManager.sfx_volume * 100.0)
 	fullscreen_check.button_pressed = SaveManager.fullscreen
+	if _procedural_sfx_check != null:
+		_procedural_sfx_check.button_pressed = SaveManager.procedural_sfx_enabled
+	if _camera_shake_check != null:
+		_camera_shake_check.button_pressed = SaveManager.camera_shake_enabled
 	settings_status_label.text = ""
 
 
@@ -849,8 +1192,13 @@ func _on_settings_save_pressed() -> void:
 		master_slider.value,
 		bgm_slider.value,
 		sfx_slider.value,
-		fullscreen_check.button_pressed
+		fullscreen_check.button_pressed,
+		_procedural_sfx_check.button_pressed if _procedural_sfx_check != null else SaveManager.procedural_sfx_enabled,
+		_camera_shake_check.button_pressed if _camera_shake_check != null else SaveManager.camera_shake_enabled
 	)
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null and sm.has_method("play_sfx"):
+		sm.call("play_sfx", "ui_click")
 	settings_status_label.text = "설정이 저장 및 적용되었습니다."
 
 
@@ -982,6 +1330,9 @@ func _on_gacha_roll_pressed(count: int) -> void:
 
 	_gacha_show_codex = false
 	_last_gacha_results = rolled
+	var sm_g: Node = get_node_or_null("/root/SoundManager")
+	if sm_g != null and sm_g.has_method("play_sfx"):
+		sm_g.call("play_sfx", "gacha_open")
 	var new_count: int = 0
 	var new_arch_count: int = 0
 	var dup_count: int = 0
