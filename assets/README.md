@@ -13,9 +13,11 @@
 - `defense_bg.png` — 성벽 디펜스 전장 배경 (권장 1920x1080)
 - `wall_texture.png` — 성벽 구조물 텍스처 (권장 180x740)
 
-### 2. 영웅 초상화 / 전투 스프라이트
-- `assets/heroes/portraits/<hero_id>.png` — 여관/술집/파티 HUD 초상화 (예: `hero_named_leon.png`, 권장 256x256)
-- `assets/heroes/sprites/<hero_id>.png` — 3x3 오펜스 / 성벽 디펜스 배치 스프라이트 (권장 128x128)
+### 2. 영웅 초상화 / 전투 스프라이트 / 직군 공용
+- `assets/heroes/portraits/<hero_id>.png` — 여관/술집/파티 HUD 초상화 (예: `hero_knight.png`, 권장 256x256)
+- `assets/heroes/sprites/<hero_id>.png` — 3x3 오펜스 / 성벽 디펜스 배치 스프라이트 (권장 128x128, 미배치 시 `portraits/` 자동 공유)
+- `assets/classes/<직업명 또는 직군명>.png` — 개별 영웅 이미지가 없을 때 자동 폴백되는 직군/전직 공용 이미지 (예: `중장.png`, `저격.png`, `방패수호자.png`)
+  - 전체 영웅·직군·적 파일명 목록은 [ASSET_LIST.md](./ASSET_LIST.md)를 참고하세요.
   - 또는 영웅 JSON(`data/heroes/*.json`)에 `"portrait_path"`, `"sprite_path"`를 직접 지정할 수 있습니다.
 
 ### 3. 적 몬스터 (`assets/enemies/`)
