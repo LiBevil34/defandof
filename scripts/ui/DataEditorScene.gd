@@ -306,11 +306,30 @@ var equip_mana_regen_spin: SpinBox = null
 var equip_element_option: OptionButton = null
 var skill_element_option: OptionButton = null
 
+var hero_id_edit: LineEdit = null
+var hero_portrait_status_label: Label = null
+var _hero_range_ctrl: Dictionary = {} # 9-cell editor state/UI dict
+var class_id_edit: LineEdit = null
+var class_portrait_status_label: Label = null
+var _class_range_ctrl: Dictionary = {} # 9-cell editor state/UI dict
+var _skill_range_ctrl: Dictionary = {} # 9-cell editor state/UI dict (AOE only)
+var _tab_jump_option: OptionButton = null
 var class_vision_spin: SpinBox = null
 var class_danger_sense_check: CheckBox = null
 var class_base_rarity_option: OptionButton = null
 var class_fixed_element_option: OptionButton = null
 var class_promote_to_edit: LineEdit = null
+var class_atk_type_option: OptionButton = null
+var class_base_hp_spin: SpinBox = null
+var class_base_ad_spin: SpinBox = null
+var class_base_ap_spin: SpinBox = null
+var class_base_def_spin: SpinBox = null
+var class_base_heal_spin: SpinBox = null
+var class_base_spd_spin: SpinBox = null
+var class_default_skill_option: OptionButton = null
+var class_default_passive_option: OptionButton = null
+var class_stat_guide_label: Label = null
+var hero_stat_guide_label: Label = null
 var class_sub_trait_edit: LineEdit = null
 var class_sub_trait_label_edit: LineEdit = null
 var class_portrait_path_edit: LineEdit = null
@@ -324,6 +343,9 @@ var _prom_sr_spin: SpinBox = null
 var _portrait_file_dialog: FileDialog = null
 var _portrait_target_edit: LineEdit = null
 var _portrait_target_preview: TextureRect = null
+var _portrait_target_status: Label = null
+var _portrait_target_id_edit: LineEdit = null
+var _portrait_target_dir: String = "res://assets"
 
 var dun_ev_min_stage_option: OptionButton = null
 var dun_ev_max_stage_option: OptionButton = null
@@ -902,10 +924,28 @@ func _get_selected_rarity() -> String:
 
 
 func _update_skill_slots_by_rarity() -> void:
-	var rules: Dictionary = DataManager.get_skill_slot_rules(_get_selected_rarity())
+	var rarity: String = _get_selected_rarity()
+	var is_named_h: bool = hero_named_check.button_pressed if hero_named_check != null else false
+	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity, is_named_h)
+	if hero_passive_option != null:
+		hero_passive_option.disabled = not bool(rules["passive"])
 	hero_skill_option.disabled = not bool(rules["active1"])
 	hero_skill2_option.disabled = not bool(rules["active2"])
 	hero_ultimate_option.disabled = not bool(rules["ultimate"])
+	_refresh_hero_stat_guide()
+
+
+func _refresh_hero_stat_guide() -> void:
+	if hero_stat_guide_label == null:
+		return
+	var r: String = _get_selected_rarity()
+	var hp_v: int = int(hero_hp_spin.value) if hero_hp_spin != null else -1
+	var ad_v: int = int(hero_atk_spin.value) if hero_atk_spin != null else 0
+	var ap_v: int = int(hero_ap_spin.value) if hero_ap_spin != null else 0
+	var def_v: int = int(hero_def_spin.value) if hero_def_spin != null else -1
+	var heal_v: int = int(hero_heal_spin.value) if hero_heal_spin != null else 0
+	var spd_v: int = int(hero_speed_spin.value) if hero_speed_spin != null else -1
+	hero_stat_guide_label.text = DataManager.format_rarity_stat_guide_text(r, hp_v, maxi(ad_v, ap_v), def_v, heal_v, spd_v)
 
 
 func _on_hero_element_changed(_index: int) -> void:
@@ -924,10 +964,12 @@ func _on_hero_named_pressed() -> void:
 			hero_lock_temp_check.button_pressed = true
 	else:
 		hero_named_source_option.select(0)
+	_update_skill_slots_by_rarity()
 
 
 func _on_hero_named_source_changed(index: int) -> void:
 	hero_named_check.button_pressed = (index > 0)
+	_update_skill_slots_by_rarity()
 
 
 func _on_equip_named_pressed() -> void:
@@ -1044,15 +1086,44 @@ func _build_dynamic_hierarchy_and_enemy_controls() -> void:
 	while tab_ctrl != null and not (tab_ctrl is TabContainer):
 		tab_ctrl = tab_ctrl.get_parent()
 	if tab_ctrl is TabContainer:
-		_build_research_tab(tab_ctrl as TabContainer)
-		_build_story_tab(tab_ctrl as TabContainer)
-		_build_race_tab(tab_ctrl as TabContainer)
-		_build_temperament_tab(tab_ctrl as TabContainer)
-		_build_relic_tab(tab_ctrl as TabContainer)
+		var tc: TabContainer = tab_ctrl as TabContainer
+		_build_research_tab(tc)
+		_build_story_tab(tc)
+		_build_race_tab(tc)
+		_build_temperament_tab(tc)
+		_build_relic_tab(tc)
+		_setup_quick_tab_jump(tc)
 
 	_attach_all_search_bars()
 	_story_preview_overlay = STORY_OVERLAY_SCRIPT.new()
 	add_child(_story_preview_overlay)
+
+
+func _setup_quick_tab_jump(tc: TabContainer) -> void:
+	var top_bar: Node = reload_all_button.get_parent()
+	if not (top_bar is BoxContainer) or _tab_jump_option != null:
+		return
+	var j_lbl := Label.new()
+	j_lbl.text = "빠른 탭 이동:"
+	j_lbl.modulate = AssetManager.COL_TEXT_GOLD
+	_tab_jump_option = OptionButton.new()
+	_tab_jump_option.custom_minimum_size = Vector2(210, 32)
+	for i in range(tc.get_tab_count()):
+		_tab_jump_option.add_item(tc.get_tab_title(i))
+	_tab_jump_option.select(tc.current_tab)
+	_tab_jump_option.item_selected.connect(func(idx: int) -> void:
+		if idx >= 0 and idx < tc.get_tab_count() and tc.current_tab != idx:
+			tc.current_tab = idx
+	)
+	tc.tab_changed.connect(func(tab_idx: int) -> void:
+		if _tab_jump_option != null and tab_idx >= 0 and tab_idx < _tab_jump_option.item_count and _tab_jump_option.selected != tab_idx:
+			_tab_jump_option.select(tab_idx)
+	)
+	top_bar.add_child(j_lbl)
+	top_bar.add_child(_tab_jump_option)
+	var reload_idx: int = reload_all_button.get_index()
+	top_bar.move_child(j_lbl, reload_idx)
+	top_bar.move_child(_tab_jump_option, reload_idx + 1)
 
 
 func _polish_editor_layout() -> void:
@@ -1320,43 +1391,107 @@ func _enhance_hero_tab() -> void:
 		form_vbox.add_child(temp_panel)
 		form_vbox.move_child(temp_panel, hero_skill_edit.get_index())
 
-		var port_res: Dictionary = _create_portrait_picker_row("고정 초상화 에셋 경로:", "예: res://assets/heroes/portraits/hero_named_elena.png (네임드/고유 영웅용)")
-		hero_portrait_path_edit = port_res["edit"] as LineEdit
-		hero_portrait_preview = port_res["preview"] as TextureRect
-		form_vbox.add_child(port_res["row"] as Control)
-		form_vbox.move_child(port_res["row"] as Control, hero_skill_edit.get_index())
+		# 영웅 편집기 최상단: 커스텀 ID 입력 + 72x72 초상화 미리보기/자동경로 카드
+		var hero_id_port: Dictionary = _create_id_and_portrait_card(
+			"영웅 ID (파일/초상화명):",
+			"예: hero_named_arthur (원하는 영문/한글 ID 자유 입력)",
+			"res://assets/heroes/portraits"
+		)
+		hero_id_edit = hero_id_port["id_edit"] as LineEdit
+		hero_portrait_path_edit = hero_id_port["path_edit"] as LineEdit
+		hero_portrait_preview = hero_id_port["preview"] as TextureRect
+		hero_portrait_status_label = hero_id_port["status_lbl"] as Label
+		form_vbox.add_child(hero_id_port["card"] as Control)
+		form_vbox.move_child(hero_id_port["card"] as Control, 0)
 
-		var stat_parent := hero_atk_spin.get_parent()
-		if stat_parent != null:
-			var atk_idx: int = hero_atk_spin.get_index()
-			if atk_idx > 0 and stat_parent.get_child(atk_idx - 1) is Label:
-				(stat_parent.get_child(atk_idx - 1) as Label).text = "AD(물리)"
+		# 1) 영웅 기초 전투 스탯 카드 (HP · AD · DEF · SPD · 치유력 — AP/마나 패널과 통일된 카드 스타일)
+		var old_stats_row: Node = hero_atk_spin.get_parent()
+		var base_stat_insert_idx: int = old_stats_row.get_index() if (old_stats_row != null and old_stats_row.get_parent() == form_vbox) else hero_skill_edit.get_index()
 
+		var base_stat_panel := PanelContainer.new()
+		base_stat_panel.name = "HeroBaseStatsCard"
+		base_stat_panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.08, 0.11, 0.17, 0.94), Color(0.36, 0.54, 0.78, 0.78), 6, 1, 8))
+		var bs_vb := VBoxContainer.new()
+		bs_vb.add_theme_constant_override("separation", 6)
+		base_stat_panel.add_child(bs_vb)
+
+		var bs_top := HBoxContainer.new()
+		bs_top.add_theme_constant_override("separation", 8)
+		var bs_hdr := Label.new()
+		bs_hdr.text = "■ 기초 전투 스탯 (HP · AD · DEF · SPD · 치유)"
+		bs_hdr.modulate = AssetManager.COL_TEXT_GOLD
+		bs_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bs_top.add_child(bs_hdr)
+		var seed_btn := Button.new()
+		seed_btn.text = "선택 직군 기본 스탯·사거리 불러오기"
+		seed_btn.tooltip_text = "현재 선택한 세부 직군의 기본 스탯(등급 보정 포함)과 9칸 사거리 설정을 폼에 채웁니다."
+		AssetManager.style_cta_button(seed_btn, "azure", 6)
+		seed_btn.pressed.connect(_apply_selected_class_defaults_to_hero_form)
+		bs_top.add_child(seed_btn)
+		bs_vb.add_child(bs_top)
+
+		var bs_grid := GridContainer.new()
+		bs_grid.columns = 6
+		bs_grid.add_theme_constant_override("h_separation", 8)
+		bs_grid.add_theme_constant_override("v_separation", 6)
+		for pair_sp in [
+			["최대 HP:", hero_hp_spin],
+			["AD(물리):", hero_atk_spin],
+			["DEF(방어):", hero_def_spin],
+			["SPD(속도):", hero_speed_spin],
+			["치유력:", hero_heal_spin],
+		]:
+			var sp_n: Control = pair_sp[1] as Control
+			if sp_n != null and sp_n.get_parent() != null:
+				sp_n.get_parent().remove_child(sp_n)
+			if sp_n != null:
+				sp_n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				_add_labeled_control(bs_grid, str(pair_sp[0]), sp_n)
+		bs_vb.add_child(bs_grid)
+		form_vbox.add_child(base_stat_panel)
+		form_vbox.move_child(base_stat_panel, base_stat_insert_idx)
+		if old_stats_row != null and old_stats_row != form_vbox:
+			old_stats_row.visible = false
+		var def_lbl_old: Node = form_vbox.get_node_or_null("ElemDefRow/DefLabel")
+		if def_lbl_old is Control:
+			(def_lbl_old as Control).visible = false
+
+		# 2) AP(마법) · 마나 · 기본공격 · 5대 적성치 카드 (기초 전투 스탯 바로 아래 배치)
 		var mana_panel := PanelContainer.new()
-		mana_panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.92), Color(0.28, 0.44, 0.68, 0.72), 6, 1, 8))
+		mana_panel.name = "HeroApManaCard"
+		mana_panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.08, 0.10, 0.16, 0.94), Color(0.28, 0.44, 0.68, 0.78), 6, 1, 8))
 		var mp_vb := VBoxContainer.new()
 		mp_vb.add_theme_constant_override("separation", 6)
 		mana_panel.add_child(mp_vb)
 
+		var mp_hdr := Label.new()
+		mp_hdr.text = "■ AP(마법) · 마나 · 기본공격 · 5대 적성치"
+		mp_hdr.modulate = AssetManager.COL_TEXT_GOLD
+		mp_vb.add_child(mp_hdr)
+
 		var mp_grid := GridContainer.new()
-		mp_grid.columns = 8
+		mp_grid.columns = 4
 		mp_grid.add_theme_constant_override("h_separation", 8)
+		mp_grid.add_theme_constant_override("v_separation", 6)
 		hero_ap_spin = _make_spin(1, 999, 1, 15)
+		hero_ap_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hero_max_mana_spin = _make_spin(0, 999, 5, 85)
 		hero_mana_regen_spin = _make_spin(0, 200, 1, 14)
 		hero_basic_type_option = OptionButton.new()
+		hero_basic_type_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for b_pair in [["AD", "물리 기본타 (AD)"], ["AP", "마법 기본타 (AP)"]]:
 			hero_basic_type_option.add_item(b_pair[1])
 			hero_basic_type_option.set_item_metadata(hero_basic_type_option.item_count - 1, b_pair[0])
 		_add_labeled_control(mp_grid, "AP(마법):", hero_ap_spin)
+		_add_labeled_control(mp_grid, "기본공격:", hero_basic_type_option)
 		_add_labeled_control(mp_grid, "최대MP:", hero_max_mana_spin)
 		_add_labeled_control(mp_grid, "MP재생:", hero_mana_regen_spin)
-		_add_labeled_control(mp_grid, "기본공격:", hero_basic_type_option)
 		mp_vb.add_child(mp_grid)
 
 		var apt_g := GridContainer.new()
-		apt_g.columns = 10
-		apt_g.add_theme_constant_override("h_separation", 6)
+		apt_g.columns = 4
+		apt_g.add_theme_constant_override("h_separation", 8)
+		apt_g.add_theme_constant_override("v_separation", 4)
 		_hero_apt_spins.clear()
 		for ak in DataManager.APTITUDE_KEYS:
 			var asp := _make_spin(0, 100, 1, 30)
@@ -1364,7 +1499,435 @@ func _enhance_hero_tab() -> void:
 			_add_labeled_control(apt_g, DataManager.get_aptitude_label(ak) + "적성:", asp)
 		mp_vb.add_child(apt_g)
 		form_vbox.add_child(mana_panel)
-		form_vbox.move_child(mana_panel, hero_skill_edit.get_index())
+		form_vbox.move_child(mana_panel, base_stat_panel.get_index() + 1)
+
+		# 3) 영웅 전투 보정 스탯 5종을 퍼센트(%) 단위 UI로 변환 (JSON 저장 시 소수로 자동 변환)
+		_configure_hero_percent_spin(hero_dmg_bonus_spin, 0.0, 1000.0, 5.0, 0.0, "피해증가 (%)", "추가 피해 증가율 (예: 15% → JSON 0.15)")
+		_configure_hero_percent_spin(hero_crit_rate_spin, 0.0, 100.0, 1.0, 5.0, "치명타율 (%)", "치명타 확률 (예: 20% → JSON 0.20)")
+		_configure_hero_percent_spin(hero_crit_dmg_spin, 100.0, 1000.0, 5.0, 150.0, "치명피해 (%)", "치명타 피해 배율 (예: 150% → JSON 1.50)")
+		_configure_hero_percent_spin(hero_armor_pen_spin, 0.0, 100.0, 1.0, 0.0, "방어관통 (%)", "적 방어력 관통 비율 (예: 15% → JSON 0.15)")
+		_configure_hero_percent_spin(hero_final_mult_spin, -90.0, 900.0, 5.0, 0.0, "최종피해 보정 (%)", "0% = 기본 100% 피해(1.0배), +10% = 110% 피해(1.1배), -10% = 90% 피해(0.9배)")
+
+		# 4) 영웅별 상대 9칸(3x3) 버튼 토글 사거리 편집기
+		_hero_range_ctrl = _create_9cell_range_editor("■ 영웅 기본 공격 사거리 (상대 3×3 진영 9칸 클릭 토글)", true)
+		form_vbox.add_child(_hero_range_ctrl["panel"] as Control)
+		form_vbox.move_child(_hero_range_ctrl["panel"] as Control, hero_skill_edit.get_index())
+
+
+func _configure_hero_percent_spin(sp: SpinBox, min_v: float, max_v: float, step_v: float, def_v: float, label_txt: String, tip: String) -> void:
+	if sp == null:
+		return
+	sp.min_value = min_v
+	sp.max_value = max_v
+	sp.step = step_v
+	sp.value = def_v
+	sp.suffix = "%"
+	sp.tooltip_text = tip
+	var p: Node = sp.get_parent()
+	if p != null:
+		var idx: int = sp.get_index()
+		if idx > 0 and p.get_child(idx - 1) is Label:
+			(p.get_child(idx - 1) as Label).text = label_txt
+
+
+func _style_9cell_tile_button(btn: Button, active: bool) -> void:
+	btn.text = "⚔ 공격가능" if active else "✕ 불가"
+	var fill_c: Color = Color(0.68, 0.20, 0.20, 0.96) if active else Color(0.12, 0.15, 0.22, 0.92)
+	var bord_c: Color = Color(1.0, 0.56, 0.42, 1.0) if active else Color(0.28, 0.34, 0.46, 0.72)
+	btn.add_theme_stylebox_override("normal", AssetManager.make_panel_style(fill_c, bord_c, 6, 2 if active else 1, 4))
+	btn.add_theme_stylebox_override("hover", AssetManager.make_panel_style(fill_c.lightened(0.12), bord_c, 6, 2, 4))
+	btn.add_theme_stylebox_override("pressed", AssetManager.make_panel_style(fill_c, bord_c, 6, 2, 4))
+	btn.add_theme_color_override("font_color", Color(1.0, 0.95, 0.90) if active else Color(0.62, 0.68, 0.78))
+
+
+func _create_9cell_range_editor(title_txt: String, with_position_tabs: bool) -> Dictionary:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.08, 0.11, 0.17, 0.95), Color(0.36, 0.58, 0.84, 0.80), 6, 1, 8))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	panel.add_child(vb)
+
+	var top_hb := HBoxContainer.new()
+	top_hb.add_theme_constant_override("separation", 6)
+	var hdr := Label.new()
+	hdr.text = title_txt
+	hdr.modulate = AssetManager.COL_TEXT_GOLD
+	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	top_hb.add_child(hdr)
+	vb.add_child(top_hb)
+
+	var ctrl: Dictionary = {
+		"panel": panel,
+		"with_position_tabs": with_position_tabs,
+		"active_key": "FRONT" if with_position_tabs else "SINGLE",
+		"state": {"FRONT": [[0, 0], [0, 1], [0, 2]], "MID": [[0, 0], [0, 1], [0, 2]], "BACK": [[0, 0], [0, 1], [0, 2]]} if with_position_tabs else {"SINGLE": []},
+		"pos_btns": {},
+		"cell_btns": [], # 9 buttons indexed by row * 3 + rank
+		"note_lbl": null,
+		"grid": null,
+		"preset_hb": null,
+	}
+
+	var pos_hb := HBoxContainer.new()
+	pos_hb.add_theme_constant_override("separation", 6)
+	if with_position_tabs:
+		var pl := Label.new()
+		pl.text = "내 배치 열 선택:"
+		pl.modulate = Color(0.84, 0.90, 0.98)
+		pos_hb.add_child(pl)
+		for pdef in [["FRONT", "전열 배치 시"], ["MID", "중열 배치 시"], ["BACK", "후열 배치 시"]]:
+			var pk: String = str(pdef[0])
+			var pb := Button.new()
+			pb.text = str(pdef[1])
+			pb.toggle_mode = true
+			pb.button_pressed = (pk == "FRONT")
+			pb.pressed.connect(func() -> void:
+				ctrl["active_key"] = pk
+				_refresh_9cell_editor_ui(ctrl)
+			)
+			pos_hb.add_child(pb)
+			(ctrl["pos_btns"] as Dictionary)[pk] = pb
+	else:
+		var note := Label.new()
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		note.add_theme_font_size_override("font_size", 11)
+		note.modulate = Color(0.78, 0.88, 1.0)
+		note.text = "상대 3×3 진영에서 타격할 절대 위치 9칸을 클릭해 지정하세요."
+		pos_hb.add_child(note)
+		ctrl["note_lbl"] = note
+
+	var preset_hb := HBoxContainer.new()
+	preset_hb.add_theme_constant_override("separation", 4)
+	for pr in [
+		["전열 3칸", [[0, 0], [0, 1], [0, 2]]],
+		["전+중 6칸", [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]]],
+		["전체 9칸", [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]]],
+		["초기화", []],
+	]:
+		var pr_btn := Button.new()
+		pr_btn.text = str(pr[0])
+		AssetManager.style_cta_button(pr_btn, "slate", 4)
+		var pr_cells: Array = pr[1] as Array
+		pr_btn.pressed.connect(func() -> void:
+			var ak: String = str(ctrl["active_key"])
+			(ctrl["state"] as Dictionary)[ak] = pr_cells.duplicate(true)
+			_refresh_9cell_editor_ui(ctrl)
+		)
+		preset_hb.add_child(pr_btn)
+	pos_hb.add_child(preset_hb)
+	ctrl["preset_hb"] = preset_hb
+	vb.add_child(pos_hb)
+
+	# 3x3 상대 진영 9칸 버튼 그리드 (열: 적 전열/중열/후열, 행: 상/중/하)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 6)
+	for col_hdr in ["상대 진영", "적 전열 (1열)", "적 중열 (2열)", "적 후열 (3열)"]:
+		var cl := Label.new()
+		cl.text = col_hdr
+		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cl.add_theme_font_size_override("font_size", 12)
+		cl.modulate = Color(0.84, 0.90, 0.98)
+		cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(cl)
+
+	var cell_btns: Array[Button] = []
+	var row_names: Array[String] = ["상단 행", "중단 행", "하단 행"]
+	for row_i in range(3):
+		var rl := Label.new()
+		rl.text = row_names[row_i]
+		rl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		rl.custom_minimum_size = Vector2(72, 0)
+		grid.add_child(rl)
+		for rank_i in range(3):
+			var b := Button.new()
+			b.custom_minimum_size = Vector2(94, 32)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.toggle_mode = true
+			var r_cap: int = rank_i
+			var rw_cap: int = row_i
+			b.pressed.connect(func() -> void:
+				var ak: String = str(ctrl["active_key"])
+				var cur_list: Array = ((ctrl["state"] as Dictionary).get(ak, []) as Array).duplicate(true)
+				var found_idx: int = -1
+				for ci in range(cur_list.size()):
+					if int((cur_list[ci] as Array)[0]) == r_cap and int((cur_list[ci] as Array)[1]) == rw_cap:
+						found_idx = ci
+						break
+				if found_idx >= 0:
+					cur_list.remove_at(found_idx)
+				else:
+					cur_list.append([r_cap, rw_cap])
+				(ctrl["state"] as Dictionary)[ak] = DataManager.normalize_custom_target_cells(cur_list)
+				_refresh_9cell_editor_ui(ctrl)
+			)
+			grid.add_child(b)
+			cell_btns.append(b)
+	ctrl["cell_btns"] = cell_btns
+	ctrl["grid"] = grid
+	vb.add_child(grid)
+	_refresh_9cell_editor_ui(ctrl)
+	return ctrl
+
+
+func _refresh_9cell_editor_ui(ctrl: Dictionary) -> void:
+	if ctrl.is_empty():
+		return
+	var ak: String = str(ctrl.get("active_key", "FRONT"))
+	var pos_btns: Dictionary = ctrl.get("pos_btns", {})
+	for pk in pos_btns:
+		var pb: Button = pos_btns[pk] as Button
+		var is_sel: bool = (str(pk) == ak)
+		pb.button_pressed = is_sel
+		AssetManager.style_cta_button(pb, "gold" if is_sel else "slate", 4)
+	var cur_cells: Array = (ctrl.get("state", {}) as Dictionary).get(ak, []) as Array
+	var active_set: Dictionary = {}
+	for c in cur_cells:
+		if typeof(c) == TYPE_ARRAY and (c as Array).size() >= 2:
+			active_set["%d,%d" % [int((c as Array)[0]), int((c as Array)[1])]] = true
+	var btns: Array = ctrl.get("cell_btns", []) as Array
+	for row_i in range(3):
+		for rank_i in range(3):
+			var idx: int = row_i * 3 + rank_i
+			if idx >= btns.size():
+				continue
+			var b: Button = btns[idx] as Button
+			var is_on: bool = active_set.has("%d,%d" % [rank_i, row_i])
+			b.button_pressed = is_on
+			_style_9cell_tile_button(b, is_on)
+
+
+func _set_9cell_editor_enabled(ctrl: Dictionary, enabled: bool, disabled_msg: String = "") -> void:
+	if ctrl.is_empty():
+		return
+	var btns: Array = ctrl.get("cell_btns", []) as Array
+	for b in btns:
+		(b as Button).disabled = not enabled
+	var pr_hb: Node = ctrl.get("preset_hb")
+	if pr_hb != null:
+		for ch in pr_hb.get_children():
+			if ch is Button:
+				(ch as Button).disabled = not enabled
+	var grid: Control = ctrl.get("grid") as Control
+	if grid != null:
+		grid.modulate = Color.WHITE if enabled else Color(0.55, 0.58, 0.65, 0.55)
+	var note_lbl: Label = ctrl.get("note_lbl") as Label
+	if note_lbl != null:
+		if enabled:
+			note_lbl.text = "상대 3×3 진영에서 타격할 절대 위치 9칸을 클릭해 지정하세요. (미지정 시 기본 범위 규칙 적용)"
+			note_lbl.modulate = Color(0.72, 0.94, 0.80)
+		else:
+			note_lbl.text = disabled_msg if not disabled_msg.is_empty() else "※ 범위공격 스킬(커스텀 9칸 / 광역 계열) 선택 시에만 9칸 절대 사거리를 편집할 수 있습니다."
+			note_lbl.modulate = Color(0.72, 0.76, 0.84)
+
+
+func _set_9cell_ranges_state(ctrl: Dictionary, ranges_dict: Dictionary) -> void:
+	if ctrl.is_empty():
+		return
+	var st: Dictionary = {}
+	for rk in ["FRONT", "MID", "BACK"]:
+		st[rk] = DataManager.normalize_custom_target_cells(ranges_dict.get(rk, []))
+	ctrl["state"] = st
+	_refresh_9cell_editor_ui(ctrl)
+
+
+func _collect_9cell_ranges_state(ctrl: Dictionary) -> Dictionary:
+	if ctrl.is_empty():
+		return DataManager.get_default_attack_ranges("중장", "전위")
+	var st: Dictionary = ctrl.get("state", {}) as Dictionary
+	return {
+		"FRONT": DataManager.normalize_custom_target_cells(st.get("FRONT", [])),
+		"MID": DataManager.normalize_custom_target_cells(st.get("MID", [])),
+		"BACK": DataManager.normalize_custom_target_cells(st.get("BACK", [])),
+	}
+
+
+func _set_9cell_single_cells(ctrl: Dictionary, cells: Array) -> void:
+	if ctrl.is_empty():
+		return
+	(ctrl["state"] as Dictionary)["SINGLE"] = DataManager.normalize_custom_target_cells(cells)
+	_refresh_9cell_editor_ui(ctrl)
+
+
+func _collect_9cell_single_cells(ctrl: Dictionary) -> Array:
+	if ctrl.is_empty():
+		return []
+	return DataManager.normalize_custom_target_cells((ctrl.get("state", {}) as Dictionary).get("SINGLE", []))
+
+
+func _sync_skill_9cell_editor_availability() -> void:
+	if _skill_range_ctrl.is_empty() or effect_scope_option == null or effect_scope_option.selected < 0:
+		return
+	var scope: String = str(effect_scope_option.get_item_metadata(effect_scope_option.selected))
+	var is_aoe: bool = DataManager.is_aoe_target_scope(scope)
+	_set_9cell_editor_enabled(_skill_range_ctrl, is_aoe)
+
+
+func _apply_selected_class_defaults_to_hero_form() -> void:
+	var job: String = str(hero_job_option.get_item_metadata(maxi(0, hero_job_option.selected))) if hero_job_option.item_count > 0 else ""
+	var cls: Dictionary = DataManager.get_sub_class_info(job)
+	if cls.is_empty():
+		return
+	var r: String = _get_selected_rarity()
+	var mult: float = 1.45 if r == "SSR" else (1.25 if r == "SR" else 1.0)
+	hero_hp_spin.value = roundi(float(cls.get("base_max_hp", 50)) * mult)
+	hero_atk_spin.value = roundi(float(cls.get("base_ad", 15)) * mult)
+	if hero_ap_spin != null:
+		hero_ap_spin.value = roundi(float(cls.get("base_ap", 10)) * mult)
+	hero_def_spin.value = roundi(float(cls.get("base_def", 9)) * mult)
+	hero_heal_spin.value = roundi(float(cls.get("base_heal_power", 0)) * mult)
+	hero_speed_spin.value = clampi(int(cls.get("base_speed", 10)) + (1 if r in ["SR", "SSR"] else 0), 4, 20)
+	if hero_max_mana_spin != null:
+		hero_max_mana_spin.value = int(cls.get("base_max_mana", 85))
+	if hero_mana_regen_spin != null:
+		hero_mana_regen_spin.value = int(cls.get("base_mana_regen", 14))
+	if hero_basic_type_option != null:
+		_select_option_by_meta(hero_basic_type_option, str(cls.get("basic_attack_type", "AD")))
+	var cls_rng: Dictionary = DataManager.normalize_attack_ranges(cls.get("attack_ranges", null), str(cls.get("class_group", "")), str(cls.get("role_category", "")))
+	_set_9cell_ranges_state(_hero_range_ctrl, cls_rng)
+	_refresh_hero_stat_guide()
+	_set_editor_status(hero_status_label, "[%s] 직군 기본 스탯(%s 보정) 및 9칸 사거리를 불러왔습니다." % [job, r])
+
+
+func _create_id_and_portrait_card(id_label_txt: String, id_placeholder: String, asset_dir: String) -> Dictionary:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.09, 0.12, 0.19, 0.96), AssetManager.COL_BORDER_GOLD, 8, 1, 10))
+	var root_hb := HBoxContainer.new()
+	root_hb.add_theme_constant_override("separation", 12)
+	card.add_child(root_hb)
+
+	# 좌측 72x72 큰 초상화 프리뷰 프레임
+	var p_frame := PanelContainer.new()
+	p_frame.custom_minimum_size = Vector2(76, 76)
+	p_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p_frame.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.06, 0.08, 0.13, 1.0), Color(0.45, 0.56, 0.74, 0.85), 6, 1, 4))
+	var preview := TextureRect.new()
+	preview.custom_minimum_size = Vector2(68, 68)
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	p_frame.add_child(preview)
+	root_hb.add_child(p_frame)
+
+	# 우측 ID 입력 + 초상화 경로 선택 + 상태 뱃지
+	var right_vb := VBoxContainer.new()
+	right_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_vb.add_theme_constant_override("separation", 6)
+	root_hb.add_child(right_vb)
+
+	var id_hb := HBoxContainer.new()
+	id_hb.add_theme_constant_override("separation", 8)
+	var id_lbl := Label.new()
+	id_lbl.custom_minimum_size = Vector2(145, 0)
+	id_lbl.text = id_label_txt
+	id_lbl.modulate = AssetManager.COL_TEXT_GOLD
+	id_hb.add_child(id_lbl)
+
+	var id_edit := LineEdit.new()
+	id_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	id_edit.placeholder_text = id_placeholder
+	id_hb.add_child(id_edit)
+
+	var auto_btn := Button.new()
+	auto_btn.text = "ID로 자동경로"
+	auto_btn.tooltip_text = "현재 ID에 맞는 표준 초상화 경로(%s/<ID>.png)를 자동으로 채웁니다." % asset_dir
+	AssetManager.style_cta_button(auto_btn, "gold", 6)
+	id_hb.add_child(auto_btn)
+	right_vb.add_child(id_hb)
+
+	var path_hb := HBoxContainer.new()
+	path_hb.add_theme_constant_override("separation", 8)
+	var path_lbl := Label.new()
+	path_lbl.custom_minimum_size = Vector2(145, 0)
+	path_lbl.text = "초상화 이미지 경로:"
+	path_hb.add_child(path_lbl)
+
+	var path_edit := LineEdit.new()
+	path_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	path_edit.placeholder_text = "비우면 %s/<ID>.png 자동 탐색" % asset_dir
+	path_hb.add_child(path_edit)
+
+	var browse_btn := Button.new()
+	browse_btn.text = "이미지 찾기..."
+	AssetManager.style_cta_button(browse_btn, "azure", 6)
+	path_hb.add_child(browse_btn)
+
+	var clr_btn := Button.new()
+	clr_btn.text = "비우기"
+	AssetManager.style_cta_button(clr_btn, "slate", 6)
+	path_hb.add_child(clr_btn)
+	right_vb.add_child(path_hb)
+
+	var status_lbl := Label.new()
+	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_lbl.add_theme_font_size_override("font_size", 11)
+	right_vb.add_child(status_lbl)
+
+	var refresh_cb := func() -> void:
+		_update_portrait_preview_and_status(id_edit, path_edit, preview, status_lbl, asset_dir)
+
+	id_edit.text_changed.connect(func(_t: String) -> void: refresh_cb.call())
+	path_edit.text_changed.connect(func(_t: String) -> void: refresh_cb.call())
+	auto_btn.pressed.connect(func() -> void:
+		var cid: String = id_edit.text.strip_edges()
+		if not cid.is_empty():
+			path_edit.text = "%s/%s.png" % [asset_dir, cid]
+			refresh_cb.call()
+	)
+	browse_btn.pressed.connect(func() -> void:
+		_open_portrait_file_dialog(path_edit, preview, asset_dir, status_lbl, id_edit)
+	)
+	clr_btn.pressed.connect(func() -> void:
+		path_edit.text = ""
+		refresh_cb.call()
+	)
+	refresh_cb.call()
+	return {
+		"card": card,
+		"id_edit": id_edit,
+		"path_edit": path_edit,
+		"preview": preview,
+		"status_lbl": status_lbl,
+	}
+
+
+func _update_portrait_preview_and_status(id_edit: LineEdit, path_edit: LineEdit, preview: TextureRect, status_lbl: Label, asset_dir: String, fallback_tex: Texture2D = null) -> void:
+	var explicit_p: String = path_edit.text.strip_edges() if path_edit != null else ""
+	var cid: String = id_edit.text.strip_edges() if id_edit != null else ""
+	var resolved_p: String = ""
+	if not explicit_p.is_empty() and ResourceLoader.exists(explicit_p):
+		resolved_p = explicit_p
+	elif not cid.is_empty():
+		for ext in AssetManager.SUPPORTED_EXTS:
+			var cand: String = "%s/%s.%s" % [asset_dir, cid, ext]
+			if ResourceLoader.exists(cand):
+				resolved_p = cand
+				break
+	if preview != null:
+		if not resolved_p.is_empty():
+			var res: Resource = ResourceLoader.load(resolved_p)
+			if res is Texture2D:
+				preview.texture = res as Texture2D
+				preview.modulate = Color.WHITE
+		else:
+			preview.texture = fallback_tex
+			preview.modulate = Color(0.8, 0.85, 0.95) if fallback_tex != null else Color.WHITE
+	if status_lbl != null:
+		if not resolved_p.is_empty():
+			status_lbl.text = "✅ 초상화 연결됨: %s" % resolved_p
+			status_lbl.modulate = Color(0.56, 0.96, 0.72)
+		elif not explicit_p.is_empty():
+			status_lbl.text = "⚠ 지정 경로에 파일이 없습니다: %s (파일을 넣은 뒤 에디터 임포트 필요)" % explicit_p
+			status_lbl.modulate = Color(1.0, 0.62, 0.45)
+		elif not cid.is_empty():
+			status_lbl.text = "ℹ 이미지 미등록 — %s/%s.png 에 파일을 넣거나 [이미지 찾기...]로 선택하세요." % [asset_dir, cid]
+			status_lbl.modulate = Color(0.76, 0.84, 0.96)
+		else:
+			status_lbl.text = "ℹ 위 칸에 원하는 ID를 입력하면 초상화 파일명(%s/<ID>.png)이 자동 연결됩니다." % asset_dir
+			status_lbl.modulate = Color(0.76, 0.84, 0.96)
 
 
 func _create_portrait_picker_row(label_text: String, placeholder: String) -> Dictionary:
@@ -1418,9 +1981,12 @@ func _update_portrait_preview_tex(le: LineEdit, preview: TextureRect, fallback_t
 	preview.modulate = Color(0.8, 0.85, 0.95) if fallback_tex != null else Color.WHITE
 
 
-func _open_portrait_file_dialog(target_edit: LineEdit, target_preview: TextureRect) -> void:
+func _open_portrait_file_dialog(target_edit: LineEdit, target_preview: TextureRect, initial_dir: String = "res://assets", target_status: Label = null, target_id_edit: LineEdit = null) -> void:
 	_portrait_target_edit = target_edit
 	_portrait_target_preview = target_preview
+	_portrait_target_status = target_status
+	_portrait_target_id_edit = target_id_edit
+	_portrait_target_dir = initial_dir if not initial_dir.is_empty() else "res://assets"
 	if _portrait_file_dialog == null:
 		_portrait_file_dialog = FileDialog.new()
 		_portrait_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
@@ -1430,9 +1996,14 @@ func _open_portrait_file_dialog(target_edit: LineEdit, target_preview: TextureRe
 		_portrait_file_dialog.file_selected.connect(func(path: String) -> void:
 			if _portrait_target_edit != null:
 				_portrait_target_edit.text = path
-				_update_portrait_preview_tex(_portrait_target_edit, _portrait_target_preview)
+				if _portrait_target_status != null:
+					_update_portrait_preview_and_status(_portrait_target_id_edit, _portrait_target_edit, _portrait_target_preview, _portrait_target_status, _portrait_target_dir)
+				else:
+					_update_portrait_preview_tex(_portrait_target_edit, _portrait_target_preview)
 		)
 		add_child(_portrait_file_dialog)
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(_portrait_target_dir)):
+		_portrait_file_dialog.current_dir = _portrait_target_dir
 	_portrait_file_dialog.popup_centered_ratio(0.6)
 
 
@@ -1643,6 +2214,15 @@ func _enhance_skill_tab() -> void:
 		s_form_vb.add_child(req_panel)
 		s_form_vb.move_child(req_panel, skill_desc_edit.get_index())
 
+		# 스킬 범위공격용 9칸 절대 사거리 편집기 (범위공격 스코프 선택 시에만 활성화)
+		_skill_range_ctrl = _create_9cell_range_editor("■ 범위공격 스킬 9칸 절대 사거리 (범위공격 선택 시 활성)", false)
+		s_form_vb.add_child(_skill_range_ctrl["panel"] as Control)
+		var eff_row_parent: Node = effect_scope_option.get_parent()
+		if eff_row_parent != null and eff_row_parent.get_parent() == s_form_vb:
+			s_form_vb.move_child(_skill_range_ctrl["panel"] as Control, eff_row_parent.get_index() + 1)
+		effect_scope_option.item_selected.connect(func(_idx: int) -> void: _sync_skill_9cell_editor_availability())
+		_sync_skill_9cell_editor_availability()
+
 
 func _enhance_equip_tab() -> void:
 	var eq_atk_p := equip_atk_spin.get_parent()
@@ -1687,9 +2267,45 @@ func _find_enclosing_vbox(node: Node) -> VBoxContainer:
 
 
 func _enhance_class_tab() -> void:
-	var right_vb: VBoxContainer = _find_enclosing_vbox(class_battle_fatigue_spin)
-	if right_vb == null:
+	var outer_right_vb: VBoxContainer = _find_enclosing_vbox(class_battle_fatigue_spin)
+	if outer_right_vb == null:
 		return
+	# 5. 직군 편집기 우측 폼을 ScrollContainer로 감싸 상단 탭 바 잘림을 원천 차단 (GEMINI.md 3원칙)
+	var cls_scroll := ScrollContainer.new()
+	cls_scroll.name = "ClassFormScroll"
+	cls_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cls_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cls_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	cls_scroll.follow_focus = false
+
+	var right_vb := VBoxContainer.new()
+	right_vb.name = "ClassFormVBox"
+	right_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_vb.add_theme_constant_override("separation", 10)
+	cls_scroll.add_child(right_vb)
+
+	var keep_footer: Array[Node] = [class_status_label, class_save_button]
+	var move_children: Array[Node] = []
+	for ch in outer_right_vb.get_children():
+		if not keep_footer.has(ch):
+			move_children.append(ch)
+	for ch in move_children:
+		outer_right_vb.remove_child(ch)
+		right_vb.add_child(ch)
+
+	outer_right_vb.add_child(cls_scroll)
+	outer_right_vb.move_child(cls_scroll, 0)
+	class_desc_edit.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	class_desc_edit.custom_minimum_size = Vector2(0, 84)
+
+	# 하단 버튼 행 구성 ([+ 새 직군 작성] + [저장])
+	var footer_hb := HBoxContainer.new()
+	footer_hb.name = "ClassFooterButtonsHBox"
+	footer_hb.add_theme_constant_override("separation", 10)
+	outer_right_vb.remove_child(class_save_button)
+	class_save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer_hb.add_child(class_save_button)
+	outer_right_vb.add_child(footer_hb)
 	var g := GridContainer.new()
 	g.columns = 4
 	g.add_theme_constant_override("h_separation", 10)
@@ -1722,17 +2338,109 @@ func _enhance_class_tab() -> void:
 	class_fixed_element_option = OptionButton.new()
 	class_fixed_element_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_populate_element_dropdown(class_fixed_element_option, "NONE", true)
+	class_atk_type_option = OptionButton.new()
+	class_atk_type_option.add_item("물리 (AD)")
+	class_atk_type_option.set_item_metadata(0, "AD")
+	class_atk_type_option.add_item("마법 (AP)")
+	class_atk_type_option.set_item_metadata(1, "AP")
 	_add_labeled_control(g, "기본 최대MP:", class_base_mana_spin)
 	_add_labeled_control(g, "기본 MP재생:", class_mana_regen_spin)
 	_add_labeled_control(g, "고정 속성:", class_fixed_element_option)
-	g.add_child(Label.new())
-	g.add_child(Label.new())
+	_add_labeled_control(g, "기본 공격유형:", class_atk_type_option)
 	right_vb.add_child(g)
 	right_vb.move_child(g, class_desc_edit.get_index())
 
+	# 랜덤 생성 용병 1Lv 전투 기본 스탯 + 기본 스킬 편집 그리드
+	var stat_hdr := Label.new()
+	stat_hdr.text = "랜덤 생성 용병 1Lv 기본 스탯 (개체 난수: 주요 스탯 -8%~+12%, SPD ±1):"
+	stat_hdr.modulate = AssetManager.COL_TEXT_GOLD
+	stat_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stat_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_vb.add_child(stat_hdr)
+	right_vb.move_child(stat_hdr, class_desc_edit.get_index())
+
+	var cls_stat_g := GridContainer.new()
+	cls_stat_g.columns = 6
+	cls_stat_g.add_theme_constant_override("h_separation", 8)
+	cls_stat_g.add_theme_constant_override("v_separation", 6)
+	class_base_hp_spin = _make_spin(10, 500, 1, 50)
+	class_base_ad_spin = _make_spin(1, 200, 1, 15)
+	class_base_ap_spin = _make_spin(1, 200, 1, 10)
+	class_base_def_spin = _make_spin(1, 200, 1, 9)
+	class_base_heal_spin = _make_spin(0, 200, 1, 0)
+	class_base_spd_spin = _make_spin(4, 20, 1, 10)
+	_add_labeled_control(cls_stat_g, "기본 HP:", class_base_hp_spin)
+	_add_labeled_control(cls_stat_g, "기본 AD:", class_base_ad_spin)
+	_add_labeled_control(cls_stat_g, "기본 AP:", class_base_ap_spin)
+	_add_labeled_control(cls_stat_g, "기본 DEF:", class_base_def_spin)
+	_add_labeled_control(cls_stat_g, "기본 치유:", class_base_heal_spin)
+	_add_labeled_control(cls_stat_g, "기본 SPD:", class_base_spd_spin)
+	right_vb.add_child(cls_stat_g)
+	right_vb.move_child(cls_stat_g, class_desc_edit.get_index())
+
+	var cls_sk_g := GridContainer.new()
+	cls_sk_g.columns = 4
+	cls_sk_g.add_theme_constant_override("h_separation", 8)
+	class_default_skill_option = OptionButton.new()
+	class_default_skill_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_populate_skill_dropdown(class_default_skill_option, "")
+	class_default_passive_option = OptionButton.new()
+	class_default_passive_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_populate_skill_dropdown(class_default_passive_option, "")
+	_add_labeled_control(cls_sk_g, "기본 액티브1:", class_default_skill_option)
+	_add_labeled_control(cls_sk_g, "기본 패시브(R):", class_default_passive_option)
+	right_vb.add_child(cls_sk_g)
+	right_vb.move_child(cls_sk_g, class_desc_edit.get_index())
+
+	class_stat_guide_label = Label.new()
+	class_stat_guide_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	class_stat_guide_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	class_stat_guide_label.add_theme_font_size_override("font_size", 11)
+	class_stat_guide_label.modulate = Color(0.78, 0.90, 1.0)
+	right_vb.add_child(class_stat_guide_label)
+	right_vb.move_child(class_stat_guide_label, class_desc_edit.get_index())
+
+	class_base_rarity_option.item_selected.connect(func(_i: int) -> void: _refresh_class_stat_guide())
+	for sp_c in [class_base_hp_spin, class_base_ad_spin, class_base_ap_spin, class_base_def_spin, class_base_heal_spin, class_base_spd_spin]:
+		(sp_c as SpinBox).value_changed.connect(func(_v: float) -> void: _refresh_class_stat_guide())
+	_refresh_class_stat_guide()
+
+	# 영웅 편집기 상단에 네임드 전용 안내 및 등급 스탯 범위 가이드 삽입
+	var hero_right_vb: Node = hero_file_label.get_parent()
+	if hero_right_vb is VBoxContainer and not hero_right_vb.has_node("NamedHeroOnlyNoticeLabel"):
+		var hn_lbl := Label.new()
+		hn_lbl.name = "NamedHeroOnlyNoticeLabel"
+		hn_lbl.text = "※ 이 탭은 네임드 고유 영웅(SR/SSR) 전용입니다. 일반 랜덤 용병 36개 직군(N/R)의 스탯·스킬은 [5. 직군 편집기]에서 조정하세요."
+		hn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hn_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hn_lbl.add_theme_font_size_override("font_size", 11)
+		hn_lbl.modulate = Color(1.0, 0.86, 0.50)
+		hero_right_vb.add_child(hn_lbl)
+		hero_right_vb.move_child(hn_lbl, hero_file_label.get_index() + 1)
+
+		hero_stat_guide_label = Label.new()
+		hero_stat_guide_label.name = "HeroStatGuideLabel"
+		hero_stat_guide_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hero_stat_guide_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hero_stat_guide_label.add_theme_font_size_override("font_size", 11)
+		hero_stat_guide_label.modulate = Color(0.78, 0.90, 1.0)
+		hero_right_vb.add_child(hero_stat_guide_label)
+		hero_right_vb.move_child(hero_stat_guide_label, hn_lbl.get_index() + 1)
+		for sp_h in [hero_hp_spin, hero_atk_spin, hero_def_spin, hero_heal_spin, hero_speed_spin]:
+			if sp_h != null:
+				(sp_h as SpinBox).value_changed.connect(func(_v: float) -> void: _refresh_hero_stat_guide())
+		if hero_ap_spin != null:
+			hero_ap_spin.value_changed.connect(func(_v: float) -> void: _refresh_hero_stat_guide())
+		_refresh_hero_stat_guide()
+
+	_class_range_ctrl = _create_9cell_range_editor("■ 직군 기본 공격 사거리 (상대 3×3 진영 9칸 클릭 토글)", true)
+	right_vb.add_child(_class_range_ctrl["panel"] as Control)
+	right_vb.move_child(_class_range_ctrl["panel"] as Control, class_desc_edit.get_index())
+
 	var cls_apt_g := GridContainer.new()
-	cls_apt_g.columns = 10
-	cls_apt_g.add_theme_constant_override("h_separation", 6)
+	cls_apt_g.columns = 4
+	cls_apt_g.add_theme_constant_override("h_separation", 8)
+	cls_apt_g.add_theme_constant_override("v_separation", 4)
 	_class_apt_spins.clear()
 	for ak in DataManager.APTITUDE_KEYS:
 		var csp := _make_spin(0, 100, 1, 30)
@@ -1741,11 +2449,33 @@ func _enhance_class_tab() -> void:
 	right_vb.add_child(cls_apt_g)
 	right_vb.move_child(cls_apt_g, class_desc_edit.get_index())
 
-	var cls_port := _create_portrait_picker_row("직군 기본 초상화:", "예: res://assets/classes/방패수호자.png (비네임드 영웅 공통 적용)")
-	class_portrait_path_edit = cls_port["edit"] as LineEdit
-	class_portrait_preview = cls_port["preview"] as TextureRect
-	right_vb.add_child(cls_port["row"] as Control)
-	right_vb.move_child(cls_port["row"] as Control, class_desc_edit.get_index())
+	# 직군 편집기 최상단: 커스텀 직군 ID 입력 + 72x72 초상화 카드 + [+ 새 직군] 버튼
+	var cls_id_port: Dictionary = _create_id_and_portrait_card(
+		"직군 ID (초상화 파일명):",
+		"예: 방패수호자, 성기사 (원하는 ID 직접 입력/변경)",
+		"res://assets/classes"
+	)
+	class_id_edit = cls_id_port["id_edit"] as LineEdit
+	class_portrait_path_edit = cls_id_port["path_edit"] as LineEdit
+	class_portrait_preview = cls_id_port["preview"] as TextureRect
+	class_portrait_status_label = cls_id_port["status_lbl"] as Label
+	right_vb.add_child(cls_id_port["card"] as Control)
+	right_vb.move_child(cls_id_port["card"] as Control, 0)
+
+	var cls_new_btn := Button.new()
+	cls_new_btn.text = "+ 새 직군 작성"
+	AssetManager.style_cta_button(cls_new_btn, "emerald", 6)
+	cls_new_btn.pressed.connect(func() -> void:
+		_clear_class_form()
+		class_save_button.disabled = false
+		if class_id_edit != null:
+			class_id_edit.grab_focus()
+		_set_editor_status(class_status_label, "새 직군 작성 모드입니다. ID·스탯 입력 후 [직군 저장]을 누르세요.")
+	)
+	var cls_save_parent: Node = class_save_button.get_parent()
+	if cls_save_parent is BoxContainer:
+		cls_save_parent.add_child(cls_new_btn)
+		cls_save_parent.move_child(cls_new_btn, class_save_button.get_index())
 
 	var prom_panel := PanelContainer.new()
 	prom_panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.09, 0.11, 0.17, 0.94), AssetManager.COL_BORDER_GOLD, 6, 1, 8))
@@ -3548,6 +4278,8 @@ func _on_hero_selected(index: int) -> void:
 		return
 	_selected_hero_path = str(hero.get("_file_path", ""))
 	hero_file_label.text = "파일: %s" % _selected_hero_path.get_file()
+	if hero_id_edit != null:
+		hero_id_edit.text = str(hero.get("id", _selected_hero_path.get_file().get_basename()))
 
 	hero_name_edit.text = str(hero.get("name", ""))
 	if hero_race_option != null:
@@ -3600,11 +4332,11 @@ func _on_hero_selected(index: int) -> void:
 		(_hero_apt_spins[ak] as SpinBox).value = int(h_apts.get(ak, 30))
 	hero_speed_spin.value = int(hero.get("speed", 10))
 	hero_heal_spin.value = int(hero.get("heal_power", 0))
-	hero_dmg_bonus_spin.value = float(hero.get("dmg_bonus", 0.0))
-	hero_crit_rate_spin.value = float(hero.get("crit_rate", 0.05))
-	hero_crit_dmg_spin.value = float(hero.get("crit_dmg", 1.5))
-	hero_armor_pen_spin.value = float(hero.get("armor_pen", 0.0))
-	hero_final_mult_spin.value = float(hero.get("final_dmg_mult", 1.0))
+	hero_dmg_bonus_spin.value = roundf(float(hero.get("dmg_bonus", 0.0)) * 100.0)
+	hero_crit_rate_spin.value = roundf(float(hero.get("crit_rate", 0.05)) * 100.0)
+	hero_crit_dmg_spin.value = roundf(float(hero.get("crit_dmg", 1.5)) * 100.0)
+	hero_armor_pen_spin.value = roundf(float(hero.get("armor_pen", 0.0)) * 100.0)
+	hero_final_mult_spin.value = roundf((float(hero.get("final_dmg_mult", 1.0)) - 1.0) * 100.0)
 
 	var rank_idx: int = RANK_OPTIONS.find(str(hero.get("offense_rank", "전열")))
 	hero_rank_option.select(maxi(0, rank_idx))
@@ -3615,7 +4347,10 @@ func _on_hero_selected(index: int) -> void:
 	hero_skill_edit.text = str(hero.get("skill_description", ""))
 	if hero_portrait_path_edit != null:
 		hero_portrait_path_edit.text = str(hero.get("portrait_path", ""))
-		_update_portrait_preview_tex(hero_portrait_path_edit, hero_portrait_preview, AssetManager.get_hero_portrait(hero))
+		_update_portrait_preview_and_status(hero_id_edit, hero_portrait_path_edit, hero_portrait_preview, hero_portrait_status_label, "res://assets/heroes/portraits", AssetManager.get_hero_portrait(hero))
+	var h_rng: Dictionary = DataManager.normalize_attack_ranges(hero.get("attack_ranges", null), str(hier["class_group"]), cat)
+	_set_9cell_ranges_state(_hero_range_ctrl, h_rng)
+	_update_skill_slots_by_rarity()
 	if hero_lock_temp_check != null:
 		hero_lock_temp_check.button_pressed = bool(hero.get("lock_general_temperaments", false))
 	var fixed_arr: Array = hero.get("fixed_temperaments", [])
@@ -3635,6 +4370,8 @@ func _on_hero_duplicate_pressed() -> void:
 	_selected_hero_path = ""
 	hero_list.deselect_all()
 	hero_file_label.text = "파일: (복제본 — 새 파일로 저장됨)"
+	if hero_id_edit != null and not hero_id_edit.text.strip_edges().is_empty():
+		hero_id_edit.text = hero_id_edit.text.strip_edges() + "_copy"
 	if not hero_name_edit.text.strip_edges().is_empty():
 		hero_name_edit.text += " 변종"
 	hero_delete_button.disabled = true
@@ -3644,22 +4381,30 @@ func _on_hero_duplicate_pressed() -> void:
 func _clear_hero_form() -> void:
 	_selected_hero_path = ""
 	hero_list.deselect_all()
-	hero_file_label.text = "파일: (새 파일로 저장됨)"
+	hero_file_label.text = "파일: (새 네임드 파일로 저장됨)"
+	if hero_id_edit != null:
+		hero_id_edit.text = "hero_named_"
 	hero_name_edit.text = ""
 	if hero_race_option != null:
 		_populate_hero_race_options("human")
 	for ot_key in _hero_obtain_type_checks:
 		(_hero_obtain_type_checks[ot_key] as CheckBox).button_pressed = (str(ot_key) == "GACHA")
-	hero_named_check.button_pressed = false
-	hero_named_source_option.select(0)
+	hero_named_check.button_pressed = true
+	hero_named_source_option.select(2)
 	hero_named_title_edit.text = ""
 	hero_lore_edit.text = ""
 	_populate_hero_sig_equip_options("")
-	hero_rarity_option.select(0)
+	var sr_idx: int = DataManager.RARITIES.find("SR")
+	hero_rarity_option.select(maxi(0, sr_idx))
 	if hero_deploy_cost_spin != null:
-		hero_deploy_cost_spin.value = DataManager.get_default_deploy_cost("N")
+		hero_deploy_cost_spin.value = DataManager.get_default_deploy_cost("SR")
 	hero_category_option.select(0)
 	_populate_job_options(DataManager.ROLE_CATEGORIES[0])
+	if hero_portrait_path_edit != null:
+		hero_portrait_path_edit.text = ""
+		_update_portrait_preview_and_status(hero_id_edit, hero_portrait_path_edit, hero_portrait_preview, hero_portrait_status_label, "res://assets/heroes/portraits")
+	_set_9cell_ranges_state(_hero_range_ctrl, DataManager.get_default_attack_ranges("중장", "전위"))
+	_update_skill_slots_by_rarity()
 	_populate_element_options()
 	_populate_hero_skill_options("", "", "")
 	if hero_passive_option != null:
@@ -3680,10 +4425,10 @@ func _clear_hero_form() -> void:
 	hero_speed_spin.value = 12
 	hero_heal_spin.value = 0
 	hero_dmg_bonus_spin.value = 0.0
-	hero_crit_rate_spin.value = 0.05
-	hero_crit_dmg_spin.value = 1.5
+	hero_crit_rate_spin.value = 5.0
+	hero_crit_dmg_spin.value = 150.0
 	hero_armor_pen_spin.value = 0.0
-	hero_final_mult_spin.value = 1.0
+	hero_final_mult_spin.value = 0.0
 	hero_rank_option.select(0)
 	hero_zone_option.select(1)
 	hero_skill_edit.text = ""
@@ -3711,8 +4456,8 @@ func _on_hero_save_pressed() -> void:
 		job = str(jobs[clampi(hero_job_option.selected, 0, jobs.size() - 1)])
 
 	var rarity: String = _get_selected_rarity()
-	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity)
 	var is_named_hero: bool = hero_named_check.button_pressed
+	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity, is_named_hero)
 	var named_source_val: String = str(hero_named_source_option.get_item_metadata(maxi(0, hero_named_source_option.selected)))
 	if not is_named_hero:
 		named_source_val = "NONE"
@@ -3740,7 +4485,9 @@ func _on_hero_save_pressed() -> void:
 			obtain_types_save.append(ot_key)
 	if obtain_types_save.is_empty():
 		obtain_types_save.append("GACHA")
+	var custom_hero_id: String = hero_id_edit.text.strip_edges() if hero_id_edit != null else ""
 	var payload: Dictionary = {
+		"id": custom_hero_id,
 		"name": h_name,
 		"race": _get_selected_hero_race_id(),
 		"obtain_type": obtain_types_save,
@@ -3769,13 +4516,14 @@ func _on_hero_save_pressed() -> void:
 		"def": int(hero_def_spin.value),
 		"heal_power": int(hero_heal_spin.value),
 		"speed": int(hero_speed_spin.value),
-		"dmg_bonus": hero_dmg_bonus_spin.value,
-		"crit_rate": hero_crit_rate_spin.value,
-		"crit_dmg": hero_crit_dmg_spin.value,
-		"armor_pen": hero_armor_pen_spin.value,
-		"final_dmg_mult": hero_final_mult_spin.value,
+		"dmg_bonus": hero_dmg_bonus_spin.value / 100.0,
+		"crit_rate": clampf(hero_crit_rate_spin.value / 100.0, 0.0, 1.0),
+		"crit_dmg": maxf(1.0, hero_crit_dmg_spin.value / 100.0),
+		"armor_pen": clampf(hero_armor_pen_spin.value / 100.0, 0.0, 1.0),
+		"final_dmg_mult": maxf(0.1, 1.0 + hero_final_mult_spin.value / 100.0),
 		"offense_rank": RANK_OPTIONS[hero_rank_option.selected],
 		"defense_zone": ZONE_OPTIONS[hero_zone_option.selected],
+		"attack_ranges": _collect_9cell_ranges_state(_hero_range_ctrl),
 		"skill_id": _get_selected_dropdown_skill_id(hero_skill_option) if bool(rules["active1"]) else "",
 		"skill2_id": _get_selected_dropdown_skill_id(hero_skill2_option) if bool(rules["active2"]) else "",
 		"ultimate_id": _get_selected_dropdown_skill_id(hero_ultimate_option) if bool(rules["ultimate"]) else "",
@@ -3793,8 +4541,11 @@ func _on_hero_save_pressed() -> void:
 	_selected_hero_path = saved_path
 	_refresh_lists()
 	hero_file_label.text = "파일: %s" % saved_path.get_file()
+	if hero_id_edit != null:
+		hero_id_edit.text = saved_path.get_file().get_basename()
+		_update_portrait_preview_and_status(hero_id_edit, hero_portrait_path_edit, hero_portrait_preview, hero_portrait_status_label, "res://assets/heroes/portraits")
 	hero_delete_button.disabled = false
-	_set_editor_status(hero_status_label, "저장 완료: %s" % saved_path)
+	_set_editor_status(hero_status_label, "저장 완료: %s (ID: %s)" % [saved_path, saved_path.get_file().get_basename()])
 
 
 func _get_existing_hero_passive_skill_id(file_path: String) -> String:
@@ -4192,6 +4943,8 @@ func _on_skill_effect_selected(index: int) -> void:
 
 	var s_idx: int = DataManager.TARGET_SCOPES.find(str(eff.get("target_scope", "SINGLE_FRONT")))
 	effect_scope_option.select(maxi(0, s_idx))
+	_set_9cell_single_cells(_skill_range_ctrl, eff.get("custom_target_cells", []))
+	_sync_skill_9cell_editor_availability()
 
 	effect_mult_spin.value = float(eff.get("multiplier", 1.0))
 	effect_duration_spin.value = float(eff.get("duration", 0))
@@ -4205,7 +4958,7 @@ func _on_skill_effect_selected(index: int) -> void:
 func _read_effect_builder_dict() -> Dictionary:
 	var e_type: String = str(effect_type_option.get_item_metadata(effect_type_option.selected))
 	var scope: String = str(effect_scope_option.get_item_metadata(effect_scope_option.selected))
-	return {
+	var out: Dictionary = {
 		"effect_type": e_type,
 		"target_scope": scope,
 		"multiplier": effect_mult_spin.value,
@@ -4213,6 +4966,11 @@ func _read_effect_builder_dict() -> Dictionary:
 		"skill_bonus_crit_rate": effect_bonus_crit_spin.value,
 		"skill_bonus_armor_pen": effect_bonus_pen_spin.value,
 	}
+	if DataManager.is_aoe_target_scope(scope):
+		var cells: Array = _collect_9cell_single_cells(_skill_range_ctrl)
+		if not cells.is_empty():
+			out["custom_target_cells"] = cells
+	return out
 
 
 func _on_effect_add_pressed() -> void:
@@ -4473,6 +5231,8 @@ func _on_class_selected(index: int) -> void:
 	if cls.is_empty():
 		return
 	_selected_class_id = cid
+	if class_id_edit != null:
+		class_id_edit.text = cid
 	var cg: String = str(cls.get("class_group", DataManager.get_class_group_for_sub_class(_selected_class_id)))
 	var cg_info: Dictionary = DataManager.get_class_group_info(cg)
 	class_id_label.text = "세부직군 ID: %s (병과: %s · %s)" % [_selected_class_id, cg, str(cg_info.get("trait_name", ""))]
@@ -4499,6 +5259,28 @@ func _on_class_selected(index: int) -> void:
 		class_base_rarity_option.select(0 if br_v == "N" else 1)
 	if class_fixed_element_option != null:
 		_populate_element_dropdown(class_fixed_element_option, DataManager.normalize_element_id(cls.get("fixed_element", "NONE"), true), true)
+	if class_atk_type_option != null:
+		var at_v: String = str(cls.get("basic_attack_type", "AD")).strip_edges().to_upper()
+		class_atk_type_option.select(1 if at_v == "AP" else 0)
+	if class_base_hp_spin != null:
+		class_base_hp_spin.value = int(cls.get("base_max_hp", 50))
+	if class_base_ad_spin != null:
+		class_base_ad_spin.value = int(cls.get("base_ad", 15))
+	if class_base_ap_spin != null:
+		class_base_ap_spin.value = int(cls.get("base_ap", 10))
+	if class_base_def_spin != null:
+		class_base_def_spin.value = int(cls.get("base_def", 9))
+	if class_base_heal_spin != null:
+		class_base_heal_spin.value = int(cls.get("base_heal_power", 0))
+	if class_base_spd_spin != null:
+		class_base_spd_spin.value = int(cls.get("base_speed", 10))
+	if class_default_skill_option != null:
+		_populate_skill_dropdown(class_default_skill_option, str(cls.get("default_skill_id", "")))
+	if class_default_passive_option != null:
+		_populate_skill_dropdown(class_default_passive_option, str(cls.get("default_passive_id", "")))
+	var c_rng: Dictionary = DataManager.normalize_attack_ranges(cls.get("attack_ranges", null), cg, str(cls.get("role_category", "전위")))
+	_set_9cell_ranges_state(_class_range_ctrl, c_rng)
+	_refresh_class_stat_guide()
 	if class_promote_to_edit != null:
 		var pt_arr: PackedStringArray = []
 		for pt in cls.get("promote_to", []):
@@ -4506,7 +5288,7 @@ func _on_class_selected(index: int) -> void:
 		class_promote_to_edit.text = ", ".join(pt_arr)
 	if class_portrait_path_edit != null:
 		class_portrait_path_edit.text = str(cls.get("portrait_path", ""))
-		_update_portrait_preview_tex(class_portrait_path_edit, class_portrait_preview, AssetManager.get_job_emblem_texture(_selected_class_id))
+		_update_portrait_preview_and_status(class_id_edit, class_portrait_path_edit, class_portrait_preview, class_portrait_status_label, "res://assets/classes", AssetManager.get_job_emblem_texture(_selected_class_id))
 	if _prom_n_spin != null:
 		_prom_n_spin.value = DataManager.get_promotion_min_level("N")
 	if _prom_r_spin != null:
@@ -4518,6 +5300,8 @@ func _on_class_selected(index: int) -> void:
 
 func _clear_class_form() -> void:
 	_selected_class_id = ""
+	if class_id_edit != null:
+		class_id_edit.text = ""
 	class_list.deselect_all()
 	class_id_label.text = "직군 ID: -"
 	class_name_label.text = "직군을 왼쪽 목록에서 선택하세요"
@@ -4541,20 +5325,58 @@ func _clear_class_form() -> void:
 		class_base_rarity_option.select(1)
 	if class_fixed_element_option != null:
 		_populate_element_dropdown(class_fixed_element_option, "NONE", true)
+	if class_atk_type_option != null:
+		class_atk_type_option.select(0)
+	if class_base_hp_spin != null:
+		class_base_hp_spin.value = 50
+	if class_base_ad_spin != null:
+		class_base_ad_spin.value = 15
+	if class_base_ap_spin != null:
+		class_base_ap_spin.value = 10
+	if class_base_def_spin != null:
+		class_base_def_spin.value = 9
+	if class_base_heal_spin != null:
+		class_base_heal_spin.value = 0
+	if class_base_spd_spin != null:
+		class_base_spd_spin.value = 10
+	if class_default_skill_option != null:
+		_populate_skill_dropdown(class_default_skill_option, "")
+	if class_default_passive_option != null:
+		_populate_skill_dropdown(class_default_passive_option, "")
+	_set_9cell_ranges_state(_class_range_ctrl, DataManager.get_default_attack_ranges("중장", "전위"))
+	_refresh_class_stat_guide()
 	if class_promote_to_edit != null:
 		class_promote_to_edit.text = ""
 	if class_portrait_path_edit != null:
 		class_portrait_path_edit.text = ""
-		_update_portrait_preview_tex(class_portrait_path_edit, class_portrait_preview)
+		_update_portrait_preview_and_status(class_id_edit, class_portrait_path_edit, class_portrait_preview, class_portrait_status_label, "res://assets/classes")
 	class_desc_edit.text = ""
 	class_save_button.disabled = true
 
 
-func _on_class_save_pressed() -> void:
-	if _selected_class_id.is_empty():
-		_set_editor_status(class_status_label, "오류: 먼저 왼쪽 목록에서 직군을 선택하세요.", false)
+func _refresh_class_stat_guide() -> void:
+	var br: String = "R"
+	if class_base_rarity_option != null and class_base_rarity_option.selected >= 0:
+		br = str(class_base_rarity_option.get_item_metadata(class_base_rarity_option.selected))
+	if class_default_passive_option != null:
+		class_default_passive_option.disabled = (br == "N")
+	if class_stat_guide_label == null:
 		return
-	var existing_cls: Dictionary = DataManager.class_map.get(_selected_class_id, {})
+	var hp_v: int = int(class_base_hp_spin.value) if class_base_hp_spin != null else -1
+	var ad_v: int = int(class_base_ad_spin.value) if class_base_ad_spin != null else 0
+	var ap_v: int = int(class_base_ap_spin.value) if class_base_ap_spin != null else 0
+	var def_v: int = int(class_base_def_spin.value) if class_base_def_spin != null else -1
+	var heal_v: int = int(class_base_heal_spin.value) if class_base_heal_spin != null else 0
+	var spd_v: int = int(class_base_spd_spin.value) if class_base_spd_spin != null else -1
+	class_stat_guide_label.text = DataManager.format_rarity_stat_guide_text(br, hp_v, maxi(ad_v, ap_v), def_v, heal_v, spd_v)
+
+
+func _on_class_save_pressed() -> void:
+	var requested_cid: String = class_id_edit.text.strip_edges() if class_id_edit != null else _selected_class_id
+	if requested_cid.is_empty():
+		_set_editor_status(class_status_label, "오류: 상단 [직군 ID] 칸에 직군 ID를 입력하세요.", false)
+		return
+	var existing_cls: Dictionary = DataManager.class_map.get(_selected_class_id, DataManager.class_map.get(requested_cid, {}))
 	var cls_apts_save: Dictionary = {}
 	for ak in _class_apt_spins:
 		cls_apts_save[ak] = int((_class_apt_spins[ak] as SpinBox).value)
@@ -4567,12 +5389,25 @@ func _on_class_save_pressed() -> void:
 			var clean_p: String = raw_p.strip_edges()
 			if not clean_p.is_empty() and not pt_save.has(clean_p):
 				pt_save.append(clean_p)
+	var atk_type_save: String = "AD"
+	if class_atk_type_option != null and class_atk_type_option.selected >= 0:
+		atk_type_save = str(class_atk_type_option.get_item_metadata(class_atk_type_option.selected))
 	var payload: Dictionary = {
-		"id": _selected_class_id,
-		"name": str(existing_cls.get("name", _selected_class_id)),
+		"id": requested_cid,
+		"name": requested_cid if (_selected_class_id.is_empty() or _selected_class_id != requested_cid) else str(existing_cls.get("name", requested_cid)),
 		"base_rarity": br_save,
 		"fixed_element": _get_selected_dropdown_skill_id(class_fixed_element_option) if class_fixed_element_option != null else str(existing_cls.get("fixed_element", "NONE")),
 		"promote_to": pt_save,
+		"basic_attack_type": atk_type_save,
+		"base_max_hp": int(class_base_hp_spin.value) if class_base_hp_spin != null else int(existing_cls.get("base_max_hp", 50)),
+		"base_ad": int(class_base_ad_spin.value) if class_base_ad_spin != null else int(existing_cls.get("base_ad", 15)),
+		"base_ap": int(class_base_ap_spin.value) if class_base_ap_spin != null else int(existing_cls.get("base_ap", 10)),
+		"base_def": int(class_base_def_spin.value) if class_base_def_spin != null else int(existing_cls.get("base_def", 9)),
+		"base_heal_power": int(class_base_heal_spin.value) if class_base_heal_spin != null else int(existing_cls.get("base_heal_power", 0)),
+		"base_speed": int(class_base_spd_spin.value) if class_base_spd_spin != null else int(existing_cls.get("base_speed", 10)),
+		"default_skill_id": _get_selected_dropdown_skill_id(class_default_skill_option) if class_default_skill_option != null else str(existing_cls.get("default_skill_id", "")),
+		"default_passive_id": (_get_selected_dropdown_skill_id(class_default_passive_option) if br_save == "R" else "") if class_default_passive_option != null else str(existing_cls.get("default_passive_id", "")),
+		"attack_ranges": _collect_9cell_ranges_state(_class_range_ctrl),
 		"move_fatigue_cost": int(class_move_fatigue_spin.value),
 		"battle_fatigue_cost": int(class_battle_fatigue_spin.value),
 		"base_max_mana": int(class_base_mana_spin.value) if class_base_mana_spin != null else int(existing_cls.get("base_max_mana", 85)),
@@ -4589,8 +5424,12 @@ func _on_class_save_pressed() -> void:
 	if saved_id.is_empty():
 		_set_editor_status(class_status_label, "저장 실패: classes.json 쓰기 권한을 확인하세요.", false)
 		return
+	_selected_class_id = saved_id
+	if class_id_edit != null:
+		class_id_edit.text = saved_id
+		_update_portrait_preview_and_status(class_id_edit, class_portrait_path_edit, class_portrait_preview, class_portrait_status_label, "res://assets/classes", AssetManager.get_job_emblem_texture(saved_id))
 	_refresh_lists()
-	_set_editor_status(class_status_label, "저장 완료: %s (%s: 이동+%d / 전투+%d)" % [
+	_set_editor_status(class_status_label, "저장 완료: %s (ID: %s · 이동+%d / 전투+%d)" % [
 		DataManager.CLASSES_FILE, saved_id, int(payload["move_fatigue_cost"]), int(payload["battle_fatigue_cost"]),
 	])
 

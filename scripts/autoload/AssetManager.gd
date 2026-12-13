@@ -866,14 +866,14 @@ func load_audio_stream(subfolder: String, key: String) -> AudioStream:
 
 
 func _load_external_audio_stream(abs_path: String, ext: String) -> AudioStream:
-	if ext == "ogg" and AudioStreamOggVorbis.has_method("load_from_file"):
-		var ogg: Variant = AudioStreamOggVorbis.call("load_from_file", abs_path)
-		if ogg is AudioStream:
-			return ogg as AudioStream
-	elif ext == "wav" and AudioStreamWAV.has_method("load_from_file"):
-		var wav: Variant = AudioStreamWAV.call("load_from_file", abs_path)
-		if wav is AudioStream:
-			return wav as AudioStream
+	if ext == "ogg":
+		var ogg: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(abs_path)
+		if ogg != null:
+			return ogg
+	elif ext == "wav":
+		var wav: AudioStreamWAV = AudioStreamWAV.load_from_file(abs_path)
+		if wav != null:
+			return wav
 	elif ext == "mp3":
 		var f: FileAccess = FileAccess.open(abs_path, FileAccess.READ)
 		if f != null:

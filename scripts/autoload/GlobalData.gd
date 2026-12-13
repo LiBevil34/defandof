@@ -484,11 +484,11 @@ const SEASON_PRODUCTION_MULTIPLIERS: Dictionary = {
 
 # --- 보유 영웅 로스터 ---
 const STARTER_HERO_IDS: Array[String] = [
-	"hero_militia",
-	"hero_shieldbearer",
-	"hero_archer",
-	"hero_knight",
-	"hero_priest",
+	"class_방패수호자",
+	"class_검투사",
+	"class_장궁병",
+	"class_원소술사",
+	"class_약초학자",
 ]
 var hero_roster: Array[Dictionary] = []
 var next_hero_uid: int = 1
@@ -964,9 +964,16 @@ func show_hero_detail_popup(hero_or_tpl: Dictionary, is_candidate: bool = false,
 
 	lines.append("")
 	lines.append("[b][color=#9ff0b8]■ 보유 스킬 · 패시브 전체 효과[/color][/b]")
-	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity)
+	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity, is_named)
 	if bool(rules["passive"]):
-		lines.append("• [b][패시브][/b] %s: %s" % [str(hero_or_tpl.get("passive_name", "기본 소양")), str(hero_or_tpl.get("passive_desc", "-"))])
+		var pas_id_d: String = str(hero_or_tpl.get("passive_skill_id", "")).strip_edges()
+		var pas_sk: Dictionary = DataManager.get_skill(pas_id_d) if not pas_id_d.is_empty() else {}
+		if not pas_sk.is_empty():
+			lines.append("• [b][패시브][/b] %s: %s" % [str(pas_sk.get("name", pas_id_d)), str(pas_sk.get("description", "-"))])
+		else:
+			lines.append("• [b][패시브][/b] %s: %s" % [str(hero_or_tpl.get("passive_name", "기본 소양")), str(hero_or_tpl.get("passive_desc", "-"))])
+	else:
+		lines.append("• [b][패시브][/b] [color=#9aa4b6]잠금 (R 전직 시 개방)[/color]")
 	var skill_slots: Array[Array] = [
 		["active1", "액티브 1", str(hero_or_tpl.get("skill_id", "")), str(hero_or_tpl.get("skill_description", ""))],
 		["active2", "액티브 2", str(hero_or_tpl.get("skill2_id", "")), ""],
@@ -2484,32 +2491,31 @@ func init_starter_roster() -> void:
 	if target_starter_ids.is_empty():
 		target_starter_ids = STARTER_HERO_IDS.duplicate()
 
-	if DataManager != null and not DataManager.heroes.is_empty():
+	if DataManager != null:
 		for target_id in target_starter_ids:
-			for h in DataManager.heroes:
-				if str(h.get("id", "")) == target_id and not added_ids.has(target_id):
-					var spawn_tpl: Dictionary = h
-					if DataManager.is_general_archetype_hero(h):
-						var rolled_merc: Dictionary = DataManager.generate_random_mercenary(target_id)
-						if not rolled_merc.is_empty():
-							spawn_tpl = rolled_merc
-					hero_roster.append(create_hero_instance(spawn_tpl))
-					added_ids[target_id] = true
-					break
-		# AccountManager 초기 선발대(최대 3명) 적용 시 해당 인원 유지, 미적용 폴백 시 최대 5명까지 보충
+			if added_ids.has(target_id):
+				continue
+			var h: Dictionary = DataManager.get_hero_template(target_id)
+			if h.is_empty():
+				continue
+			var spawn_tpl: Dictionary = h
+			if DataManager.is_general_archetype_hero(h):
+				var rolled_merc: Dictionary = DataManager.generate_random_mercenary(str(h.get("id", target_id)))
+				if not rolled_merc.is_empty():
+					spawn_tpl = rolled_merc
+			hero_roster.append(create_hero_instance(spawn_tpl))
+			added_ids[target_id] = true
+		# AccountManager 초기 선발대(최대 3명) 적용 시 해당 인원 유지, 미적용 폴백 시 최대 5명까지 N 기본 직종에서 보충
 		var min_fallback_count: int = target_starter_ids.size() if using_account_vanguard else 5
 		if hero_roster.size() < min_fallback_count:
-			for h in DataManager.heroes:
+			for h in DataManager.get_all_class_hero_templates("N"):
 				var hid: String = str(h.get("id", ""))
-				if hid == "hero_test123" or added_ids.has(hid):
+				if added_ids.has(hid):
 					continue
 				if not can_recruit_hero(h):
 					continue
-				var spawn_tpl: Dictionary = h
-				if DataManager.is_general_archetype_hero(h):
-					var rolled_merc: Dictionary = DataManager.generate_random_mercenary(hid)
-					if not rolled_merc.is_empty():
-						spawn_tpl = rolled_merc
+				var rolled_merc: Dictionary = DataManager.generate_random_mercenary(hid)
+				var spawn_tpl: Dictionary = rolled_merc if not rolled_merc.is_empty() else h
 				hero_roster.append(create_hero_instance(spawn_tpl))
 				added_ids[hid] = true
 				if hero_roster.size() >= min_fallback_count:
@@ -2533,13 +2539,19 @@ func init_starter_roster() -> void:
 		auto_fill_party_preset(0)
 
 
-## 계정 원정 덱 풀에 등록된 영웅 템플릿 목록을 반환합니다. (미설정 시 전체 풀 폴백)
+## 현재 모드의 모집 가능 영웅/직업 템플릿 목록을 반환합니다.
+## - 스토리(3년차 시나리오): 가챠 해금 예외 — 전체 N/R 직종 + 네임드 영웅 사용 가능
+## - 로그라이크(1년차): 1차 N 직종 전체 + 계정 가챠 해금된 원정 덱(R 완제품·네임드)
 func get_expedition_deck_templates() -> Array[Dictionary]:
+	if DataManager == null:
+		return []
+	if not is_roguelike_mode():
+		return DataManager.get_all_hero_and_class_templates()
 	if AccountManager != null:
 		var deck_tpls: Array[Dictionary] = AccountManager.get_expedition_deck_templates()
 		if not deck_tpls.is_empty():
 			return deck_tpls
-	return DataManager.heroes.duplicate() if DataManager != null else []
+	return DataManager.get_all_class_hero_templates("N")
 
 
 func create_hero_instance(template: Dictionary) -> Dictionary:
@@ -2555,8 +2567,8 @@ func create_hero_instance(template: Dictionary) -> Dictionary:
 	var class_info: Dictionary = DataManager.get_sub_class_info(sub_class)
 	var traits: Dictionary = _default_skill_traits_for_job(class_group)
 	var rarity: String = DataManager.normalize_rarity(template.get("rarity", "N"))
-	var slots: Dictionary = DataManager.get_skill_slot_rules(rarity)
 	var is_named_hero: bool = bool(template.get("is_named", false))
+	var slots: Dictionary = DataManager.get_skill_slot_rules(rarity, is_named_hero)
 	var explicit_given: String = str(template.get("given_name", "")).strip_edges()
 	var hero_name: String = str(template.get("name", "이름 없는 영웅")).strip_edges()
 	var given_name: String = explicit_given
@@ -2743,7 +2755,8 @@ func create_hero_instance(template: Dictionary) -> Dictionary:
 		"skill2_id": str(template.get("skill2_id", "")) if slots["active2"] else "",
 		"skill2_mentor": str(template.get("skill2_mentor", "")).strip_edges(),
 		"ultimate_id": str(template.get("ultimate_id", "")) if slots["ultimate"] else "",
-		"passive_skill_id": str(template.get("passive_skill_id", "")).strip_edges(),
+		"passive_skill_id": str(template.get("passive_skill_id", "")).strip_edges() if bool(slots["passive"]) else "",
+		"attack_ranges": DataManager.normalize_attack_ranges(template.get("attack_ranges", class_info.get("attack_ranges", null)), class_group, role_category),
 		"skill_description": str(template.get("skill_description", "")),
 		"passive_name": str(template.get("passive_name", traits["passive_name"])),
 		"passive_desc": str(template.get("passive_desc", traits["passive_desc"])),
@@ -5452,11 +5465,12 @@ func get_party_exploration_bonuses() -> Dictionary:
 
 		var skill_vision: int = 0
 		var skill_sense: bool = false
+		var h_slot_rules: Dictionary = DataManager.get_skill_slot_rules(str(hero.get("rarity", "N")), bool(hero.get("is_named", false)))
 		var hero_skill_ids: Array[String] = [
-			str(hero.get("passive_skill_id", "")),
+			str(hero.get("passive_skill_id", "")) if bool(h_slot_rules.get("passive", false)) else "",
 			str(hero.get("skill_id", "")),
-			str(hero.get("skill2_id", "")),
-			str(hero.get("ultimate_id", "")),
+			str(hero.get("skill2_id", "")) if bool(h_slot_rules.get("active2", false)) else "",
+			str(hero.get("ultimate_id", "")) if bool(h_slot_rules.get("ultimate", false)) else "",
 		]
 		var seen_skills: Dictionary = {}
 		for sid in hero_skill_ids:
@@ -6067,6 +6081,7 @@ func promote_hero(uid: int, target_sub_class: String = "") -> Dictionary:
 				hero["job_class"] = clean_target_sub
 				hero["class_group"] = str(new_cls_info.get("class_group", hero.get("class_group", "")))
 				hero["role_category"] = str(new_cls_info.get("role_category", hero.get("role_category", "")))
+				hero["attack_ranges"] = DataManager.normalize_attack_ranges(new_cls_info.get("attack_ranges", null), str(hero["class_group"]), str(hero["role_category"]))
 				var new_fixed_elem: String = DataManager.get_sub_class_fixed_element(clean_target_sub)
 				if not new_fixed_elem.is_empty() and new_fixed_elem != "NONE":
 					hero["element"] = new_fixed_elem
@@ -6074,7 +6089,9 @@ func promote_hero(uid: int, target_sub_class: String = "") -> Dictionary:
 				did_class_advance = (promoted_sub != prev_sub)
 
 	hero["rarity"] = next_r
-	hero["deploy_cost"] = maxi(int(hero.get("deploy_cost", 1)), DataManager.get_default_deploy_cost(next_r))
+	# N -> R 전직 시 코스트 상승(1->2), R -> SR 승급 시 지휘 코스트 동결(기존 코스트 유지)
+	if prev_r == "N" and next_r == "R":
+		hero["deploy_cost"] = maxi(int(hero.get("deploy_cost", 1)), DataManager.get_default_deploy_cost("R"))
 
 	var stat_pct: float = 0.12 if next_r == "R" else 0.15
 	var apt_gain: int = 6 if next_r == "R" else 8
@@ -6113,8 +6130,15 @@ func promote_hero(uid: int, target_sub_class: String = "") -> Dictionary:
 		p_apts[ak] = clampi(base_a + apt_gain, 0, 100)
 	hero["aptitudes"] = p_apts
 
-	var rules: Dictionary = DataManager.get_skill_slot_rules(next_r)
+	var rules: Dictionary = DataManager.get_skill_slot_rules(next_r, bool(hero.get("is_named", false)))
 	var unlocked_skills: PackedStringArray = []
+	if bool(rules["passive"]) and str(hero.get("passive_skill_id", "")).is_empty():
+		var new_cls_pas: String = str(DataManager.get_sub_class_info(promoted_sub).get("default_passive_id", "")).strip_edges()
+		if new_cls_pas.is_empty():
+			new_cls_pas = DataManager._get_default_passive_for_class_group(str(hero.get("class_group", "")))
+		if not new_cls_pas.is_empty():
+			hero["passive_skill_id"] = new_cls_pas
+			unlocked_skills.append("패시브:" + str(DataManager.get_skill(new_cls_pas).get("name", new_cls_pas)))
 	if bool(rules["active1"]) and str(hero.get("skill_id", "")).is_empty():
 		var s1: String = roll_random_active1_skill(str(hero.get("class_group", "")), str(hero.get("role_category", "")))
 		if not s1.is_empty():
@@ -6278,7 +6302,7 @@ func teach_hero_active2_skill(trainee_uid: int, mentor_uid: int, skill_id: Strin
 		return {"ok": false, "reason": "자기 자신에게서는 스킬을 전수받을 수 없습니다."}
 	if is_hero_critically_injured(trainee):
 		return {"ok": false, "reason": "[중상] 상태인 영웅은 치료 후 전수받을 수 있습니다."}
-	var rules: Dictionary = DataManager.get_skill_slot_rules(str(trainee.get("rarity", "N")))
+	var rules: Dictionary = DataManager.get_skill_slot_rules(str(trainee.get("rarity", "N")), bool(trainee.get("is_named", false)))
 	if not bool(rules.get("active2", false)):
 		return {"ok": false, "reason": "액티브 2 슬롯은 SR 등급 이상 승급 시 해금됩니다."}
 	if skill_id.is_empty() or (str(mentor.get("skill_id", "")) != skill_id and str(mentor.get("skill2_id", "")) != skill_id):
@@ -6489,6 +6513,14 @@ func reset_run_stats() -> void:
 		"heroes_recruited": 0,
 		"events_resolved": 0,
 	}
+	run_stats_changed.emit()
+
+
+func record_run_stat(stat_key: String, delta: int = 1) -> void:
+	var k: String = stat_key.strip_edges()
+	if k.is_empty():
+		return
+	run_stats[k] = maxi(0, int(run_stats.get(k, 0)) + delta)
 	run_stats_changed.emit()
 
 

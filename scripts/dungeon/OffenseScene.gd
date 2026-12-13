@@ -1054,6 +1054,7 @@ func _spawn_hero_unit_to_slot(hero: Dictionary, target_rank: Rank, row: int) -> 
 			"sub_class": str(hier["sub_class"]),
 			"sub_trait": str(sub_info.get("sub_trait", "")),
 			"is_named": bool(hero.get("is_named", false)),
+			"attack_ranges": DataManager.normalize_attack_ranges(hero.get("attack_ranges", null), str(hero.get("class_group", "")), str(hero.get("role_category", ""))),
 			"portrait_path": str(hero.get("portrait_path", "")),
 			"sprite_path": str(hero.get("sprite_path", "")),
 			"rarity": DataManager.normalize_rarity(hero.get("rarity", "N")),
@@ -1498,6 +1499,7 @@ func _add_unit(
 		"portrait_path": str(extra.get("portrait_path", "")),
 		"sprite_path": str(extra.get("sprite_path", "")),
 		"is_named": bool(extra.get("is_named", false)),
+		"attack_ranges": DataManager.normalize_attack_ranges(extra.get("attack_ranges", null), str(extra.get("class_group", "")), str(extra.get("role_category", ""))),
 		"is_tired": bool(extra.get("is_tired", false)),
 		"ad": int(extra.get("ad", atk)),
 		"ap": int(extra.get("ap", atk)),
@@ -1600,6 +1602,57 @@ func get_active_back_rank(team: Team) -> int:
 			if unit["team"] == team and unit["rank"] == rank and int(unit["hp"]) > 0:
 				return int(rank)
 	return -1
+
+
+func _rank_index_to_key(rank_idx: int) -> String:
+	match clampi(rank_idx, 0, 2):
+		0: return "FRONT"
+		1: return "MID"
+		_: return "BACK"
+
+
+func get_basic_attack_targets_for_unit(attacker: Dictionary, target_team: Team) -> Array[Dictionary]:
+	var living: Array[Dictionary] = _get_living_units(target_team)
+	if living.is_empty():
+		return []
+	var taunters: Array[Dictionary] = _get_taunting_units(target_team)
+	if not taunters.is_empty():
+		return taunters
+	var ranges: Dictionary = DataManager.normalize_attack_ranges(
+		attacker.get("attack_ranges", null),
+		str(attacker.get("class_group", "")),
+		str(attacker.get("role_category", ""))
+	)
+	var rk: String = _rank_index_to_key(int(attacker.get("rank", 0)))
+	var allowed_cells: Array = ranges.get(rk, [])
+	if allowed_cells.is_empty():
+		return []
+	var cell_set: Dictionary = {}
+	for c in allowed_cells:
+		if typeof(c) == TYPE_ARRAY and (c as Array).size() >= 2:
+			cell_set["%d,%d" % [int((c as Array)[0]), int((c as Array)[1])]] = true
+	var out: Array[Dictionary] = []
+	for u in living:
+		var ukey: String = "%d,%d" % [int(u.get("rank", 0)), int(u.get("row", 0))]
+		if cell_set.has(ukey):
+			out.append(u)
+	if str(attacker.get("sub_trait", "")) == "BACKLINE_SNIPE":
+		var back_r: int = get_active_back_rank(target_team)
+		for u in living:
+			if int(u.get("rank", 0)) == back_r and not out.has(u):
+				out.append(u)
+	if out.is_empty():
+		return get_targetable_units(target_team)
+	return out
+
+
+func is_enemy_unit_in_basic_attack_range(attacker: Dictionary, enemy_unit: Dictionary) -> bool:
+	var cands: Array[Dictionary] = get_basic_attack_targets_for_unit(attacker, Team.ENEMY)
+	var eid: int = int(enemy_unit.get("id", -1))
+	for c in cands:
+		if int(c.get("id", -2)) == eid:
+			return true
+	return false
 
 
 func get_targetable_units(team: Team) -> Array[Dictionary]:
@@ -1975,7 +2028,7 @@ func _get_active_unit_skill(slot_name: String = "") -> Dictionary:
 		return {}
 	var use_slot: String = slot_name if not slot_name.is_empty() else _selected_skill_slot
 	var rarity: String = DataManager.normalize_rarity(_active_unit.get("rarity", "N"))
-	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity)
+	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity, bool(_active_unit.get("is_named", false)))
 	if not bool(rules.get(use_slot, false)):
 		return {}
 	var meta: Dictionary = _get_skill_key_for_slot(use_slot)
@@ -2209,7 +2262,7 @@ func _is_valid_skill_click_target(target: Dictionary, scope: String) -> bool:
 			return t_team == Team.ENEMY and t_rank == get_active_front_rank(Team.ENEMY)
 		"SINGLE_BACK":
 			return t_team == Team.ENEMY and t_rank == get_active_back_rank(Team.ENEMY)
-		"CROSS", "SQUARE_2X2", "COLUMN", "AOE_SMALL", "AOE_LARGE":
+		"CUSTOM_GRID", "CROSS", "SQUARE_2X2", "COLUMN", "AOE_SMALL", "AOE_LARGE":
 			return t_team == Team.ENEMY
 		"SINGLE_ALLY":
 			return t_team == Team.ALLY
@@ -2217,10 +2270,21 @@ func _is_valid_skill_click_target(target: Dictionary, scope: String) -> bool:
 			return false
 
 
-func _resolve_effect_targets(caster: Dictionary, scope: String, clicked_target: Dictionary) -> Array[Dictionary]:
+func _resolve_effect_targets(caster: Dictionary, scope: String, clicked_target: Dictionary, custom_cells: Array = []) -> Array[Dictionary]:
 	var caster_team: Team = caster["team"]
 	var enemy_team: Team = Team.ENEMY if caster_team == Team.ALLY else Team.ALLY
 	var out: Array[Dictionary] = []
+
+	# 범위 스킬에 커스텀 9칸 절대 사거리가 지정된 경우 해당 9칸 좌표를 그대로 타격
+	if DataManager.is_aoe_target_scope(scope) and not custom_cells.is_empty():
+		var norm_cells: Array = DataManager.normalize_custom_target_cells(custom_cells)
+		var cset: Dictionary = {}
+		for c in norm_cells:
+			cset["%d,%d" % [int(c[0]), int(c[1])]] = true
+		for u in _get_living_units(enemy_team):
+			if cset.has("%d,%d" % [int(u.get("rank", 0)), int(u.get("row", 0))]):
+				out.append(u)
+		return out
 
 	var anchor: Dictionary = clicked_target
 	if anchor.is_empty() or anchor.get("team") != enemy_team or int(anchor.get("hp", 0)) <= 0:
@@ -2317,7 +2381,7 @@ func _execute_skill(caster: Dictionary, skill: Dictionary, clicked_target: Dicti
 		var scope: String = str(eff.get("target_scope", "SINGLE_FRONT"))
 		var mult: float = float(eff.get("multiplier", 1.0))
 		var dur: float = float(eff.get("duration", 1))
-		var targets: Array[Dictionary] = _resolve_effect_targets(caster, scope, clicked_target)
+		var targets: Array[Dictionary] = _resolve_effect_targets(caster, scope, clicked_target, eff.get("custom_target_cells", []))
 
 		if eff_type == "SHUFFLE_POS":
 			if not targets.is_empty():
@@ -3022,7 +3086,7 @@ func _run_ally_auto_turn() -> void:
 func _get_ready_skill_entries(caster: Dictionary, include_ultimate: bool) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
 	var rarity: String = DataManager.normalize_rarity(caster.get("rarity", "N"))
-	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity)
+	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity, bool(caster.get("is_named", false)))
 	var slot_list: Array[String] = ["active1", "active2"]
 	if include_ultimate:
 		slot_list.append("ultimate")
@@ -3074,7 +3138,7 @@ func _get_skill_max_damage_multiplier(skill: Dictionary) -> float:
 
 func _get_valid_enemies_for_scope(scope: String) -> Array[Dictionary]:
 	match scope:
-		"ALL_ENEMIES", "CROSS", "SQUARE_2X2", "COLUMN", "AOE_SMALL", "AOE_LARGE":
+		"CUSTOM_GRID", "ALL_ENEMIES", "CROSS", "SQUARE_2X2", "COLUMN", "AOE_SMALL", "AOE_LARGE":
 			return _get_living_units(Team.ENEMY)
 		"SINGLE_BACK":
 			var back_rank: int = get_active_back_rank(Team.ENEMY)
@@ -3208,16 +3272,8 @@ func _execute_ally_ai_action(caster: Dictionary) -> void:
 		_execute_heal(caster, lowest_ally)
 		return
 
-	# 5) 기본 공격: 스마트 타겟팅 점수가 가장 높은 전열(또는 BACKLINE_SNIPE 후열) 적 공격
-	var front_enemies := get_targetable_units(Team.ENEMY)
-	if str(caster.get("sub_trait", "")) == "BACKLINE_SNIPE":
-		var back_r: int = get_active_back_rank(Team.ENEMY)
-		var back_pool: Array[Dictionary] = []
-		for u in _get_living_units(Team.ENEMY):
-			if int(u["rank"]) == back_r:
-				back_pool.append(u)
-		if not back_pool.is_empty():
-			front_enemies = back_pool
+	# 5) 기본 공격: 직군/영웅 사거리(전열/중열/후열) 내 스마트 타겟팅 점수가 가장 높은 적 공격
+	var front_enemies := get_basic_attack_targets_for_unit(caster, Team.ENEMY)
 	if not front_enemies.is_empty():
 		var smart_basic_target := _pick_smart_enemy_target(caster, front_enemies, {"multiplier": 1.0})
 		_execute_attack(caster, smart_basic_target)
@@ -4215,7 +4271,7 @@ func _refresh_skill_button() -> void:
 		return
 
 	var rarity: String = DataManager.normalize_rarity(_active_unit.get("rarity", "N"))
-	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity)
+	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity, bool(_active_unit.get("is_named", false)))
 	var silenced: bool = StatusEffectManager.is_silenced(_active_unit)
 
 	if allow_auto_ult:
@@ -4396,7 +4452,14 @@ func _refresh_team_grid(team: Team, active_front_rank: int) -> void:
 	if is_ally_turn and not skill.is_empty() and not _move_targeting_mode and not _item_targeting_mode:
 		var preview_team: Team = Team.ALLY if _is_scope_ally(skill_scope) else Team.ENEMY
 		if team == preview_team:
-			if _is_scope_auto_cast(skill_scope):
+			var prim_effs: Array = skill.get("effects", [])
+			var prim_custom_cells: Array = []
+			if not prim_effs.is_empty() and DataManager.is_aoe_target_scope(skill_scope):
+				prim_custom_cells = DataManager.normalize_custom_target_cells((prim_effs[0] as Dictionary).get("custom_target_cells", []))
+			if not prim_custom_cells.is_empty():
+				for c in prim_custom_cells:
+					preview_cells[Vector2i(int(c[0]), int(c[1]))] = true
+			elif _is_scope_auto_cast(skill_scope):
 				for cell in _resolve_scope_cells(team, skill_scope, int(_active_unit.get("rank", 0)), int(_active_unit.get("row", 0))):
 					preview_cells[cell] = true
 			else:
@@ -4513,12 +4576,12 @@ func _refresh_team_grid(team: Team, active_front_rank: int) -> void:
 				team == Team.ALLY
 				and (is_move_swap or is_skill_target or (can_heal_ally and int(unit["hp"]) < eff_max_hp))
 			)
-			var can_back_snipe: bool = (is_ally_turn and str(_active_unit.get("sub_trait", "")) == "BACKLINE_SNIPE" and int(rank) == get_active_back_rank(Team.ENEMY))
+			var can_basic_hit: bool = (is_ally_turn and not _skill_targeting_mode and not _item_targeting_mode and is_enemy_unit_in_basic_attack_range(_active_unit, unit))
 			var is_targetable_enemy: bool = (
 				team == Team.ENEMY
 				and is_ally_turn
 				and not _move_targeting_mode
-				and ((not _skill_targeting_mode and not _item_targeting_mode and (int(rank) == active_front_rank or can_back_snipe)) or is_skill_target)
+				and (can_basic_hit or is_skill_target)
 			)
 
 			var is_preview_hit: bool = is_preview_cell

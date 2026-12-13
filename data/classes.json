@@ -86,7 +86,16 @@
 				"심연의 파수꾼",
 				"중갑돌격병"
 			],
-			"fixed_element": "NONE"
+			"fixed_element": "NONE",
+			"base_max_hp": 62,
+			"base_ad": 11,
+			"base_ap": 4,
+			"base_def": 16,
+			"base_heal_power": 0,
+			"base_speed": 8,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_shield_bash",
+			"default_passive_id": ""
 		},
 		{
 			"aptitudes": {
@@ -111,8 +120,17 @@
 			"sub_trait_label": "성전사의 가호",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "LIGHT"
+			"promote_to": [],
+			"fixed_element": "LIGHT",
+			"base_max_hp": 78,
+			"base_ad": 16,
+			"base_ap": 14,
+			"base_def": 21,
+			"base_heal_power": 18,
+			"base_speed": 9,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_sanctuary_ward",
+			"default_passive_id": "skill_passive_aegis_prayer"
 		},
 		{
 			"aptitudes": {
@@ -137,8 +155,17 @@
 			"sub_trait_label": "불굴 요새 · 포탑 수호",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "DARK"
+			"promote_to": [],
+			"fixed_element": "DARK",
+			"base_max_hp": 82,
+			"base_ad": 17,
+			"base_ap": 14,
+			"base_def": 23,
+			"base_heal_power": 0,
+			"base_speed": 8,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_shield_bash",
+			"default_passive_id": "skill_passive_guardian_shield"
 		},
 		{
 			"aptitudes": {
@@ -163,8 +190,17 @@
 			"sub_trait_label": "가시 철갑 반사",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 84,
+			"base_ad": 18,
+			"base_ap": 5,
+			"base_def": 24,
+			"base_heal_power": 0,
+			"base_speed": 8,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_shield_charge_push",
+			"default_passive_id": "skill_passive_iron_resolve"
 		},
 		{
 			"aptitudes": {
@@ -194,7 +230,16 @@
 				"마검사",
 				"피의 기사"
 			],
-			"fixed_element": "NONE"
+			"fixed_element": "NONE",
+			"base_max_hp": 58,
+			"base_ad": 18,
+			"base_ap": 6,
+			"base_def": 12,
+			"base_heal_power": 0,
+			"base_speed": 10,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_fire_slash",
+			"default_passive_id": ""
 		},
 		{
 			"aptitudes": {
@@ -219,8 +264,17 @@
 			"sub_trait_label": "광전사의 투지",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 74,
+			"base_ad": 24,
+			"base_ap": 6,
+			"base_def": 12,
+			"base_heal_power": 0,
+			"base_speed": 11,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_armor_pierce",
+			"default_passive_id": "skill_passive_knight_oath"
 		},
 		{
 			"aptitudes": {
@@ -245,8 +299,17 @@
 			"sub_trait_label": "마력 부여 검기",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 68,
+			"base_ad": 21,
+			"base_ap": 20,
+			"base_def": 14,
+			"base_heal_power": 0,
+			"base_speed": 11,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_flame_aura",
+			"default_passive_id": "skill_passive_arcane_resonance"
 		},
 		{
 			"aptitudes": {
@@ -271,8 +334,17 @@
 			"sub_trait_label": "혈기 흡혈",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 78,
+			"base_ad": 22,
+			"base_ap": 8,
+			"base_def": 15,
+			"base_heal_power": 0,
+			"base_speed": 10,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_fire_slash",
+			"default_passive_id": "skill_passive_knight_oath"
 		},
 		{
 			"aptitudes": {
@@ -297,8 +369,17 @@
 			"sub_trait_label": "용린 돌격",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "FIRE"
+			"promote_to": [],
+			"fixed_element": "FIRE",
+			"base_max_hp": 74,
+			"base_ad": 23,
+			"base_ap": 10,
+			"base_def": 15,
+			"base_heal_power": 0,
+			"base_speed": 13,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_spear_drag",
+			"default_passive_id": "skill_passive_tactical_banner"
 		},
 		{
 			"aptitudes": {
@@ -328,7 +409,16 @@
 				"공병대장",
 				"야수조련사"
 			],
-			"fixed_element": "NONE"
+			"fixed_element": "NONE",
+			"base_max_hp": 56,
+			"base_ad": 18,
+			"base_ap": 6,
+			"base_def": 10,
+			"base_heal_power": 0,
+			"base_speed": 12,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_shield_charge_push",
+			"default_passive_id": ""
 		},
 		{
 			"aptitudes": {
@@ -353,8 +443,17 @@
 			"sub_trait_label": "공병 해체 · 보급 확충",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 72,
+			"base_ad": 20,
+			"base_ap": 10,
+			"base_def": 16,
+			"base_heal_power": 0,
+			"base_speed": 11,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_shield_charge_push",
+			"default_passive_id": "skill_passive_danger_intuition"
 		},
 		{
 			"aptitudes": {
@@ -379,8 +478,17 @@
 			"sub_trait_label": "사냥개 협공 · 야영 경계",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 68,
+			"base_ad": 22,
+			"base_ap": 8,
+			"base_def": 13,
+			"base_heal_power": 0,
+			"base_speed": 13,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_gale_scatter",
+			"default_passive_id": "skill_passive_tactical_banner"
 		},
 		{
 			"aptitudes": {
@@ -410,7 +518,16 @@
 				"의적",
 				"쌍검무희"
 			],
-			"fixed_element": "NONE"
+			"fixed_element": "NONE",
+			"base_max_hp": 46,
+			"base_ad": 17,
+			"base_ap": 5,
+			"base_def": 7,
+			"base_heal_power": 0,
+			"base_speed": 13,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_gale_scatter",
+			"default_passive_id": ""
 		},
 		{
 			"aptitudes": {
@@ -435,8 +552,17 @@
 			"sub_trait_label": "후열 암살 · 위험 직감",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 52,
+			"base_ad": 24,
+			"base_ap": 8,
+			"base_def": 9,
+			"base_heal_power": 0,
+			"base_speed": 15,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_shadow_step_swap",
+			"default_passive_id": "skill_passive_shadow_cloak"
 		},
 		{
 			"aptitudes": {
@@ -466,7 +592,16 @@
 				"의적",
 				"쌍검무희"
 			],
-			"fixed_element": "NONE"
+			"fixed_element": "NONE",
+			"base_max_hp": 52,
+			"base_ad": 18,
+			"base_ap": 5,
+			"base_def": 9,
+			"base_heal_power": 0,
+			"base_speed": 12,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_spear_drag",
+			"default_passive_id": ""
 		},
 		{
 			"aptitudes": {
@@ -491,8 +626,17 @@
 			"sub_trait_label": "전리품 노획",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 56,
+			"base_ad": 22,
+			"base_ap": 8,
+			"base_def": 10,
+			"base_heal_power": 0,
+			"base_speed": 15,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_gale_scatter",
+			"default_passive_id": "skill_passive_danger_intuition"
 		},
 		{
 			"aptitudes": {
@@ -517,8 +661,17 @@
 			"sub_trait_label": "화려한 난무",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 54,
+			"base_ad": 23,
+			"base_ap": 7,
+			"base_def": 9,
+			"base_heal_power": 0,
+			"base_speed": 15,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_eclipse_burst",
+			"default_passive_id": "skill_passive_falcon_sight"
 		},
 		{
 			"aptitudes": {
@@ -549,7 +702,16 @@
 				"풍수사",
 				"기계공학자"
 			],
-			"fixed_element": "NONE"
+			"fixed_element": "NONE",
+			"base_max_hp": 45,
+			"base_ad": 8,
+			"base_ap": 12,
+			"base_def": 8,
+			"base_heal_power": 14,
+			"base_speed": 11,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_holy_blessing",
+			"default_passive_id": ""
 		},
 		{
 			"aptitudes": {
@@ -574,8 +736,17 @@
 			"sub_trait_label": "연금 해체 · 물자 정제",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 54,
+			"base_ad": 8,
+			"base_ap": 20,
+			"base_def": 10,
+			"base_heal_power": 18,
+			"base_speed": 11,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_poison_alchemy",
+			"default_passive_id": "skill_passive_mana_flow"
 		},
 		{
 			"aptitudes": {
@@ -606,7 +777,16 @@
 				"풍수사",
 				"기계공학자"
 			],
-			"fixed_element": "NONE"
+			"fixed_element": "NONE",
+			"base_max_hp": 46,
+			"base_ad": 16,
+			"base_ap": 6,
+			"base_def": 8,
+			"base_heal_power": 0,
+			"base_speed": 12,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_acid_flask",
+			"default_passive_id": ""
 		},
 		{
 			"aptitudes": {
@@ -631,8 +811,17 @@
 			"sub_trait_label": "쇠약의 주술진",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "DARK"
+			"promote_to": [],
+			"fixed_element": "DARK",
+			"base_max_hp": 52,
+			"base_ad": 7,
+			"base_ap": 22,
+			"base_def": 10,
+			"base_heal_power": 0,
+			"base_speed": 11,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_eclipse_burst",
+			"default_passive_id": "skill_passive_arcane_resonance"
 		},
 		{
 			"aptitudes": {
@@ -657,8 +846,17 @@
 			"sub_trait_label": "지맥 채굴 · 예비 조달",
 			"vision_bonus": 1.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "EARTH"
+			"promote_to": [],
+			"fixed_element": "EARTH",
+			"base_max_hp": 56,
+			"base_ad": 8,
+			"base_ap": 19,
+			"base_def": 12,
+			"base_heal_power": 18,
+			"base_speed": 11,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_sanctuary_ward",
+			"default_passive_id": "skill_passive_tactical_banner"
 		},
 		{
 			"aptitudes": {
@@ -683,8 +881,17 @@
 			"sub_trait_label": "타워 과부하 가속",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 58,
+			"base_ad": 20,
+			"base_ap": 14,
+			"base_def": 12,
+			"base_heal_power": 0,
+			"base_speed": 10,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_acid_flask",
+			"default_passive_id": "skill_passive_siege_artillery"
 		},
 		{
 			"aptitudes": {
@@ -713,7 +920,16 @@
 				"석궁병",
 				"포격수"
 			],
-			"fixed_element": "NONE"
+			"fixed_element": "NONE",
+			"base_max_hp": 36,
+			"base_ad": 18,
+			"base_ap": 5,
+			"base_def": 5,
+			"base_heal_power": 0,
+			"base_speed": 11,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_snipe_back",
+			"default_passive_id": ""
 		},
 		{
 			"aptitudes": {
@@ -738,8 +954,17 @@
 			"sub_trait_label": "속사 연발 장전",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 46,
+			"base_ad": 23,
+			"base_ap": 7,
+			"base_def": 8,
+			"base_heal_power": 0,
+			"base_speed": 13,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_snipe_back",
+			"default_passive_id": "skill_passive_sniper_focus"
 		},
 		{
 			"aptitudes": {
@@ -764,8 +989,17 @@
 			"sub_trait_label": "중장갑 파쇄 포탄",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 50,
+			"base_ad": 24,
+			"base_ap": 8,
+			"base_def": 9,
+			"base_heal_power": 0,
+			"base_speed": 10,
+			"basic_attack_type": "AD",
+			"default_skill_id": "skill_storm_barrage",
+			"default_passive_id": "skill_passive_siege_artillery"
 		},
 		{
 			"aptitudes": {
@@ -796,7 +1030,16 @@
 				"강령술사",
 				"천문학자"
 			],
-			"fixed_element": "FIRE"
+			"fixed_element": "FIRE",
+			"base_max_hp": 40,
+			"base_ad": 6,
+			"base_ap": 19,
+			"base_def": 5,
+			"base_heal_power": 0,
+			"base_speed": 10,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_arcane_bolt",
+			"default_passive_id": ""
 		},
 		{
 			"aptitudes": {
@@ -827,7 +1070,16 @@
 				"강령술사",
 				"천문학자"
 			],
-			"fixed_element": "ICE"
+			"fixed_element": "ICE",
+			"base_max_hp": 42,
+			"base_ad": 6,
+			"base_ap": 18,
+			"base_def": 6,
+			"base_heal_power": 0,
+			"base_speed": 10,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_frost_nova",
+			"default_passive_id": ""
 		},
 		{
 			"aptitudes": {
@@ -856,8 +1108,17 @@
 			"sub_trait_label": "시간 가속 공명",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 48,
+			"base_ad": 7,
+			"base_ap": 22,
+			"base_def": 8,
+			"base_heal_power": 0,
+			"base_speed": 13,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_arcane_bolt",
+			"default_passive_id": "skill_passive_mana_flow"
 		},
 		{
 			"aptitudes": {
@@ -882,8 +1143,17 @@
 			"sub_trait_label": "정령 결계 소환",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "NONE"
+			"promote_to": [],
+			"fixed_element": "NONE",
+			"base_max_hp": 50,
+			"base_ad": 7,
+			"base_ap": 23,
+			"base_def": 9,
+			"base_heal_power": 0,
+			"base_speed": 11,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_aoe_meteor_2x2",
+			"default_passive_id": "skill_passive_arcane_resonance"
 		},
 		{
 			"aptitudes": {
@@ -908,8 +1178,17 @@
 			"sub_trait_label": "심연 사령 공명",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "DARK"
+			"promote_to": [],
+			"fixed_element": "DARK",
+			"base_max_hp": 50,
+			"base_ad": 7,
+			"base_ap": 24,
+			"base_def": 8,
+			"base_heal_power": 0,
+			"base_speed": 11,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_eclipse_burst",
+			"default_passive_id": "skill_passive_arcane_resonance"
 		},
 		{
 			"aptitudes": {
@@ -934,8 +1213,17 @@
 			"sub_trait_label": "성좌 약화 관측",
 			"vision_bonus": 1.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "LIGHT"
+			"promote_to": [],
+			"fixed_element": "LIGHT",
+			"base_max_hp": 48,
+			"base_ad": 7,
+			"base_ap": 23,
+			"base_def": 8,
+			"base_heal_power": 0,
+			"base_speed": 12,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_aoe_meteor_2x2",
+			"default_passive_id": "skill_passive_mana_flow"
 		},
 		{
 			"aptitudes": {
@@ -960,8 +1248,17 @@
 			"sub_trait_label": "기적의 응급 치유",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "LIGHT"
+			"promote_to": [],
+			"fixed_element": "LIGHT",
+			"base_max_hp": 52,
+			"base_ad": 5,
+			"base_ap": 16,
+			"base_def": 10,
+			"base_heal_power": 24,
+			"base_speed": 10,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_sanctuary_ward",
+			"default_passive_id": "skill_passive_aegis_prayer"
 		},
 		{
 			"aptitudes": {
@@ -990,7 +1287,16 @@
 				"대사제",
 				"점성술사"
 			],
-			"fixed_element": "LIGHT"
+			"fixed_element": "LIGHT",
+			"base_max_hp": 48,
+			"base_ad": 11,
+			"base_ap": 14,
+			"base_def": 9,
+			"base_heal_power": 16,
+			"base_speed": 9,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_holy_blessing",
+			"default_passive_id": ""
 		},
 		{
 			"aptitudes": {
@@ -1019,7 +1325,16 @@
 				"대사제",
 				"점성술사"
 			],
-			"fixed_element": "NONE"
+			"fixed_element": "NONE",
+			"base_max_hp": 44,
+			"base_ad": 4,
+			"base_ap": 12,
+			"base_def": 7,
+			"base_heal_power": 18,
+			"base_speed": 9,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_holy_blessing",
+			"default_passive_id": ""
 		},
 		{
 			"aptitudes": {
@@ -1044,8 +1359,17 @@
 			"sub_trait_label": "성좌 정화 · 별의 가호",
 			"vision_bonus": 0.0,
 			"base_rarity": "R",
-			"promote_to": null,
-			"fixed_element": "LIGHT"
+			"promote_to": [],
+			"fixed_element": "LIGHT",
+			"base_max_hp": 50,
+			"base_ad": 6,
+			"base_ap": 18,
+			"base_def": 9,
+			"base_heal_power": 22,
+			"base_speed": 11,
+			"basic_attack_type": "AP",
+			"default_skill_id": "skill_holy_blessing",
+			"default_passive_id": "skill_passive_mana_flow"
 		}
 	],
 	"version": 2.0,

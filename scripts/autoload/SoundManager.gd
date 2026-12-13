@@ -141,15 +141,13 @@ func _find_external_stream_for_key(key: String, search_dirs: Array[String]) -> A
 
 func _load_external_audio_file(abs_path: String, ext: String) -> AudioStream:
 	if ext == "ogg":
-		if AudioStreamOggVorbis.has_method("load_from_file"):
-			var ogg: Variant = AudioStreamOggVorbis.call("load_from_file", abs_path)
-			if ogg is AudioStream:
-				return ogg as AudioStream
+		var ogg: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(abs_path)
+		if ogg != null:
+			return ogg
 	elif ext == "wav":
-		if AudioStreamWAV.has_method("load_from_file"):
-			var wav: Variant = AudioStreamWAV.call("load_from_file", abs_path)
-			if wav is AudioStream:
-				return wav as AudioStream
+		var wav: AudioStreamWAV = AudioStreamWAV.load_from_file(abs_path)
+		if wav != null:
+			return wav
 	return null
 
 

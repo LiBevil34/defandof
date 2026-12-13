@@ -2257,7 +2257,7 @@ func _refresh_deck_tab() -> void:
 		deck_ids.size(), AccountManager.MAX_EXPEDITION_DECK_POOL
 	]
 	var unlocked_tpls: Array[Dictionary] = _get_sorted_unlocked_hero_templates("ALL")
-	var total_pool_cnt: int = DataManager.heroes.size() if DataManager != null else unlocked_tpls.size()
+	var total_pool_cnt: int = DataManager.get_all_hero_and_class_templates().size() if DataManager != null else unlocked_tpls.size()
 	_ensure_deck_filter_bar()
 	owned_pool_header_label.text = "📦 보유 영웅·직종 보관함 (해금 %d / %d종 · 카드 클릭: 덱 추가 | [★선발]: 원클릭 선발)" % [unlocked_tpls.size(), total_pool_cnt]
 

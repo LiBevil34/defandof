@@ -4,18 +4,10 @@
 > - 영웅은 `portraits/`와 `sprites/` 중 **한쪽만 넣어도** 초상화·전투 양쪽에 자동 공유됩니다.
 > - 개별 영웅 이미지가 없으면 `assets/classes/<직업명>.png` → `assets/classes/<직군명>.png` 순으로 자동 폴백됩니다.
 
-## 1. 영웅 (`assets/heroes/portraits/` 또는 `assets/heroes/sprites/`) — 총 19명
+## 1. 네임드 영웅 (`assets/heroes/portraits/` 또는 `assets/heroes/sprites/`) — 총 8명
 
 | 파일명 (복사용) | 이름 | 등급 | 직군 / 세부직업 | 속성 | 비고 |
 |---|---|---|---|---|---|
-| `hero_apprentice.png` | 견습 사수 | N | 저격 / 장궁병 | NONE | - |
-| `hero_archer.png` | 궁수 | R | 저격 / 석궁병 | NONE | ★시작 영웅 |
-| `hero_bard.png` | 왕실 음유시인 | N | 보조 / 음유시인 | NONE | - |
-| `hero_brawler.png` | 질풍 무투가 | N | 선봉 / 무투가 | NONE | - |
-| `hero_frost_mage.png` | 서리 술사 | N | 술사 / 빙결술사 | ICE | - |
-| `hero_herbalist.png` | 약초사 | N | 의료 / 약초학자 | NONE | - |
-| `hero_knight.png` | 기사 | N | 근위 / 검투사 | NONE | ★시작 영웅, 임시 테스트 PNG 적용됨 |
-| `hero_militia.png` | 민병대 | N | 중장 / 방패수호자 | NONE | ★시작 영웅 |
 | `hero_named_elena.png` | 엘레나 | SSR | 술사 / 빙결술사 | ICE | 네임드 |
 | `hero_named_gideon.png` | 기데온 | SR | 중장 / 심연의 파수꾼 | EARTH | 네임드 |
 | `hero_named_leon.png` | 레온 | SSR | 근위 / 검투사 | FIRE | 네임드 |
@@ -24,9 +16,6 @@
 | `hero_named_silvia.png` | 실비아 | SSR | 보조 / 연금술사 | DARK | 네임드 |
 | `hero_named_valkyrie.png` | 카밀라 | SSR | 저격 / 석궁병 | LIGHTNING | 네임드 |
 | `hero_named_vela.png` | 벨라 | SR | 특수 / 그림자 암살자 | DARK | 네임드 |
-| `hero_priest.png` | 사제 | R | 의료 / 대사제 | LIGHT | ★시작 영웅 |
-| `hero_scout.png` | 척후병 | N | 특수 / 척후병 | NONE | - |
-| `hero_shieldbearer.png` | 방패병 | R | 중장 / 중갑돌격병 | NONE | ★시작 영웅 |
 
 ## 2. 직군 · 전직 공용 이미지 (`assets/classes/`)
 
@@ -85,7 +74,7 @@
 ## 3. 적 유닛 (`assets/enemies/`) — 총 42종
 
 ### 타입별 공용 폴백 (개별 적 이미지가 없을 때 자동 사용)
-- `normal.png` (일반 적 공용 — **임시 테스트 PNG 적용됨**)
+- `normal.png` (일반 적 공용)
 - `elite.png` (정예 적 공용)
 - `siege.png` (공성 적 공용)
 - `boss.png` (보스 공용)

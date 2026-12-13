@@ -230,7 +230,8 @@ func _on_cast_ultimates_pressed() -> void:
 		if float(slot.get("ult_cd_timer", 0.0)) > 0.0:
 			continue
 		var rarity: String = DataManager.normalize_rarity(slot.get("rarity", "N"))
-		var rules: Dictionary = DataManager.get_skill_slot_rules(rarity)
+		var slot_is_named: bool = bool((slot.get("unit", {}) as Dictionary).get("is_named", false))
+		var rules: Dictionary = DataManager.get_skill_slot_rules(rarity, slot_is_named)
 		var ult_id: String = str(slot.get("ultimate_id", ""))
 		if bool(rules["ultimate"]) and not ult_id.is_empty():
 			var sk: Dictionary = DataManager.get_skill(ult_id)
@@ -2081,7 +2082,8 @@ func _maybe_cast_realtime_skill(slot: Dictionary, primary_target: DefenseMonster
 		return false
 
 	var rarity: String = DataManager.normalize_rarity(slot.get("rarity", "N"))
-	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity)
+	var slot_is_named: bool = bool((slot.get("unit", {}) as Dictionary).get("is_named", false))
+	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity, slot_is_named)
 	var cur_slot_mana: int = int(slot.get("mana", 0))
 	var ready_actives: Array[Dictionary] = []
 	if bool(rules["active1"]) and not str(slot.get("skill_id", "")).is_empty() and float(slot.get("active1_cd_timer", 0.0)) <= 0.0:

@@ -1814,7 +1814,7 @@ func _display_hero_detail(hero: Dictionary) -> void:
 	_refresh_hero_equip_slot_buttons(hero)
 
 	# 상시 노출 5: 보유 패시브 / 스킬명 간결 표시 (풀 설명과 배율 공식은 호버 툴팁 & 접이식 패널로 분리)
-	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity)
+	var rules: Dictionary = DataManager.get_skill_slot_rules(rarity, bool(hero.get("is_named", false)))
 	skills_header_label.text = "패시브 · 보유 스킬 [%s등급] (호버: 상세 효과)" % rarity
 
 	var full_skill_lines: PackedStringArray = []
@@ -7232,7 +7232,7 @@ func _refresh_training_facility_ui() -> void:
 		var r: String = DataManager.normalize_rarity(h.get("rarity", "N"))
 		var lv: int = int(h.get("level", 1))
 		var sub_c: String = str(h.get("sub_class", h.get("job_class", "")))
-		var rules: Dictionary = DataManager.get_skill_slot_rules(r)
+		var rules: Dictionary = DataManager.get_skill_slot_rules(r, bool(h.get("is_named", false)))
 		var s2_state: String = "S2가능" if bool(rules["active2"]) else "SR↑해금"
 		_trainee_list.add_item("[%s Lv.%d] %s (%s | %s)" % [r, lv, str(h.get("name", "")), sub_c, s2_state])
 		_trainee_list.set_item_icon(i, AssetManager.get_hero_portrait(h))
@@ -7266,7 +7266,7 @@ func _refresh_training_facility_ui() -> void:
 		_trainee_apt_label.text = "현재 적성치: %s  (레벨업·승급으로 적성치 상승!)" % GlobalData.format_hero_aptitudes_summary(trainee)
 	_trainee_s1_label.text = "🔒 " + _format_skill_line("액티브 1 (고정 · 변경불가)", str(trainee.get("skill_id", "")), str(trainee.get("skill_description", "")))
 
-	var t_rules: Dictionary = DataManager.get_skill_slot_rules(tr_rarity)
+	var t_rules: Dictionary = DataManager.get_skill_slot_rules(tr_rarity, bool(trainee.get("is_named", false)))
 	var active2_unlocked: bool = bool(t_rules.get("active2", false))
 	if active2_unlocked:
 		var m_note: String = str(trainee.get("skill2_mentor", "")).strip_edges()

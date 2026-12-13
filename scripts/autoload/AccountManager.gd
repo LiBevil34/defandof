@@ -43,20 +43,20 @@ const MAX_EXPEDITION_DECK_POOL: int = 12
 const MAX_EXPEDITION_VANGUARD: int = 4
 const MAX_CHRONICLE_ENTRIES: int = 50
 
-# 신규 계정 기본 해금 N/R 핵심 영웅 5종
+# 신규 계정 기본 해금 N 기초 직종 5종 (실제로는 1차 N 12직종 전원 해금)
 const DEFAULT_STARTER_HERO_IDS: Array[String] = [
-	"hero_militia",
-	"hero_herbalist",
-	"hero_shieldbearer",
-	"hero_archer",
-	"hero_scout",
+	"class_방패수호자",
+	"class_검투사",
+	"class_장궁병",
+	"class_원소술사",
+	"class_약초학자",
 ]
 # 신규 계정 기본 1일차 선발대 4명 (반드시 DEFAULT_STARTER_HERO_IDS 부분집합)
 const DEFAULT_VANGUARD_HERO_IDS: Array[String] = [
-	"hero_shieldbearer",
-	"hero_archer",
-	"hero_herbalist",
-	"hero_militia",
+	"class_방패수호자",
+	"class_검투사",
+	"class_장궁병",
+	"class_약초학자",
 ]
 
 # 잠재력 3단계 달성 시 병과별 초기 개방 기질 우선순위 (GlobalData.TEMPERAMENT_DATA POSITIVE ID)
@@ -289,9 +289,13 @@ func _init_new_account_defaults() -> void:
 
 func _ensure_starter_heroes_unlocked() -> bool:
 	var changed: bool = false
-	# 1) obtain_type에 "STARTER"가 포함된 기본 지급 병종 원형/영웅만 초기 해금
-	#    (나머지 36개 세부 직종 N/R 원형 및 네임드 SR/SSR은 로비 소환(가챠)을 통해 해금되어 원정 덱 편성 가능)
+	# 1) 모든 1차 기본 직종(N 12종)은 계정 기본 해금 (2차 R 완제품 24종 및 네임드 SR/SSR은 가챠 해금)
 	if DataManager != null:
+		for n_tpl in DataManager.get_all_class_hero_templates("N"):
+			var cid: String = str(n_tpl.get("id", "")).strip_edges()
+			if not cid.is_empty() and not is_hero_unlocked(cid):
+				owned_heroes[cid] = _make_owned_hero_entry(true, 0, "", 1)
+				changed = true
 		for tpl in DataManager.heroes:
 			var hid: String = str(tpl.get("id", "")).strip_edges()
 			if hid.is_empty() or hid == "hero_test123":
@@ -420,7 +424,7 @@ func _is_valid_hero_template_id(hero_id: String) -> bool:
 	var hid: String = hero_id.strip_edges()
 	if hid.is_empty() or hid == "hero_test123":
 		return false
-	if DataManager == null or DataManager.heroes.is_empty():
+	if DataManager == null or (DataManager.heroes.is_empty() and DataManager.classes.is_empty()):
 		return true
 	return not DataManager.get_hero_template(hid).is_empty()
 
@@ -646,8 +650,8 @@ func get_duplicate_shard_amount(rarity: String) -> int:
 	return int(DUPLICATE_SHARDS_BY_RARITY.get(norm_r, 5))
 
 
-## DataManager.heroes(data/heroes/*.json) 중 obtain_type에 "GACHA"가 포함된 영웅을 N / R / SR / SSR 등급 풀로 분류해 반환합니다.
-## (모딩 시 obtain_type을 생략한 영웅은 DataManager에서 자동으로 ["GACHA"]가 부여되어 즉시 소환 풀에 편입됩니다.)
+## classes.json(1차 N 12종 + 2차 R 24종)과 DataManager.heroes(네임드 SR/SSR) 중
+## obtain_type에 "GACHA"가 포함된 항목을 N / R / SR / SSR 등급 풀로 분류해 반환합니다.
 func get_gacha_pools_by_rarity() -> Dictionary:
 	var pools: Dictionary = {
 		"N": [],
@@ -657,7 +661,7 @@ func get_gacha_pools_by_rarity() -> Dictionary:
 	}
 	if DataManager == null:
 		return pools
-	for tpl in DataManager.heroes:
+	for tpl in DataManager.get_all_hero_and_class_templates():
 		var hid: String = str(tpl.get("id", "")).strip_edges()
 		if hid.is_empty() or hid == "hero_test123":
 			continue
