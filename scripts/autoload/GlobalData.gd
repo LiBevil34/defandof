@@ -2744,7 +2744,7 @@ func create_hero_instance(template: Dictionary) -> Dictionary:
 		"heal_power": heal_val,
 		"speed": int(template.get("speed", 10)),
 		"dmg_bonus": float(template.get("dmg_bonus", 0.0)),
-		"crit_rate": float(template.get("crit_rate", 0.05)),
+		"crit_rate": maxf(0.15, float(template.get("crit_rate", 0.15))),
 		"crit_dmg": float(template.get("crit_dmg", 1.5)),
 		"armor_pen": float(template.get("armor_pen", 0.0)),
 		"final_dmg_mult": float(template.get("final_dmg_mult", 1.0)),

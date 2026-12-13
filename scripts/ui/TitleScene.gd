@@ -1271,10 +1271,15 @@ func _get_sorted_unlocked_hero_templates(rarity_filter: String = "ALL", named_on
 	var list: Array[Dictionary] = []
 	if AccountManager == null or DataManager == null:
 		return list
+	var seen_tpl_ids: Dictionary = {}
 	for hid in AccountManager.get_unlocked_hero_ids():
 		var tpl: Dictionary = DataManager.get_hero_template(hid)
 		if tpl.is_empty():
 			continue
+		var tid: String = str(tpl.get("id", hid))
+		if seen_tpl_ids.has(tid):
+			continue
+		seen_tpl_ids[tid] = true
 		if named_only and not DataManager.is_named_collectible_hero(tpl):
 			continue
 		var r: String = DataManager.normalize_rarity(tpl.get("rarity", "N"))

@@ -1465,7 +1465,7 @@ func _enhance_hero_tab() -> void:
 		mana_panel.add_child(mp_vb)
 
 		var mp_hdr := Label.new()
-		mp_hdr.text = "■ AP(마법) · 마나 · 기본공격 · 5대 적성치"
+		mp_hdr.text = "■ AP(마법) · 마나 · 기본공격유형"
 		mp_hdr.modulate = AssetManager.COL_TEXT_GOLD
 		mp_vb.add_child(mp_hdr)
 
@@ -1487,23 +1487,17 @@ func _enhance_hero_tab() -> void:
 		_add_labeled_control(mp_grid, "최대MP:", hero_max_mana_spin)
 		_add_labeled_control(mp_grid, "MP재생:", hero_mana_regen_spin)
 		mp_vb.add_child(mp_grid)
-
-		var apt_g := GridContainer.new()
-		apt_g.columns = 4
-		apt_g.add_theme_constant_override("h_separation", 8)
-		apt_g.add_theme_constant_override("v_separation", 4)
-		_hero_apt_spins.clear()
-		for ak in DataManager.APTITUDE_KEYS:
-			var asp := _make_spin(0, 100, 1, 30)
-			_hero_apt_spins[ak] = asp
-			_add_labeled_control(apt_g, DataManager.get_aptitude_label(ak) + "적성:", asp)
-		mp_vb.add_child(apt_g)
 		form_vbox.add_child(mana_panel)
 		form_vbox.move_child(mana_panel, base_stat_panel.get_index() + 1)
 
+		# 2-B) 독립된 5대 적성치 카드 (훈련시설 스킬 전수 자격 조건 전용)
+		var hero_apt_card: PanelContainer = _create_aptitudes_card(_hero_apt_spins, "■ 영웅 5대 적성치 (스킬 전수 자격 조건 · 전투 스탯 미반영)")
+		form_vbox.add_child(hero_apt_card)
+		form_vbox.move_child(hero_apt_card, mana_panel.get_index() + 1)
+
 		# 3) 영웅 전투 보정 스탯 5종을 퍼센트(%) 단위 UI로 변환 (JSON 저장 시 소수로 자동 변환)
 		_configure_hero_percent_spin(hero_dmg_bonus_spin, 0.0, 1000.0, 5.0, 0.0, "피해증가 (%)", "추가 피해 증가율 (예: 15% → JSON 0.15)")
-		_configure_hero_percent_spin(hero_crit_rate_spin, 0.0, 100.0, 1.0, 5.0, "치명타율 (%)", "치명타 확률 (예: 20% → JSON 0.20)")
+		_configure_hero_percent_spin(hero_crit_rate_spin, 15.0, 100.0, 1.0, 15.0, "치명타율 (% · 최소15%)", "치명타 확률 (최소 15% 보장 · 치유에는 미적용)")
 		_configure_hero_percent_spin(hero_crit_dmg_spin, 100.0, 1000.0, 5.0, 150.0, "치명피해 (%)", "치명타 피해 배율 (예: 150% → JSON 1.50)")
 		_configure_hero_percent_spin(hero_armor_pen_spin, 0.0, 100.0, 1.0, 0.0, "방어관통 (%)", "적 방어력 관통 비율 (예: 15% → JSON 0.15)")
 		_configure_hero_percent_spin(hero_final_mult_spin, -90.0, 900.0, 5.0, 0.0, "최종피해 보정 (%)", "0% = 기본 100% 피해(1.0배), +10% = 110% 피해(1.1배), -10% = 90% 피해(0.9배)")
@@ -1512,6 +1506,49 @@ func _enhance_hero_tab() -> void:
 		_hero_range_ctrl = _create_9cell_range_editor("■ 영웅 기본 공격 사거리 (상대 3×3 진영 9칸 클릭 토글)", true)
 		form_vbox.add_child(_hero_range_ctrl["panel"] as Control)
 		form_vbox.move_child(_hero_range_ctrl["panel"] as Control, hero_skill_edit.get_index())
+
+
+func _create_aptitudes_card(target_spins: Dictionary, title_txt: String) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", AssetManager.make_panel_style(Color(0.09, 0.10, 0.16, 0.94), Color(0.46, 0.42, 0.72, 0.78), 6, 1, 8))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 5)
+	panel.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = title_txt
+	hdr.modulate = Color(0.84, 0.78, 1.0)
+	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_child(hdr)
+
+	var sub := Label.new()
+	sub.text = "무술(근접/물리) · 비전(마법) · 신앙(치유/신성) · 전술(사격/기동/보조) · 수호(방어/도발)  |  권장: N 46~52 · R 62~68 · SR 72~78 · SSR 82~88"
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub.add_theme_font_size_override("font_size", 11)
+	sub.modulate = Color(0.74, 0.78, 0.90)
+	vb.add_child(sub)
+
+	var tips: Dictionary = {
+		"martial": "근접·물리 계열 액티브 스킬 전수 자격치",
+		"arcane": "마법·원소·어둠 계열 액티브 스킬 전수 자격치",
+		"faith": "치유·신성·보호 계열 액티브 스킬 전수 자격치",
+		"tactics": "사격·기동·기습·보조 계열 액티브 스킬 전수 자격치",
+		"guard": "방어·도발·중갑 계열 액티브 스킬 전수 자격치",
+	}
+	var apt_g := GridContainer.new()
+	apt_g.columns = 4
+	apt_g.add_theme_constant_override("h_separation", 8)
+	apt_g.add_theme_constant_override("v_separation", 4)
+	target_spins.clear()
+	for ak in DataManager.APTITUDE_KEYS:
+		var sp := _make_spin(0, 100, 1, 30)
+		sp.tooltip_text = str(tips.get(ak, ""))
+		target_spins[ak] = sp
+		_add_labeled_control(apt_g, DataManager.get_aptitude_label(ak) + " 적성:", sp)
+	vb.add_child(apt_g)
+	return panel
 
 
 func _configure_hero_percent_spin(sp: SpinBox, min_v: float, max_v: float, step_v: float, def_v: float, label_txt: String, tip: String) -> void:
@@ -2437,17 +2474,9 @@ func _enhance_class_tab() -> void:
 	right_vb.add_child(_class_range_ctrl["panel"] as Control)
 	right_vb.move_child(_class_range_ctrl["panel"] as Control, class_desc_edit.get_index())
 
-	var cls_apt_g := GridContainer.new()
-	cls_apt_g.columns = 4
-	cls_apt_g.add_theme_constant_override("h_separation", 8)
-	cls_apt_g.add_theme_constant_override("v_separation", 4)
-	_class_apt_spins.clear()
-	for ak in DataManager.APTITUDE_KEYS:
-		var csp := _make_spin(0, 100, 1, 30)
-		_class_apt_spins[ak] = csp
-		_add_labeled_control(cls_apt_g, DataManager.get_aptitude_label(ak) + "기본:", csp)
-	right_vb.add_child(cls_apt_g)
-	right_vb.move_child(cls_apt_g, class_desc_edit.get_index())
+	var cls_apt_card: PanelContainer = _create_aptitudes_card(_class_apt_spins, "■ 직군 기본 5대 적성치 (스킬 전수 자격 조건 · 전투 스탯 미반영)")
+	right_vb.add_child(cls_apt_card)
+	right_vb.move_child(cls_apt_card, class_desc_edit.get_index())
 
 	# 직군 편집기 최상단: 커스텀 직군 ID 입력 + 72x72 초상화 카드 + [+ 새 직군] 버튼
 	var cls_id_port: Dictionary = _create_id_and_portrait_card(
@@ -4333,7 +4362,7 @@ func _on_hero_selected(index: int) -> void:
 	hero_speed_spin.value = int(hero.get("speed", 10))
 	hero_heal_spin.value = int(hero.get("heal_power", 0))
 	hero_dmg_bonus_spin.value = roundf(float(hero.get("dmg_bonus", 0.0)) * 100.0)
-	hero_crit_rate_spin.value = roundf(float(hero.get("crit_rate", 0.05)) * 100.0)
+	hero_crit_rate_spin.value = maxf(15.0, roundf(float(hero.get("crit_rate", 0.15)) * 100.0))
 	hero_crit_dmg_spin.value = roundf(float(hero.get("crit_dmg", 1.5)) * 100.0)
 	hero_armor_pen_spin.value = roundf(float(hero.get("armor_pen", 0.0)) * 100.0)
 	hero_final_mult_spin.value = roundf((float(hero.get("final_dmg_mult", 1.0)) - 1.0) * 100.0)
@@ -4425,7 +4454,7 @@ func _clear_hero_form() -> void:
 	hero_speed_spin.value = 12
 	hero_heal_spin.value = 0
 	hero_dmg_bonus_spin.value = 0.0
-	hero_crit_rate_spin.value = 5.0
+	hero_crit_rate_spin.value = 15.0
 	hero_crit_dmg_spin.value = 150.0
 	hero_armor_pen_spin.value = 0.0
 	hero_final_mult_spin.value = 0.0
@@ -4517,7 +4546,7 @@ func _on_hero_save_pressed() -> void:
 		"heal_power": int(hero_heal_spin.value),
 		"speed": int(hero_speed_spin.value),
 		"dmg_bonus": hero_dmg_bonus_spin.value / 100.0,
-		"crit_rate": clampf(hero_crit_rate_spin.value / 100.0, 0.0, 1.0),
+		"crit_rate": clampf(hero_crit_rate_spin.value / 100.0, 0.15, 1.0),
 		"crit_dmg": maxf(1.0, hero_crit_dmg_spin.value / 100.0),
 		"armor_pen": clampf(hero_armor_pen_spin.value / 100.0, 0.0, 1.0),
 		"final_dmg_mult": maxf(0.1, 1.0 + hero_final_mult_spin.value / 100.0),

@@ -243,12 +243,12 @@ func _compute_skill_damage_internal(
 	return res
 
 
-## 힐 스킬 및 기본 치유 계산: heal_power + AP(마법) 보정 + rank_bonuses["heal_pct"] + 결정론적 치명 치유(1.5배)
+## 힐 스킬 및 기본 치유 계산: heal_power + AP(마법) 보정 + rank_bonuses["heal_pct"] (치유에는 치명타 미적용 예외 처리)
 func calculate_heal_detailed(
 	healer: Dictionary,
 	target: Dictionary,
 	skill_mult: float = 1.0,
-	mutate_crit_gauge: bool = true
+	_mutate_crit_gauge: bool = true
 ) -> Dictionary:
 	if healer.is_empty():
 		return {"heal": 1, "is_crit": false, "crit_multiplier": 1.0, "emergency_bonus": false}
@@ -271,23 +271,11 @@ func calculate_heal_detailed(
 	if emergency_bonus:
 		raw_heal *= 1.40
 
-	var crit_rate: float = clampf(StatusEffectManager.get_effective_stat(healer, "crit_rate"), 0.0, 1.0)
-	var is_crit: bool = false
-	if crit_rate >= 1.0:
-		is_crit = true
-	elif crit_rate > 0.0 and healer.has("crit_gauge"):
-		var gauge: float = float(healer["crit_gauge"]) + crit_rate
-		if gauge >= 1.0:
-			is_crit = true
-			gauge -= 1.0
-		if mutate_crit_gauge:
-			healer["crit_gauge"] = gauge
-
-	var crit_mult: float = 1.5 if is_crit else 1.0
-	var final_heal: int = maxi(1, roundi(raw_heal * crit_mult))
+	# 힐(치유)에는 치명타 미적용
+	var final_heal: int = maxi(1, roundi(raw_heal))
 	return {
 		"heal": final_heal,
-		"is_crit": is_crit,
-		"crit_multiplier": crit_mult,
+		"is_crit": false,
+		"crit_multiplier": 1.0,
 		"emergency_bonus": emergency_bonus,
 	}

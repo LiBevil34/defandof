@@ -2,11 +2,11 @@
     "ad":  26,
     "ap":  9,
     "aptitudes":  {
-                      "arcane":  42,
-                      "faith":  28,
-                      "guard":  40,
-                      "martial":  74,
-                      "tactics":  84
+                      "arcane":  34,
+                      "martial":  62,
+                      "guard":  30,
+                      "tactics":  78,
+                      "faith":  22
                   },
     "armor_pen":  0.25,
     "atk":  26,

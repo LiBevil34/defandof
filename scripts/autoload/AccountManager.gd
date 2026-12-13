@@ -199,10 +199,12 @@ func apply_account_payload(data: Dictionary) -> void:
 	if typeof(raw_owned) == TYPE_DICTIONARY:
 		var owned_dict: Dictionary = raw_owned
 		for raw_id in owned_dict:
-			var hid: String = str(raw_id).strip_edges()
-			if hid.is_empty():
+			var raw_hid: String = str(raw_id).strip_edges()
+			if raw_hid.is_empty():
 				continue
-			owned_heroes[hid] = _normalize_owned_hero_entry(hid, owned_dict[raw_id])
+			var hid: String = _canonicalize_hero_id(raw_hid)
+			var norm_entry: Dictionary = _normalize_owned_hero_entry(hid, owned_dict[raw_id])
+			_merge_owned_hero_entry(hid, norm_entry)
 
 	_ensure_starter_heroes_unlocked()
 
@@ -210,7 +212,7 @@ func apply_account_payload(data: Dictionary) -> void:
 	var raw_deck: Variant = data.get("expedition_deck_pool", [])
 	if typeof(raw_deck) == TYPE_ARRAY:
 		for item in raw_deck:
-			var hid: String = str(item).strip_edges()
+			var hid: String = _canonicalize_hero_id(str(item))
 			if hid.is_empty() or expedition_deck_pool.has(hid):
 				continue
 			if is_hero_unlocked(hid) and _is_valid_hero_template_id(hid):
@@ -222,7 +224,7 @@ func apply_account_payload(data: Dictionary) -> void:
 	var raw_vanguard: Variant = data.get("expedition_vanguard", [])
 	if typeof(raw_vanguard) == TYPE_ARRAY:
 		for item in raw_vanguard:
-			var hid: String = str(item).strip_edges()
+			var hid: String = _canonicalize_hero_id(str(item))
 			if hid.is_empty() or expedition_vanguard.has(hid):
 				continue
 			if expedition_deck_pool.has(hid) and is_hero_unlocked(hid):
@@ -420,6 +422,28 @@ func _normalize_owned_hero_entry(hero_id: String, raw: Variant) -> Dictionary:
 	return _make_owned_hero_entry(is_unlocked, pot, trait_id, copies)
 
 
+func _canonicalize_hero_id(hero_id: String) -> String:
+	var hid: String = hero_id.strip_edges()
+	if hid.is_empty():
+		return ""
+	if DataManager != null and DataManager.LEGACY_GENERIC_HERO_TO_CLASS.has(hid):
+		return DataManager.get_class_hero_id(str(DataManager.LEGACY_GENERIC_HERO_TO_CLASS[hid]))
+	return hid
+
+
+func _merge_owned_hero_entry(target_id: String, incoming: Dictionary) -> void:
+	if not owned_heroes.has(target_id):
+		owned_heroes[target_id] = incoming
+		return
+	var cur: Dictionary = owned_heroes[target_id] as Dictionary
+	cur["unlocked"] = bool(cur.get("unlocked", false)) or bool(incoming.get("unlocked", false))
+	cur["potential"] = maxi(int(cur.get("potential", 0)), int(incoming.get("potential", 0)))
+	cur["obtain_count"] = maxi(int(cur.get("obtain_count", 0)), int(incoming.get("obtain_count", 0)))
+	if str(cur.get("bonus_trait_id", "")).is_empty():
+		cur["bonus_trait_id"] = str(incoming.get("bonus_trait_id", ""))
+	owned_heroes[target_id] = cur
+
+
 func _is_valid_hero_template_id(hero_id: String) -> bool:
 	var hid: String = hero_id.strip_edges()
 	if hid.is_empty() or hid == "hero_test123":
@@ -503,10 +527,14 @@ func get_owned_hero_data(hero_id: String) -> Dictionary:
 
 func get_unlocked_hero_ids() -> Array[String]:
 	var out: Array[String] = []
+	var seen: Dictionary = {}
 	for raw_id in owned_heroes:
 		var hid: String = str(raw_id)
 		if is_hero_unlocked(hid):
-			out.append(hid)
+			var canon: String = _canonicalize_hero_id(hid)
+			if not canon.is_empty() and not seen.has(canon):
+				seen[canon] = true
+				out.append(canon)
 	out.sort()
 	return out
 

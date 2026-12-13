@@ -60,11 +60,11 @@
 	"classes": [
 		{
 			"aptitudes": {
-				"arcane": 18,
-				"faith": 30,
-				"guard": 76,
-				"martial": 50,
-				"tactics": 32
+				"arcane": 12,
+				"martial": 34,
+				"guard": 52,
+				"tactics": 24,
+				"faith": 24
 			},
 			"base_mana_regen": 11,
 			"base_max_mana": 80,
@@ -99,11 +99,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 30,
-				"faith": 64,
-				"guard": 74,
-				"martial": 55,
-				"tactics": 36
+				"arcane": 22,
+				"martial": 46,
+				"guard": 64,
+				"tactics": 28,
+				"faith": 56
 			},
 			"base_mana_regen": 14,
 			"base_max_mana": 95,
@@ -134,11 +134,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 18,
-				"faith": 30,
-				"guard": 76,
-				"martial": 50,
-				"tactics": 32
+				"arcane": 42,
+				"martial": 48,
+				"guard": 66,
+				"tactics": 28,
+				"faith": 22
 			},
 			"base_mana_regen": 11,
 			"base_max_mana": 80,
@@ -169,11 +169,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 18,
-				"faith": 30,
-				"guard": 76,
-				"martial": 50,
-				"tactics": 32
+				"arcane": 14,
+				"martial": 54,
+				"guard": 68,
+				"tactics": 38,
+				"faith": 22
 			},
 			"base_mana_regen": 11,
 			"base_max_mana": 80,
@@ -204,11 +204,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 26,
-				"faith": 20,
-				"guard": 48,
-				"martial": 76,
-				"tactics": 42
+				"arcane": 18,
+				"martial": 52,
+				"guard": 36,
+				"tactics": 34,
+				"faith": 16
 			},
 			"base_mana_regen": 12,
 			"base_max_mana": 75,
@@ -243,11 +243,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 26,
-				"faith": 20,
-				"guard": 48,
-				"martial": 76,
-				"tactics": 42
+				"arcane": 16,
+				"martial": 68,
+				"guard": 42,
+				"tactics": 40,
+				"faith": 14
 			},
 			"base_mana_regen": 12,
 			"base_max_mana": 75,
@@ -278,11 +278,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 64,
-				"faith": 24,
-				"guard": 42,
-				"martial": 68,
-				"tactics": 44
+				"arcane": 56,
+				"martial": 62,
+				"guard": 38,
+				"tactics": 38,
+				"faith": 20
 			},
 			"base_mana_regen": 15,
 			"base_max_mana": 95,
@@ -313,11 +313,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 42,
-				"faith": 30,
-				"guard": 54,
-				"martial": 74,
-				"tactics": 40
+				"arcane": 28,
+				"martial": 64,
+				"guard": 50,
+				"tactics": 38,
+				"faith": 24
 			},
 			"base_mana_regen": 12,
 			"base_max_mana": 75,
@@ -348,11 +348,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 38,
-				"faith": 22,
-				"guard": 50,
-				"martial": 70,
-				"tactics": 60
+				"arcane": 26,
+				"martial": 66,
+				"guard": 44,
+				"tactics": 52,
+				"faith": 20
 			},
 			"base_mana_regen": 13,
 			"base_max_mana": 80,
@@ -383,11 +383,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 24,
-				"faith": 22,
-				"guard": 46,
-				"martial": 66,
-				"tactics": 64
+				"arcane": 16,
+				"martial": 50,
+				"guard": 32,
+				"tactics": 40,
+				"faith": 18
 			},
 			"base_mana_regen": 13,
 			"base_max_mana": 80,
@@ -422,11 +422,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 34,
-				"faith": 22,
-				"guard": 52,
-				"martial": 58,
-				"tactics": 70
+				"arcane": 22,
+				"martial": 56,
+				"guard": 48,
+				"tactics": 62,
+				"faith": 18
 			},
 			"base_mana_regen": 13,
 			"base_max_mana": 80,
@@ -457,11 +457,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 24,
-				"faith": 22,
-				"guard": 46,
-				"martial": 66,
-				"tactics": 64
+				"arcane": 20,
+				"martial": 60,
+				"guard": 36,
+				"tactics": 60,
+				"faith": 24
 			},
 			"base_mana_regen": 13,
 			"base_max_mana": 80,
@@ -492,11 +492,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 34,
-				"faith": 20,
-				"guard": 32,
-				"martial": 62,
-				"tactics": 74
+				"arcane": 14,
+				"martial": 38,
+				"guard": 20,
+				"tactics": 52,
+				"faith": 14
 			},
 			"base_mana_regen": 14,
 			"base_max_mana": 85,
@@ -531,11 +531,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 34,
-				"faith": 20,
-				"guard": 32,
-				"martial": 62,
-				"tactics": 74
+				"arcane": 32,
+				"martial": 56,
+				"guard": 22,
+				"tactics": 68,
+				"faith": 16
 			},
 			"base_mana_regen": 14,
 			"base_max_mana": 85,
@@ -566,11 +566,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 34,
-				"faith": 20,
-				"guard": 32,
-				"martial": 62,
-				"tactics": 74
+				"arcane": 14,
+				"martial": 48,
+				"guard": 26,
+				"tactics": 46,
+				"faith": 14
 			},
 			"base_mana_regen": 14,
 			"base_max_mana": 85,
@@ -605,11 +605,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 34,
-				"faith": 20,
-				"guard": 32,
-				"martial": 62,
-				"tactics": 74
+				"arcane": 18,
+				"martial": 54,
+				"guard": 26,
+				"tactics": 66,
+				"faith": 18
 			},
 			"base_mana_regen": 14,
 			"base_max_mana": 85,
@@ -640,11 +640,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 34,
-				"faith": 20,
-				"guard": 32,
-				"martial": 62,
-				"tactics": 74
+				"arcane": 28,
+				"martial": 60,
+				"guard": 22,
+				"tactics": 64,
+				"faith": 16
 			},
 			"base_mana_regen": 14,
 			"base_max_mana": 85,
@@ -675,11 +675,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 52,
-				"faith": 66,
-				"guard": 32,
-				"martial": 24,
-				"tactics": 74
+				"arcane": 34,
+				"martial": 18,
+				"guard": 20,
+				"tactics": 48,
+				"faith": 38
 			},
 			"base_mana_regen": 18,
 			"base_max_mana": 100,
@@ -715,11 +715,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 68,
-				"faith": 42,
-				"guard": 28,
-				"martial": 28,
-				"tactics": 74
+				"arcane": 56,
+				"martial": 20,
+				"guard": 24,
+				"tactics": 64,
+				"faith": 36
 			},
 			"base_mana_regen": 18,
 			"base_max_mana": 100,
@@ -750,11 +750,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 58,
-				"faith": 54,
-				"guard": 34,
-				"martial": 30,
-				"tactics": 76
+				"arcane": 18,
+				"martial": 42,
+				"guard": 22,
+				"tactics": 50,
+				"faith": 16
 			},
 			"base_mana_regen": 18,
 			"base_max_mana": 100,
@@ -790,11 +790,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 72,
-				"faith": 46,
-				"guard": 28,
-				"martial": 24,
-				"tactics": 70
+				"arcane": 62,
+				"martial": 20,
+				"guard": 22,
+				"tactics": 58,
+				"faith": 28
 			},
 			"base_mana_regen": 18,
 			"base_max_mana": 100,
@@ -825,11 +825,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 64,
-				"faith": 56,
+				"arcane": 46,
+				"martial": 20,
 				"guard": 34,
-				"martial": 26,
-				"tactics": 72
+				"tactics": 60,
+				"faith": 52
 			},
 			"base_mana_regen": 18,
 			"base_max_mana": 100,
@@ -860,11 +860,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 58,
-				"faith": 54,
-				"guard": 34,
-				"martial": 30,
-				"tactics": 76
+				"arcane": 40,
+				"martial": 48,
+				"guard": 32,
+				"tactics": 66,
+				"faith": 18
 			},
 			"base_mana_regen": 18,
 			"base_max_mana": 100,
@@ -895,11 +895,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 28,
-				"faith": 18,
-				"guard": 24,
-				"martial": 72,
-				"tactics": 58
+				"arcane": 14,
+				"martial": 48,
+				"guard": 16,
+				"tactics": 44,
+				"faith": 14
 			},
 			"base_mana_regen": 13,
 			"base_max_mana": 80,
@@ -933,11 +933,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 28,
-				"faith": 18,
-				"guard": 24,
-				"martial": 72,
-				"tactics": 58
+				"arcane": 18,
+				"martial": 64,
+				"guard": 22,
+				"tactics": 58,
+				"faith": 16
 			},
 			"base_mana_regen": 13,
 			"base_max_mana": 80,
@@ -968,11 +968,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 48,
-				"faith": 18,
-				"guard": 28,
+				"arcane": 26,
 				"martial": 66,
-				"tactics": 56
+				"guard": 26,
+				"tactics": 56,
+				"faith": 16
 			},
 			"base_mana_regen": 13,
 			"base_max_mana": 80,
@@ -1003,11 +1003,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 82,
-				"faith": 32,
-				"guard": 20,
-				"martial": 18,
-				"tactics": 52
+				"arcane": 52,
+				"martial": 14,
+				"guard": 14,
+				"tactics": 34,
+				"faith": 24
 			},
 			"base_mana_regen": 22,
 			"base_max_mana": 120,
@@ -1043,11 +1043,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 82,
-				"faith": 32,
-				"guard": 20,
-				"martial": 18,
-				"tactics": 52
+				"arcane": 52,
+				"martial": 14,
+				"guard": 18,
+				"tactics": 34,
+				"faith": 22
 			},
 			"base_mana_regen": 22,
 			"base_max_mana": 120,
@@ -1083,11 +1083,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 82,
-				"faith": 32,
-				"guard": 20,
+				"arcane": 66,
 				"martial": 18,
-				"tactics": 52
+				"guard": 22,
+				"tactics": 54,
+				"faith": 28
 			},
 			"base_mana_regen": 22,
 			"base_max_mana": 120,
@@ -1122,11 +1122,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 82,
-				"faith": 32,
-				"guard": 20,
+				"arcane": 66,
 				"martial": 18,
-				"tactics": 52
+				"guard": 24,
+				"tactics": 48,
+				"faith": 38
 			},
 			"base_mana_regen": 22,
 			"base_max_mana": 120,
@@ -1157,11 +1157,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 82,
-				"faith": 32,
-				"guard": 20,
-				"martial": 18,
-				"tactics": 52
+				"arcane": 68,
+				"martial": 20,
+				"guard": 22,
+				"tactics": 48,
+				"faith": 26
 			},
 			"base_mana_regen": 22,
 			"base_max_mana": 120,
@@ -1192,11 +1192,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 82,
-				"faith": 32,
+				"arcane": 66,
+				"martial": 16,
 				"guard": 20,
-				"martial": 18,
-				"tactics": 52
+				"tactics": 50,
+				"faith": 42
 			},
 			"base_mana_regen": 22,
 			"base_max_mana": 120,
@@ -1227,11 +1227,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 50,
-				"faith": 82,
-				"guard": 30,
-				"martial": 20,
-				"tactics": 46
+				"arcane": 40,
+				"martial": 18,
+				"guard": 36,
+				"tactics": 40,
+				"faith": 68
 			},
 			"base_mana_regen": 20,
 			"base_max_mana": 115,
@@ -1262,11 +1262,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 50,
-				"faith": 74,
-				"guard": 44,
-				"martial": 52,
-				"tactics": 48
+				"arcane": 24,
+				"martial": 34,
+				"guard": 32,
+				"tactics": 28,
+				"faith": 48
 			},
 			"base_mana_regen": 20,
 			"base_max_mana": 115,
@@ -1300,11 +1300,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 50,
-				"faith": 82,
-				"guard": 30,
-				"martial": 20,
-				"tactics": 46
+				"arcane": 26,
+				"martial": 14,
+				"guard": 22,
+				"tactics": 32,
+				"faith": 50
 			},
 			"base_mana_regen": 20,
 			"base_max_mana": 115,
@@ -1338,11 +1338,11 @@
 		},
 		{
 			"aptitudes": {
-				"arcane": 64,
-				"faith": 78,
-				"guard": 30,
-				"martial": 20,
-				"tactics": 54
+				"arcane": 52,
+				"martial": 18,
+				"guard": 28,
+				"tactics": 48,
+				"faith": 64
 			},
 			"base_mana_regen": 20,
 			"base_max_mana": 115,

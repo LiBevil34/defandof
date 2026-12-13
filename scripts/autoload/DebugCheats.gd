@@ -150,6 +150,7 @@ func _build_cheat_ui() -> void:
 		["던전 전체 안개 해제 토글", "reveal_map"],
 		["현재 던전 맵 강제 재생성", "regen_map"],
 		["현재 던전 형태 및 시야/매복 디버그 확인", "dungeon_info"],
+		["⚠ 전체 세이브·계정 초기화", "reset_all_saves_prompt"],
 		["도움말 (help)", "help"],
 	]
 	for entry in quick_defs:
@@ -157,6 +158,8 @@ func _build_cheat_ui() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(0, 36)
 		b.text = str(entry[0])
+		if str(entry[1]) == "reset_all_saves_prompt":
+			b.modulate = Color(1.0, 0.52, 0.48)
 		b.pressed.connect(_run_quick_cmd.bind(str(entry[1])))
 		grid.add_child(b)
 
@@ -472,11 +475,59 @@ func execute_cheat_command(raw_text: String) -> String:
 			else:
 				AccountManager.reset_account_data(true)
 				result = "계정 영구 데이터(user://account_data.json)를 신규 기본값으로 초기화했습니다."
+		"reset_all_saves_prompt":
+			_show_reset_all_saves_confirm()
+			result = "전체 세이브·계정 초기화 확인 창을 열었습니다."
+		"reset_all_saves":
+			result = _execute_reset_all_saves()
 		_:
 			result = "알 수 없는 치트코드 '%s' (`help` 입력으로 확인)" % cmd
 
 	_append_log(result)
 	return result
+
+
+var _reset_confirm_dialog: ConfirmationDialog = null
+
+
+func _show_reset_all_saves_confirm() -> void:
+	if _reset_confirm_dialog == null or not is_instance_valid(_reset_confirm_dialog):
+		_reset_confirm_dialog = ConfirmationDialog.new()
+		_reset_confirm_dialog.title = "전체 세이브 · 계정 데이터 초기화"
+		_reset_confirm_dialog.dialog_text = "모든 시나리오 세이브(1~3슬롯·자동저장), 로그라이크 진행 런,\n계정 영구 데이터(가챠·도감·원정 덱)를 완전히 삭제하고 초기화합니다.\n계속하시겠습니까?"
+		_reset_confirm_dialog.ok_button_text = "완전 초기화 실행"
+		_reset_confirm_dialog.cancel_button_text = "취소"
+		_reset_confirm_dialog.confirmed.connect(func() -> void:
+			var msg: String = _execute_reset_all_saves()
+			_append_log(msg)
+		)
+		_layer.add_child(_reset_confirm_dialog)
+	_reset_confirm_dialog.popup_centered()
+
+
+func _execute_reset_all_saves() -> String:
+	var deleted_cnt: int = 0
+	var paths: Array[String] = [
+		"user://save_slot_1.json",
+		"user://save_slot_2.json",
+		"user://save_slot_3.json",
+		"user://save_autosave.json",
+		"user://roguelike_run.json",
+		"user://save.json",
+		"user://save_game.json",
+		"user://scenario_save.json",
+	]
+	for p in paths:
+		if FileAccess.file_exists(p):
+			var err: Error = DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+			if err == OK:
+				deleted_cnt += 1
+	if AccountManager != null:
+		AccountManager.reset_account_data(true)
+	if SaveManager != null:
+		SaveManager.save_slots_updated.emit()
+		SaveManager.roguelike_run_updated.emit()
+	return "⚠ 전체 세이브 초기화 완료! (삭제된 세이브 파일 %d개 + 계정 영구 데이터 초기화)" % deleted_cnt
 
 
 func _find_dungeon_map_scene() -> Node:
