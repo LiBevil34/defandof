@@ -5065,9 +5065,16 @@ func _on_dungeon_use_item_pressed(item_id: String) -> void:
 	elif itype == "RECOVER_FATIGUE":
 		if not GlobalData.consume_item(item_id, 1):
 			return
-		for h in GlobalData.get_active_party_heroes():
-			GlobalData.recover_hero_fatigue(int(h.get("uid", -1)), int(round(pwr)))
-		bag_status_label.text = "[%s] 사용! 파티 전원 피로도 -%d 감소." % [str(it.get("name", "")), int(round(pwr))]
+		var fres: Dictionary = GlobalData.apply_fatigue_potion_to_party(int(round(pwr)))
+		var max_st: int = int(fres.get("max_streak", 1))
+		var warn_s: String = ""
+		if max_st == 2:
+			warn_s = " ⚠ 연속 사용(2회): 회복 효율 75%로 감소!"
+		elif max_st >= 3:
+			var t_arr: PackedStringArray = fres.get("trauma_names", PackedStringArray())
+			var t_s: String = (" · 후유증 발생: " + ", ".join(t_arr)) if not t_arr.is_empty() else ""
+			warn_s = " ⚠ 과용 반동(%d회 연속): 효율 50%% · HP -10%% 반동%s!" % [max_st, t_s]
+		bag_status_label.text = "[%s] 사용! 파티 피로도 평균 -%d 감소.%s" % [str(it.get("name", "")), int(fres.get("avg_reduced", 0)), warn_s]
 	elif itype == "PLACE_SAFE_ZONE":
 		if _mode != ExploreMode.FIELD_GRID:
 			bag_status_label.text = "외곽 미궁 필드에서만 휴대용 결계석을 설치할 수 있습니다."

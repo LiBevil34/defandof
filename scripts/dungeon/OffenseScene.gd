@@ -719,7 +719,9 @@ func _apply_environment_gimmick_effects(apply_to_allies: bool = true) -> String:
 	var gname: String = str(_active_env_gimmick.get("name", gid))
 	if gid.is_empty() or gid == "NONE":
 		return ""
-	var allies: Array[Dictionary] = _get_living_units(Team.ALLY) if apply_to_allies else []
+	var allies: Array[Dictionary] = []
+	if apply_to_allies:
+		allies = _get_living_units(Team.ALLY)
 	var enemies: Array[Dictionary] = _get_living_units(Team.ENEMY)
 	match gid:
 		"FRONTIER_WINDS":
@@ -5328,9 +5330,16 @@ func _on_prep_use_item_pressed(item_id: String) -> void:
 	elif itype == "RECOVER_FATIGUE":
 		if not GlobalData.consume_item(item_id, 1):
 			return
-		for h in GlobalData.get_active_party_heroes():
-			GlobalData.recover_hero_fatigue(int(h.get("uid", -1)), int(round(pwr)))
-		post_prep_status_label.text = "[%s] 사용! 파티 전원 피로도 -%d 감소." % [str(it.get("name", "")), int(round(pwr))]
+		var fres: Dictionary = GlobalData.apply_fatigue_potion_to_party(int(round(pwr)))
+		var max_st: int = int(fres.get("max_streak", 1))
+		var warn_s: String = ""
+		if max_st == 2:
+			warn_s = " ⚠ 연속 사용(2회): 회복 효율 75%!"
+		elif max_st >= 3:
+			var t_arr: PackedStringArray = fres.get("trauma_names", PackedStringArray())
+			var t_s: String = (" · 후유증: " + ", ".join(t_arr)) if not t_arr.is_empty() else ""
+			warn_s = " ⚠ 과용 반동(%d회 연속): 효율 50%% · HP -10%% 반동%s!" % [max_st, t_s]
+		post_prep_status_label.text = "[%s] 사용! 파티 피로도 평균 -%d 감소.%s" % [str(it.get("name", "")), int(fres.get("avg_reduced", 0)), warn_s]
 	if _prep_mode == "INTERMISSION":
 		_sync_global_hp_to_ally_units()
 	post_prep_status_label.modulate = Color(0.55, 0.95, 0.65)
@@ -5522,7 +5531,9 @@ func _finalize_multi_wave_tactical_retreat(from_mid_wave: bool) -> void:
 		delta_payload["fine_food"] = ret_f
 	if not delta_payload.is_empty():
 		GlobalData.apply_deltas(delta_payload)
-	var exp_reports: Array[Dictionary] = GlobalData.grant_party_exp(surviving_uids, ret_e_raw) if ret_e_raw > 0 else []
+	var exp_reports: Array[Dictionary] = []
+	if ret_e_raw > 0:
+		exp_reports = GlobalData.grant_party_exp(surviving_uids, ret_e_raw)
 	var ret_exp_gained: int = roundi(float(ret_e_raw) * GlobalData.get_mode_exp_mult()) if ret_e_raw > 0 else 0
 	var retreat_reward: Dictionary = {
 		"gold": ret_g,

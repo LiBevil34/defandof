@@ -681,7 +681,8 @@ func reload_all_data() -> void:
 	load_researches()
 	load_items()
 	heroes = _load_json_folder_with_fallback(SUBDIR_HEROES, _normalize_hero)
-	_ensure_class_archetype_heroes()
+	# 일반 36직군(N/R)은 classes.json에서 build_class_archetype_template()로 직접 생성하므로
+	# DataManager.heroes에는 네임드 영웅만 유지 (중복 hero_arch_* 생성 제거)
 	events = _load_json_folder_with_fallback(SUBDIR_EVENTS, _normalize_event)
 	stories = _load_json_folder_with_fallback(SUBDIR_STORIES, _normalize_story)
 	story_map.clear()
@@ -2687,6 +2688,22 @@ func get_all_hero_and_class_templates() -> Array[Dictionary]:
 	return out
 
 
+func resolve_legacy_archetype_to_class(hero_id: String) -> String:
+	var key: String = hero_id.strip_edges()
+	if key.is_empty():
+		return ""
+	if key.begins_with(CLASS_HERO_ID_PREFIX):
+		return key.trim_prefix(CLASS_HERO_ID_PREFIX)
+	if LEGACY_GENERIC_HERO_TO_CLASS.has(key):
+		return str(LEGACY_GENERIC_HERO_TO_CLASS[key])
+	if key.begins_with("hero_arch_"):
+		var slug: String = key.trim_prefix("hero_arch_n_").trim_prefix("hero_arch_r_")
+		for sub_name in SUB_CLASS_ARCHETYPE_SLUGS:
+			if str(SUB_CLASS_ARCHETYPE_SLUGS[sub_name]) == slug:
+				return str(sub_name)
+	return ""
+
+
 func get_hero_template(hero_id: String) -> Dictionary:
 	var clean_id: String = hero_id.strip_edges()
 	if clean_id.is_empty():
@@ -2694,7 +2711,10 @@ func get_hero_template(hero_id: String) -> Dictionary:
 	for h in heroes:
 		if str(h.get("id", "")) == clean_id:
 			return h
-	if clean_id.begins_with(CLASS_HERO_ID_PREFIX) or class_map.has(clean_id) or LEGACY_GENERIC_HERO_TO_CLASS.has(clean_id):
+	var mapped_cls: String = resolve_legacy_archetype_to_class(clean_id)
+	if not mapped_cls.is_empty():
+		return build_class_archetype_template(mapped_cls)
+	if class_map.has(clean_id):
 		return build_class_archetype_template(clean_id)
 	return {}
 

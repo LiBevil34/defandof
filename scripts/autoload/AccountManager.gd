@@ -426,8 +426,10 @@ func _canonicalize_hero_id(hero_id: String) -> String:
 	var hid: String = hero_id.strip_edges()
 	if hid.is_empty():
 		return ""
-	if DataManager != null and DataManager.LEGACY_GENERIC_HERO_TO_CLASS.has(hid):
-		return DataManager.get_class_hero_id(str(DataManager.LEGACY_GENERIC_HERO_TO_CLASS[hid]))
+	if DataManager != null:
+		var mapped_cls: String = DataManager.resolve_legacy_archetype_to_class(hid)
+		if not mapped_cls.is_empty():
+			return DataManager.get_class_hero_id(mapped_cls)
 	return hid
 
 

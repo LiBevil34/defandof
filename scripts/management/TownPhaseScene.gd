@@ -1213,6 +1213,8 @@ func _refresh_hero_roster_tab() -> void:
 			state_str += " [탈진]"
 		elif GlobalData.is_hero_tired(hero):
 			state_str += " [지침]"
+		if GlobalData.is_hero_resting_today(hero):
+			state_str += " [휴식중]"
 
 		var rarity: String = DataManager.normalize_rarity(hero.get("rarity", "N"))
 		var race_name: String = GlobalData.get_hero_race_name(hero)
@@ -2088,15 +2090,13 @@ func _on_hero_heal_pressed() -> void:
 	var gained: int = GlobalData.heal_hero(_selected_hero_uid)
 	GlobalData.set_hero_critically_injured(_selected_hero_uid, false)
 	var reduced: int = GlobalData.recover_hero_fatigue(_selected_hero_uid, HERO_REST_FATIGUE_RECOVERY)
+	GlobalData.set_hero_resting_today(_selected_hero_uid, true)
 	var injury_note: String = " [중상 완치!]" if was_crit_injured else ""
-	hero_action_status_label.text = "%s 휴식/치료 완료!%s 체력 +%d, 피로도 -%d (HP %d/%d, 피로 %d)" % [
+	hero_action_status_label.text = "%s 휴식/치료 완료!%s 체력 +%d, 피로도 -%d (오늘 숙소 휴식 · 내일 출정 가능)" % [
 		hero["name"],
 		injury_note,
 		gained,
 		reduced,
-		int(hero["hp"]),
-		eff_max_hp,
-		int(hero.get("fatigue", 0)),
 	]
 	hero_action_status_label.modulate = Color(0.55, 0.95, 0.65)
 
@@ -2331,8 +2331,9 @@ func _on_batch_heal_pressed() -> void:
 		GlobalData.heal_hero(uid)
 		GlobalData.set_hero_critically_injured(uid, false)
 		GlobalData.recover_hero_fatigue(uid, HERO_REST_FATIGUE_RECOVERY)
+		GlobalData.set_hero_resting_today(uid, true)
 	var crit_note: String = " (중상 %d명 완치 포함)" % int(bh["crit_count"]) if int(bh["crit_count"]) > 0 else ""
-	hero_action_status_label.text = "★ 부상 영웅 %d명 일괄 치료 완료!%s 체력 100%% 회복 및 피로도 -%d" % [
+	hero_action_status_label.text = "★ 부상 영웅 %d명 일괄 치료 완료!%s 체력 100%% · 피로 -%d (대상 영웅 오늘 휴식 · 내일 출정 가능)" % [
 		uids.size(), crit_note, HERO_REST_FATIGUE_RECOVERY
 	]
 	hero_action_status_label.modulate = Color(0.55, 0.95, 0.65)
@@ -2344,7 +2345,8 @@ func _on_party_rest_pressed() -> void:
 		hero_action_status_label.modulate = Color(1.0, 0.5, 0.45)
 		return
 	GlobalData.recover_all_roster_fatigue(PARTY_REST_FATIGUE_RECOVERY)
-	hero_action_status_label.text = "숙소 전체 휴식 완료! 모든 영웅의 피로도가 %d 감소했습니다." % PARTY_REST_FATIGUE_RECOVERY
+	GlobalData.set_all_roster_resting_today(true)
+	hero_action_status_label.text = "숙소 전체 휴식 완료! 전원 피로 -%d (오늘 하루 휴식 · 내일 출정 가능, 당일 출정은 피로 회복 물약 이용)" % PARTY_REST_FATIGUE_RECOVERY
 	hero_action_status_label.modulate = Color(0.55, 0.95, 0.65)
 
 
@@ -3121,6 +3123,7 @@ func _attach_preview_temperaments(tpl: Dictionary, exclude_names: Array[String] 
 	out["name"] = str(preview.get("name", out.get("name", "영웅")))
 	out["given_name"] = str(preview.get("given_name", ""))
 	out["race"] = str(preview.get("race", "human"))
+	var tpl_rarity: String = DataManager.normalize_rarity(out.get("rarity", "N"))
 	out["deploy_cost"] = int(preview.get("deploy_cost", DataManager.get_default_deploy_cost(tpl_rarity)))
 	out["origin_rarity"] = str(preview.get("origin_rarity", tpl_rarity))
 	out["is_procedural_mercenary"] = bool(preview.get("is_procedural_mercenary", out.get("is_procedural_mercenary", false)))
@@ -6656,7 +6659,7 @@ func _refresh_party_formation_ui() -> void:
 				if can_go:
 					deployable_count += 1
 				var f_val: int = int(hero.get("fatigue", 0))
-				var f_tag: String = "중상" if GlobalData.is_hero_critically_injured(hero) else ("탈진" if GlobalData.is_hero_exhausted(hero) else ("사망" if int(hero.get("hp", 0)) <= 0 else "피로%d%%" % f_val))
+				var f_tag: String = "휴식중" if GlobalData.is_hero_resting_today(hero) else ("중상" if GlobalData.is_hero_critically_injured(hero) else ("탈진" if GlobalData.is_hero_exhausted(hero) else ("사망" if int(hero.get("hp", 0)) <= 0 else "피로%d%%" % f_val)))
 				var is_sel_slot: bool = (int(hero.get("uid", -1)) == _selected_hero_uid)
 				if p_frame != null:
 					p_frame.visible = true
@@ -6684,21 +6687,32 @@ func _refresh_party_formation_ui() -> void:
 func _on_formation_slot_pressed(rank: int, row: int) -> void:
 	var cur_idx: int = GlobalData.selected_party_index
 	var existing: Dictionary = GlobalData.get_party_slot_hero(cur_idx, rank, row)
-	if not existing.is_empty() and int(existing.get("uid", -1)) == _selected_hero_uid:
+	if not existing.is_empty():
+		var ex_uid: int = int(existing.get("uid", -1))
+		if ex_uid != _selected_hero_uid:
+			# 이미 편성된 영웅 초상화 클릭 시 자리 교체 대신 해당 영웅을 선택해 상세 상태 표시
+			_selected_hero_uid = ex_uid
+			for i in range(hero_roster_list.item_count):
+				if int(hero_roster_list.get_item_metadata(i)) == ex_uid:
+					hero_roster_list.select(i)
+					break
+			_display_hero_detail(existing)
+			_refresh_party_formation_ui()
+			preset_status_label.text = "[%s] 상태 확인 중 (같은 슬롯을 한 번 더 클릭하면 편성 해제)" % str(existing.get("name", "영웅"))
+			preset_status_label.modulate = Color(0.76, 0.90, 1.0)
+			return
+		# 이미 선택된 같은 영웅 슬롯을 한 번 더 클릭하면 편성 해제
 		GlobalData.clear_party_slot(cur_idx, rank, row)
 		preset_status_label.text = "%s을(를) 파티 슬롯에서 해제했습니다." % str(existing.get("name", "영웅"))
 		return
 
 	var selected_hero: Dictionary = GlobalData.get_hero_by_uid(_selected_hero_uid)
 	if selected_hero.is_empty():
-		if not existing.is_empty():
-			GlobalData.clear_party_slot(cur_idx, rank, row)
-			preset_status_label.text = "%s을(를) 슬롯에서 해제했습니다." % str(existing.get("name", "영웅"))
 		return
 
 	if not GlobalData.can_hero_deploy(selected_hero):
-		var reason: String = "[중상]" if GlobalData.is_hero_critically_injured(selected_hero) else ("피로도 100 [탈진]" if GlobalData.is_hero_exhausted(selected_hero) else "HP 0 [전투불능]")
-		preset_status_label.text = "편성 불가: %s은(는) %s 상태입니다! (휴식/치료 필요)" % [str(selected_hero.get("name", "")), reason]
+		var reason: String = "[숙소 휴식 중 · 내일 출정 가능]" if GlobalData.is_hero_resting_today(selected_hero) else ("[중상]" if GlobalData.is_hero_critically_injured(selected_hero) else ("피로도 100 [탈진]" if GlobalData.is_hero_exhausted(selected_hero) else "HP 0 [전투불능]"))
+		preset_status_label.text = "편성 불가: %s은(는) %s 상태입니다!" % [str(selected_hero.get("name", "")), reason]
 		preset_status_label.modulate = Color(1.0, 0.42, 0.42)
 		return
 
@@ -7027,7 +7041,7 @@ func _refresh_dungeon_deploy_popup() -> void:
 			f_txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			f_txt.add_theme_font_size_override("font_size", 12)
 			if not can_go:
-				var bad_state: String = "중상" if GlobalData.is_hero_critically_injured(hero) else ("사망" if hp <= 0 else f_state)
+				var bad_state: String = "휴식중" if GlobalData.is_hero_resting_today(hero) else ("중상" if GlobalData.is_hero_critically_injured(hero) else ("사망" if hp <= 0 else f_state))
 				f_txt.text = "피로 %d%% [%s·출정불가]" % [fatigue, bad_state]
 				f_txt.modulate = Color(1.0, 0.42, 0.42)
 			else:

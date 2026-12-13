@@ -2765,6 +2765,8 @@ func create_hero_instance(template: Dictionary) -> Dictionary:
 		"portrait_path": str(template.get("portrait_path", "")).strip_edges(),
 		"sprite_path": str(template.get("sprite_path", "")).strip_edges(),
 		"is_critically_injured": bool(template.get("is_critically_injured", false)),
+		"resting_today": bool(template.get("resting_today", false)),
+		"fatigue_potion_streak": maxi(0, int(template.get("fatigue_potion_streak", 0))),
 		"equipped_items": _normalize_equipped_items(template.get("equipped_items", {})),
 	}
 
@@ -4880,6 +4882,70 @@ func has_any_deployable_hero() -> bool:
 	return false
 
 
+func is_hero_resting_today(hero: Dictionary) -> bool:
+	return bool(hero.get("resting_today", false))
+
+
+func set_hero_resting_today(uid: int, resting: bool) -> void:
+	for hero in hero_roster:
+		if int(hero.get("uid", -1)) == uid:
+			hero["resting_today"] = resting
+			if resting:
+				hero["fatigue_potion_streak"] = 0
+			roster_changed.emit()
+			return
+
+
+func set_all_roster_resting_today(resting: bool) -> void:
+	for hero in hero_roster:
+		hero["resting_today"] = resting
+		if resting:
+			hero["fatigue_potion_streak"] = 0
+	roster_changed.emit()
+
+
+## 피로 회복 물약 연속 사용 처리:
+## - 1회차: 100% 정상 회복
+## - 2회차 연속: 회복 효율 75% (내성 발동)
+## - 3회차 이상 연속: 회복 효율 50% + 체력 10% 반동(최소 HP 1) + 35% 확률 부정 기질(과용 후유증)
+func apply_fatigue_potion_to_party(base_amount: int) -> Dictionary:
+	var party: Array[Dictionary] = get_active_party_heroes()
+	var total_reduced: int = 0
+	var max_streak: int = 0
+	var hp_recoil_count: int = 0
+	var trauma_names: PackedStringArray = []
+	for h in party:
+		var uid: int = int(h.get("uid", -1))
+		var streak: int = int(h.get("fatigue_potion_streak", 0)) + 1
+		h["fatigue_potion_streak"] = streak
+		max_streak = maxi(max_streak, streak)
+
+		var eff_mult: float = 1.0 if streak <= 1 else (0.75 if streak == 2 else 0.50)
+		var eff_amt: int = maxi(1, roundi(float(base_amount) * eff_mult))
+		total_reduced += recover_hero_fatigue(uid, eff_amt)
+
+		if streak >= 3:
+			var max_hp: int = maxi(1, roundi(get_effective_stat(h, "max_hp")))
+			var recoil: int = maxi(1, roundi(float(max_hp) * 0.10))
+			var cur_hp: int = int(h.get("hp", max_hp))
+			if cur_hp > 1:
+				h["hp"] = maxi(1, cur_hp - recoil)
+				hp_recoil_count += 1
+			if randf() < 0.35:
+				var neg_id: String = grant_random_negative_temperament(uid)
+				if not neg_id.is_empty():
+					var neg_n: String = str(get_temperament_info(neg_id).get("name", neg_id))
+					trauma_names.append("%s(%s)" % [str(h.get("name", "영웅")), neg_n])
+	roster_changed.emit()
+	return {
+		"party_count": party.size(),
+		"max_streak": max_streak,
+		"avg_reduced": roundi(float(total_reduced) / float(maxi(1, party.size()))),
+		"hp_recoil_count": hp_recoil_count,
+		"trauma_names": trauma_names,
+	}
+
+
 ## 야간 숙영 휴식 회복 (출정 생략 · 영지 요양 휴식 시 HP/피로도 추가 회복 + 전원 중상 응급 완치로 소프트락 차단)
 func apply_nightly_hero_recovery(rest_day_bonus: bool = false) -> Dictionary:
 	var fatigue_rec: int = 45 if rest_day_bonus else 25
@@ -4913,6 +4979,16 @@ func apply_nightly_hero_recovery(rest_day_bonus: bool = false) -> Dictionary:
 		if rest_day_bonus and bool(hero.get("is_critically_injured", false)):
 			hero["is_critically_injured"] = false
 			cured_injury_count += 1
+			changed = true
+
+		# 다음 날 숙소 휴식 해제 및 피로 물약 연속 사용 내성 완화
+		var was_resting: bool = bool(hero.get("resting_today", false))
+		if was_resting:
+			hero["resting_today"] = false
+			changed = true
+		var cur_streak: int = int(hero.get("fatigue_potion_streak", 0))
+		if cur_streak > 0:
+			hero["fatigue_potion_streak"] = 0 if (rest_day_bonus or was_resting) else maxi(0, cur_streak - 1)
 			changed = true
 
 	if changed:
@@ -5039,7 +5115,7 @@ func apply_party_battle_fatigue() -> Array[Dictionary]:
 func can_hero_deploy(hero: Dictionary) -> bool:
 	if hero.is_empty():
 		return false
-	return int(hero.get("hp", 0)) > 0 and not is_hero_exhausted(hero) and not is_hero_critically_injured(hero)
+	return int(hero.get("hp", 0)) > 0 and not is_hero_exhausted(hero) and not is_hero_critically_injured(hero) and not is_hero_resting_today(hero)
 
 
 ## 달력 경과 일수(1일차 기본 1.0) 및 현재 던전 기본 계수를 합산한 동적 2차 난이도 상수를 반환합니다.
@@ -5927,7 +6003,9 @@ func can_promote_hero(hero: Dictionary) -> Dictionary:
 	var boss_cnt: int = int(svc.get("boss_kills", 0))
 
 	var cur_sub: String = str(hero.get("sub_class", hero.get("job_class", ""))).strip_edges()
-	var prom_targets: Array[String] = DataManager.get_class_promotion_targets(cur_sub) if cur_r == "N" else []
+	var prom_targets: Array[String] = []
+	if cur_r == "N":
+		prom_targets = DataManager.get_class_promotion_targets(cur_sub)
 
 	var lv_ok: bool = cur_lv >= req_lv
 	var svc_ok: bool = true
