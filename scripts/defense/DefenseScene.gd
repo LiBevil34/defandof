@@ -4,6 +4,7 @@ extends Control
 ## - 우측에서 몰려오는 몬스터 100마리를 Area2D 오브젝트 풀링으로 스폰하여 방어
 
 signal defense_finished(victory: bool)
+signal battle_state_changed(is_fighting: bool)
 
 enum ZoneType {
 	ON_WALL,
@@ -78,6 +79,7 @@ var _monster_pool: Array[DefenseMonster] = []
 var _active_monsters: Array[DefenseMonster] = []
 var _spawned_count: int = 0
 var _killed_count: int = 0
+var _summoned_killed_count: int = 0
 var _spawn_timer: float = 0.0
 var _next_monster_id: int = 1
 var _base_tower_cd: float = 0.0
@@ -165,6 +167,9 @@ func _ready() -> void:
 
 	_element_chart_overlay = CombatFeedbackUI.create_element_chart_overlay(self)
 	element_chart_button.pressed.connect(_element_chart_overlay.show)
+	GlobalData.register_blocking_overlay(defense_item_overlay)
+	GlobalData.register_blocking_overlay(defense_victory_overlay)
+	GlobalData.register_blocking_overlay(_element_chart_overlay)
 
 	_init_roster()
 	_style_battlefield()
@@ -183,6 +188,8 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or _battle_state != BattleState.FIGHTING:
+		return
+	if GlobalData.is_blocking_overlay_visible():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_R or event.keycode == KEY_3:
@@ -926,8 +933,10 @@ func _release_monster(monster: DefenseMonster) -> void:
 
 func _reset_battle_state(restore_wall: bool) -> void:
 	_battle_state = BattleState.PREPARING
+	battle_state_changed.emit(false)
 	_spawned_count = 0
 	_killed_count = 0
+	_summoned_killed_count = 0
 	_spawn_timer = 0.0
 	_next_monster_id = 1
 	_base_tower_cd = 0.0
@@ -1266,6 +1275,7 @@ func _on_start_wave_pressed() -> void:
 		return
 
 	_battle_state = BattleState.FIGHTING
+	battle_state_changed.emit(true)
 	start_wave_button.disabled = true
 
 	var deployed_slots: Array[Dictionary] = []
@@ -2415,12 +2425,20 @@ func _on_monster_died(monster: DefenseMonster) -> void:
 				_boss_hud_panel.visible = false
 		_show_boss_alert_banner("★ 공성 보스 격파!", "%s을(를) 쓰러뜨렸습니다!" % monster.enemy_name, Color(0.36, 0.96, 0.64, 1.0))
 
-	_killed_count += 1
+	if monster.is_summoned_spawn:
+		_summoned_killed_count += 1
+	else:
+		_killed_count += 1
 	_release_monster(monster)
+
+
+func is_battle_in_progress() -> bool:
+	return _battle_state == BattleState.FIGHTING
 
 
 func stop_battle() -> void:
 	_battle_state = BattleState.FINISHED
+	battle_state_changed.emit(false)
 	auto_deploy_button.disabled = true
 
 
@@ -2489,6 +2507,7 @@ func _check_battle_end() -> void:
 	var wave_total: int = _get_wave_total_monsters()
 	if GlobalData.wall_hp <= 0:
 		_battle_state = BattleState.FINISHED
+		battle_state_changed.emit(false)
 		_sync_all_slots_hp_to_global()
 		var lose_svc: PackedStringArray = _finalize_defense_service_and_traumas(false)
 		GlobalData.outpost_weakened_stacks = 0
@@ -2507,6 +2526,7 @@ func _check_battle_end() -> void:
 
 	if _spawned_count >= wave_total and _active_monsters.is_empty():
 		_battle_state = BattleState.FINISHED
+		battle_state_changed.emit(false)
 		_sync_all_slots_hp_to_global()
 		var win_svc: PackedStringArray = _finalize_defense_service_and_traumas(true)
 		var def_surviving_uids: Array[int] = []
@@ -2659,11 +2679,13 @@ func _update_hud() -> void:
 	var wave_total: int = _get_wave_total_monsters()
 	var shield_tag: String = " (+%d 보호막)" % _wall_shield if _wall_shield > 0 else ""
 	wall_hp_label.text = "성벽 HP: %d / %d%s" % [GlobalData.wall_hp, GlobalData.wall_max_hp, shield_tag]
-	wave_info_label.text = "스폰: %d/%d  |  처치: %d/%d  |  활성: %d (풀 대기: %d)" % [
+	var summon_kill_tag: String = " (+소환 %d)" % _summoned_killed_count if _summoned_killed_count > 0 else ""
+	wave_info_label.text = "스폰: %d/%d  |  처치: %d/%d%s  |  활성: %d (풀 대기: %d)" % [
 		_spawned_count,
 		wave_total,
 		_killed_count,
 		wave_total,
+		summon_kill_tag,
 		_active_monsters.size(),
 		_monster_pool.size(),
 	]
@@ -2992,34 +3014,38 @@ func _refresh_relic_bar() -> void:
 
 
 func _build_boss_hud_and_banner() -> void:
+	var hud_vbox_slot: Node = get_node_or_null("MainVBox/HudPanel/HudMargin/HudVBox")
 	if _boss_hud_panel == null:
 		_boss_hud_panel = PanelContainer.new()
 		_boss_hud_panel.name = "BossHudPanel"
-		_boss_hud_panel.anchor_left = 0.5
-		_boss_hud_panel.anchor_right = 0.5
-		_boss_hud_panel.anchor_top = 0.0
-		_boss_hud_panel.anchor_bottom = 0.0
-		_boss_hud_panel.offset_left = -310.0
-		_boss_hud_panel.offset_right = 310.0
-		_boss_hud_panel.offset_top = 8.0
-		_boss_hud_panel.offset_bottom = 96.0
-		_boss_hud_panel.z_index = 25
+		if hud_vbox_slot != null and hud_vbox_slot is VBoxContainer:
+			_boss_hud_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		else:
+			_boss_hud_panel.anchor_left = 0.5
+			_boss_hud_panel.anchor_right = 0.5
+			_boss_hud_panel.anchor_top = 0.0
+			_boss_hud_panel.anchor_bottom = 0.0
+			_boss_hud_panel.offset_left = -310.0
+			_boss_hud_panel.offset_right = 310.0
+			_boss_hud_panel.offset_top = 4.0
+			_boss_hud_panel.offset_bottom = 70.0
+			_boss_hud_panel.z_index = 25
 		_boss_hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_boss_hud_panel.add_theme_stylebox_override(
 			"panel",
-			AssetManager.make_panel_style(Color(0.10, 0.05, 0.08, 0.94), Color(0.96, 0.34, 0.28, 0.96), 8, 2, 0)
+			AssetManager.make_panel_style(Color(0.10, 0.05, 0.08, 0.94), Color(0.96, 0.34, 0.28, 0.96), 6, 2, 0)
 		)
 		var mg := MarginContainer.new()
 		mg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		mg.add_theme_constant_override("margin_left", 12)
-		mg.add_theme_constant_override("margin_top", 6)
-		mg.add_theme_constant_override("margin_right", 12)
-		mg.add_theme_constant_override("margin_bottom", 6)
+		mg.add_theme_constant_override("margin_left", 10)
+		mg.add_theme_constant_override("margin_top", 4)
+		mg.add_theme_constant_override("margin_right", 10)
+		mg.add_theme_constant_override("margin_bottom", 4)
 		_boss_hud_panel.add_child(mg)
 
 		var vb := VBoxContainer.new()
 		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vb.add_theme_constant_override("separation", 4)
+		vb.add_theme_constant_override("separation", 3)
 		mg.add_child(vb)
 
 		var hdr := HBoxContainer.new()
@@ -3034,8 +3060,10 @@ func _build_boss_hud_and_banner() -> void:
 
 		_boss_name_label = Label.new()
 		_boss_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_boss_name_label.clip_text = true
+		_boss_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_boss_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_boss_name_label.add_theme_font_size_override("font_size", 14)
+		_boss_name_label.add_theme_font_size_override("font_size", 13)
 		_boss_name_label.modulate = Color(1.0, 0.88, 0.72)
 		hdr.add_child(_boss_name_label)
 
@@ -3047,7 +3075,7 @@ func _build_boss_hud_and_banner() -> void:
 
 		# 보스 대형 HP 바 + 보호막 오버레이 + 2페이즈 경계 눈금
 		_boss_hp_bg = Control.new()
-		_boss_hp_bg.custom_minimum_size = Vector2(0, 20)
+		_boss_hp_bg.custom_minimum_size = Vector2(0, 16)
 		_boss_hp_bg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_boss_hp_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.add_child(_boss_hp_bg)
@@ -3091,7 +3119,9 @@ func _build_boss_hud_and_banner() -> void:
 		_boss_hp_text.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_boss_hp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_boss_hp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_boss_hp_text.add_theme_font_size_override("font_size", 12)
+		_boss_hp_text.clip_text = true
+		_boss_hp_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_boss_hp_text.add_theme_font_size_override("font_size", 11)
 		_boss_hp_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_boss_hp_bg.add_child(_boss_hp_text)
 
@@ -3102,7 +3132,9 @@ func _build_boss_hud_and_banner() -> void:
 		vb.add_child(ch_hb)
 
 		_boss_charge_label = Label.new()
-		_boss_charge_label.custom_minimum_size = Vector2(240, 0)
+		_boss_charge_label.custom_minimum_size = Vector2(210, 0)
+		_boss_charge_label.clip_text = true
+		_boss_charge_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_boss_charge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_boss_charge_label.add_theme_font_size_override("font_size", 11)
 		_boss_charge_label.modulate = Color(1.0, 0.84, 0.44)
@@ -3110,7 +3142,7 @@ func _build_boss_hud_and_banner() -> void:
 
 		_boss_charge_bar = ProgressBar.new()
 		_boss_charge_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_boss_charge_bar.custom_minimum_size = Vector2(0, 12)
+		_boss_charge_bar.custom_minimum_size = Vector2(0, 10)
 		_boss_charge_bar.min_value = 0.0
 		_boss_charge_bar.max_value = 100.0
 		_boss_charge_bar.show_percentage = false
@@ -3120,7 +3152,10 @@ func _build_boss_hud_and_banner() -> void:
 		ch_hb.add_child(_boss_charge_bar)
 
 		_boss_hud_panel.visible = false
-		battlefield.add_child(_boss_hud_panel)
+		if hud_vbox_slot != null and hud_vbox_slot is VBoxContainer:
+			hud_vbox_slot.add_child(_boss_hud_panel)
+		else:
+			battlefield.add_child(_boss_hud_panel)
 
 	if _boss_banner_panel == null:
 		_boss_banner_panel = PanelContainer.new()
@@ -3129,30 +3164,32 @@ func _build_boss_hud_and_banner() -> void:
 		_boss_banner_panel.anchor_right = 0.5
 		_boss_banner_panel.anchor_top = 0.0
 		_boss_banner_panel.anchor_bottom = 0.0
-		_boss_banner_panel.offset_left = -330.0
-		_boss_banner_panel.offset_right = 330.0
-		_boss_banner_panel.offset_top = 104.0
-		_boss_banner_panel.offset_bottom = 176.0
+		_boss_banner_panel.offset_left = -310.0
+		_boss_banner_panel.offset_right = 310.0
+		_boss_banner_panel.offset_top = 6.0 if (hud_vbox_slot != null and hud_vbox_slot is VBoxContainer) else 76.0
+		_boss_banner_panel.offset_bottom = 58.0 if (hud_vbox_slot != null and hud_vbox_slot is VBoxContainer) else 128.0
 		_boss_banner_panel.z_index = 28
 		_boss_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_boss_banner_panel.add_theme_stylebox_override(
 			"panel",
-			AssetManager.make_panel_style(Color(0.14, 0.04, 0.06, 0.95), Color(1.0, 0.42, 0.24, 0.98), 10, 2, 0)
+			AssetManager.make_panel_style(Color(0.14, 0.04, 0.06, 0.94), Color(1.0, 0.42, 0.24, 0.98), 8, 2, 0)
 		)
 		var bmg := MarginContainer.new()
 		bmg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bmg.add_theme_constant_override("margin_left", 16)
-		bmg.add_theme_constant_override("margin_top", 8)
-		bmg.add_theme_constant_override("margin_right", 16)
-		bmg.add_theme_constant_override("margin_bottom", 8)
+		bmg.add_theme_constant_override("margin_left", 12)
+		bmg.add_theme_constant_override("margin_top", 5)
+		bmg.add_theme_constant_override("margin_right", 12)
+		bmg.add_theme_constant_override("margin_bottom", 5)
 		_boss_banner_panel.add_child(bmg)
 		var bvb := VBoxContainer.new()
 		bvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bvb.add_theme_constant_override("separation", 3)
+		bvb.add_theme_constant_override("separation", 2)
 		bmg.add_child(bvb)
 		_boss_banner_title = Label.new()
 		_boss_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_boss_banner_title.add_theme_font_size_override("font_size", 18)
+		_boss_banner_title.clip_text = true
+		_boss_banner_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_boss_banner_title.add_theme_font_size_override("font_size", 15)
 		_boss_banner_title.modulate = Color(1.0, 0.82, 0.36)
 		_boss_banner_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bvb.add_child(_boss_banner_title)
@@ -3160,7 +3197,7 @@ func _build_boss_hud_and_banner() -> void:
 		_boss_banner_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_boss_banner_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_boss_banner_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_boss_banner_detail.add_theme_font_size_override("font_size", 12)
+		_boss_banner_detail.add_theme_font_size_override("font_size", 11)
 		_boss_banner_detail.modulate = Color(0.96, 0.88, 0.86)
 		_boss_banner_detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bvb.add_child(_boss_banner_detail)

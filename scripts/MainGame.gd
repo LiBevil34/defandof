@@ -102,6 +102,10 @@ func _ready() -> void:
 		offense_scene.retreat_requested.connect(_on_offense_retreat_requested)
 	offense_scene.battle_finished.connect(_on_offense_battle_finished)
 	defense_scene.defense_finished.connect(_on_defense_finished)
+	if defense_scene.has_signal("battle_state_changed"):
+		defense_scene.battle_state_changed.connect(func(_is_fighting: bool) -> void:
+			_refresh_top_bar()
+		)
 	GlobalData.story_requested.connect(_on_story_requested)
 	GlobalData.hero_recruited.connect(_on_hero_recruited)
 	GlobalData.boss_defeated_for_story.connect(_on_boss_defeated_for_story)
@@ -238,12 +242,12 @@ func _on_offense_return_requested(victory: bool, is_boss: bool) -> void:
 	_sync_all_views()
 
 
-## 오펜스 전투 패배(전멸): 영구 게임오버 대신 긴급 퇴각 상태로 전환 (전멸 직후 상태 확정 저장으로 당일 재탐험 어뷰징 차단)
+## 오펜스 전투 패배(전멸): 영구 게임오버 대신 긴급 퇴각 상태로 전환 (전멸 직후 자동저장 확정으로 당일 재탐험 어뷰징 차단 · 시나리오 수동 슬롯 보존)
 func _on_offense_battle_finished(victory: bool) -> void:
 	if not victory and not _is_game_over:
 		if dungeon_map_scene.has_method("reset_expedition_runtime_state"):
 			dungeon_map_scene.reset_expedition_runtime_state()
-		SaveManager.save_current_run()
+		SaveManager.autosave_current_run()
 		_refresh_top_bar()
 
 
@@ -556,13 +560,23 @@ func _on_settlement_next_day_pressed() -> void:
 		SaveManager.autosave_current_run()
 
 
-func _on_save_pressed() -> void:
+func _is_manual_save_blocked() -> bool:
 	if _is_game_over:
+		return true
+	if _in_offense_combat:
+		return true
+	if GlobalData.current_phase == GlobalData.GamePhase.DEFENSE and defense_scene != null and defense_scene.has_method("is_battle_in_progress") and defense_scene.is_battle_in_progress():
+		return true
+	return false
+
+
+func _on_save_pressed() -> void:
+	if _is_manual_save_blocked():
 		return
 	if SaveManager.save_current_run():
 		save_button.text = "저장됨 (로그라이크)" if GlobalData.is_roguelike_mode() else ("저장됨 (슬롯%d)" % SaveManager.active_slot)
 		await get_tree().create_timer(1.2).timeout
-		if is_inside_tree():
+		if is_inside_tree() and is_instance_valid(save_button):
 			save_button.text = "저장"
 
 
@@ -817,6 +831,9 @@ func _refresh_top_bar() -> void:
 		GlobalData.wall_hp,
 		GlobalData.wall_max_hp,
 	]
+	var save_blocked: bool = _is_manual_save_blocked()
+	save_button.disabled = save_blocked
+	save_button.tooltip_text = "전투 진행 중에는 저장할 수 없습니다." if save_blocked else ""
 	_refresh_top_bar_chips()
 
 

@@ -4,6 +4,7 @@ extends Node
 ## - 에셋이 없는 항목은 깔끔한 벡터 SVG 아이콘/그라데이션 배경/레어도 프레임으로 자동 렌더링됩니다.
 
 const ASSET_ROOT: String = "res://assets"
+const EXTERNAL_AUDIO_ROOT: String = "res://data/audio"
 const SUPPORTED_EXTS: PackedStringArray = ["png", "webp", "svg", "jpg", "jpeg"]
 
 # --- 다크 시타델 판타지 컬러 팔레트 ---
@@ -31,6 +32,7 @@ func _ready() -> void:
 	_game_theme = build_game_theme()
 	if get_tree() != null and get_tree().root != null:
 		get_tree().root.theme = _game_theme
+	_ensure_audio_buses_and_players()
 
 
 func get_game_theme() -> Theme:
@@ -798,7 +800,6 @@ func get_element_emblem_texture(element_id: String) -> Texture2D:
 # ==========================================
 const AUDIO_EXTS: PackedStringArray = ["ogg", "wav", "mp3"]
 var _bgm_player: AudioStreamPlayer = null
-var _sfx_players: Array[AudioStreamPlayer] = []
 var _audio_cache: Dictionary = {}
 var _current_bgm_key: String = ""
 
@@ -817,14 +818,6 @@ func _ensure_audio_buses_and_players() -> void:
 		_bgm_player.bus = "BGM"
 		add_child(_bgm_player)
 
-	if _sfx_players.is_empty():
-		for i in range(6):
-			var sp := AudioStreamPlayer.new()
-			sp.name = "GlobalSFXPlayer_%d" % i
-			sp.bus = "SFX"
-			add_child(sp)
-			_sfx_players.append(sp)
-
 
 func load_audio_stream(subfolder: String, key: String) -> AudioStream:
 	var clean_key: String = key.strip_edges()
@@ -834,11 +827,33 @@ func load_audio_stream(subfolder: String, key: String) -> AudioStream:
 	if _audio_cache.has(cache_id):
 		return _audio_cache[cache_id] as AudioStream
 
-	var candidate_dirs: PackedStringArray = [
+	# 1) 외부 교체 표준 경로 우선 탐색 (user://mods/audio -> <실행파일>/data/audio -> res://data/audio)
+	var ext_roots: Array[String] = [ProjectSettings.globalize_path("user://mods/audio")]
+	if not OS.has_feature("editor"):
+		var exe_dir: String = OS.get_executable_path().get_base_dir()
+		if not exe_dir.is_empty():
+			ext_roots.append(exe_dir.path_join("data/audio"))
+	ext_roots.append(ProjectSettings.globalize_path(EXTERNAL_AUDIO_ROOT))
+
+	for root_dir in ext_roots:
+		var fs_dirs: PackedStringArray = [root_dir.path_join(subfolder), root_dir] if not subfolder.is_empty() else PackedStringArray([root_dir])
+		for d in fs_dirs:
+			for ext in AUDIO_EXTS:
+				var abs_fp: String = d.path_join("%s.%s" % [clean_key, ext])
+				if FileAccess.file_exists(abs_fp):
+					var ext_stream: AudioStream = _load_external_audio_stream(abs_fp, ext)
+					if ext_stream != null:
+						_audio_cache[cache_id] = ext_stream
+						return ext_stream
+
+	# 2) 임포트된 리소스 폴백 (res://data/audio -> res://assets/audio)
+	var res_dirs: PackedStringArray = [
+		EXTERNAL_AUDIO_ROOT.path_join(subfolder),
+		EXTERNAL_AUDIO_ROOT,
 		ASSET_ROOT.path_join("audio").path_join(subfolder),
 		ASSET_ROOT.path_join("audio"),
 	]
-	for dir_path in candidate_dirs:
+	for dir_path in res_dirs:
 		for ext in AUDIO_EXTS:
 			var fp: String = dir_path.path_join("%s.%s" % [clean_key, ext])
 			if FileAccess.file_exists(fp) or ResourceLoader.exists(fp):
@@ -847,6 +862,25 @@ func load_audio_stream(subfolder: String, key: String) -> AudioStream:
 					_audio_cache[cache_id] = res
 					return res as AudioStream
 	_audio_cache[cache_id] = null
+	return null
+
+
+func _load_external_audio_stream(abs_path: String, ext: String) -> AudioStream:
+	if ext == "ogg" and AudioStreamOggVorbis.has_method("load_from_file"):
+		var ogg: Variant = AudioStreamOggVorbis.call("load_from_file", abs_path)
+		if ogg is AudioStream:
+			return ogg as AudioStream
+	elif ext == "wav" and AudioStreamWAV.has_method("load_from_file"):
+		var wav: Variant = AudioStreamWAV.call("load_from_file", abs_path)
+		if wav is AudioStream:
+			return wav as AudioStream
+	elif ext == "mp3":
+		var f: FileAccess = FileAccess.open(abs_path, FileAccess.READ)
+		if f != null:
+			var mp3 := AudioStreamMP3.new()
+			mp3.data = f.get_buffer(f.get_length())
+			f.close()
+			return mp3
 	return null
 
 
@@ -869,14 +903,6 @@ func stop_bgm() -> void:
 
 
 func play_sfx(sfx_key: String) -> void:
-	_ensure_audio_buses_and_players()
-	var stream: AudioStream = load_audio_stream("sfx", sfx_key)
-	if stream == null:
-		return
-	for sp in _sfx_players:
-		if not sp.playing:
-			sp.stream = stream
-			sp.play()
-			return
-	_sfx_players[0].stream = stream
-	_sfx_players[0].play()
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null and sm.has_method("play_sfx"):
+		sm.call("play_sfx", sfx_key)

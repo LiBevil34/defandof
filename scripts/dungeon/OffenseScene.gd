@@ -113,6 +113,7 @@ var _battle_over: bool = false
 var _is_busy: bool = false
 var _next_unit_id: int = 1
 var _is_boss_battle: bool = false
+var _true_boss_defeated_in_battle: bool = false
 var _is_elite_battle: bool = false
 var _encounter_type: String = "NORMAL"
 var _last_victory: bool = false
@@ -226,6 +227,12 @@ func _ready() -> void:
 	element_chart_button.pressed.connect(_element_chart_overlay.show)
 	_build_battle_detail_overlay()
 	battle_detail_button.pressed.connect(_open_battle_detail_overlay)
+	GlobalData.register_blocking_overlay(item_overlay)
+	GlobalData.register_blocking_overlay(victory_overlay)
+	GlobalData.register_blocking_overlay(wave_intermission_overlay)
+	GlobalData.register_blocking_overlay(post_prep_overlay)
+	GlobalData.register_blocking_overlay(_element_chart_overlay)
+	GlobalData.register_blocking_overlay(_battle_detail_overlay)
 	frontline_status_label.gui_input.connect(_on_battle_header_gui_input)
 	turn_queue_label.gui_input.connect(_on_battle_header_gui_input)
 	_build_turn_order_bar()
@@ -252,6 +259,8 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
+	if GlobalData.is_detail_popup_visible() or GlobalData.is_relic_draft_visible() or GlobalData.is_combat_report_visible():
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kev: InputEventKey = event
 		if kev.keycode == KEY_ESCAPE and post_prep_overlay.visible and _prep_mode == "INTERMISSION":
@@ -275,6 +284,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				_battle_detail_overlay.hide()
 				get_viewport().set_input_as_handled()
 				return
+	if GlobalData.is_blocking_overlay_visible():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var kev: InputEventKey = event
+		if kev.keycode == KEY_ESCAPE:
 			if _skill_targeting_mode or _move_targeting_mode or _item_targeting_mode:
 				_skill_targeting_mode = false
 				_move_targeting_mode = false
@@ -601,6 +615,7 @@ func start_battle(
 	_active_env_gimmick = (raw_env as Dictionary).duplicate(true) if typeof(raw_env) == TYPE_DICTIONARY else {}
 	_encounter_name = str(_battle_context.get("encounter_name", "")).strip_edges()
 	_is_boss_battle = is_boss
+	_true_boss_defeated_in_battle = false
 	_is_elite_battle = is_elite
 	var norm_enc: String = encounter_type.strip_edges().to_upper()
 	_encounter_type = norm_enc if norm_enc in ["AMBUSH_ALLY", "AMBUSH_ENEMY", "NORMAL", "MINIBOSS"] else "NORMAL"
@@ -852,9 +867,22 @@ func _capture_multi_wave_safe_pos(ctx: Dictionary) -> void:
 			return
 
 
-## 연속전투 중 세이브/로드로 전투 스킵이 불가능하도록 직전 안전 좌표를 던전 세이브 상태에 고정 유지합니다.
+## 연속전투 중 세이브/로드로 전투 스킵이 불가능하도록 직전 안전 좌표를 던전 세이브 상태 및 활성 구획 grid_state에 고정 유지합니다.
 func _sync_multi_wave_save_guard(active: bool, preserve_safe_pos_on_clear: bool = false) -> void:
-	for state_dict in [GlobalData.field_dungeon_state, GlobalData.active_mini_dungeon_state]:
+	var target_dicts: Array[Dictionary] = [GlobalData.field_dungeon_state, GlobalData.active_mini_dungeon_state]
+	var act_sid: String = str(GlobalData.world_sector_state.get("active_sector_id", GlobalData.selected_sector_id)).strip_edges()
+	if act_sid.is_empty():
+		act_sid = str(GlobalData.field_dungeon_state.get("sector_id", "")).strip_edges()
+	if not act_sid.is_empty():
+		var sec_map: Variant = GlobalData.world_sector_state.get("sectors", {})
+		if typeof(sec_map) == TYPE_DICTIONARY and (sec_map as Dictionary).has(act_sid):
+			var sec_rt: Variant = (sec_map as Dictionary)[act_sid]
+			if typeof(sec_rt) == TYPE_DICTIONARY:
+				var sec_gs: Variant = (sec_rt as Dictionary).get("grid_state", {})
+				if typeof(sec_gs) == TYPE_DICTIONARY and not (sec_gs as Dictionary).is_empty():
+					target_dicts.append(sec_gs as Dictionary)
+
+	for state_dict in target_dicts:
 		if state_dict.is_empty():
 			continue
 		if active:
@@ -3090,7 +3118,12 @@ func _pick_smart_target_for_skill(caster: Dictionary, skill: Dictionary) -> Dict
 		)
 		return allies[0] if not allies.is_empty() else caster
 	var valid_enemies: Array[Dictionary] = _get_valid_enemies_for_scope(scope)
-	return _pick_smart_enemy_target(caster, valid_enemies, primary_eff)
+	var eff_calc: Dictionary = primary_eff.duplicate()
+	eff_calc["damage_type"] = DataManager.get_skill_damage_type(skill)
+	eff_calc["is_skill"] = true
+	if str(eff_calc.get("element", "")).strip_edges().is_empty():
+		eff_calc["element"] = str(skill.get("element", ""))
+	return _pick_smart_enemy_target(caster, valid_enemies, eff_calc)
 
 
 func _execute_ally_ai_action(caster: Dictionary) -> void:
@@ -3329,6 +3362,12 @@ func _execute_heal(healer: Dictionary, target: Dictionary) -> void:
 
 func _finalize_hero_service_and_traumas(victory: bool) -> PackedStringArray:
 	var report_logs: PackedStringArray = []
+	var has_true_boss_kill: bool = _true_boss_defeated_in_battle
+	if victory and not has_true_boss_kill:
+		for u in _units:
+			if int(u.get("team", -1)) == int(Team.ENEMY) and int(u.get("hp", 0)) <= 0 and DataManager.is_true_boss(u):
+				has_true_boss_kill = true
+				break
 	for unit in _units:
 		if int(unit.get("team", -1)) != Team.ALLY:
 			continue
@@ -3344,7 +3383,7 @@ func _finalize_hero_service_and_traumas(victory: bool) -> PackedStringArray:
 				report_logs.append("★ [기적적 생환] %s이(가) 죽음에서 돌아왔으나, 후유증 [%s] 기질을 얻었습니다!" % [str(unit.get("name", "영웅")), neg_name])
 		var unlocked_vets: Array[String] = GlobalData.record_hero_service(uid, {
 			"battles_fought": 1,
-			"boss_kills": 1 if (victory and _is_boss_battle) else 0,
+			"boss_kills": 1 if (victory and has_true_boss_kill) else 0,
 			"total_kills": int(unit.get("_battle_kills", 0)),
 			"total_healed": int(unit.get("_battle_healed", 0)),
 			"near_deaths": 1 if was_miracle else 0,
@@ -3445,6 +3484,10 @@ func _check_battle_end() -> bool:
 		return true
 
 	if enemies_alive == 0:
+		for u_chk in _units:
+			if int(u_chk.get("team", -1)) == int(Team.ENEMY) and int(u_chk.get("hp", 0)) <= 0 and DataManager.is_true_boss(u_chk):
+				_true_boss_defeated_in_battle = true
+				break
 		var cur_wave_reward_mult: float = float(_waves[_current_wave_index].get("reward_mult", 1.0)) if (_is_multi_wave and _current_wave_index < _waves.size()) else 1.0
 		var wave_loot: Dictionary = _compute_wave_reward(_is_boss_battle, _is_elite_battle, cur_wave_reward_mult)
 
@@ -3904,7 +3947,11 @@ func _build_unit_hover_tooltip(unit: Dictionary, team: Team, active_skill: Dicti
 			if not active_skill.is_empty():
 				for e in active_skill.get("effects", []):
 					if str(e.get("effect_type", "")) == "DAMAGE":
-						eff_dict = e
+						eff_dict = (e as Dictionary).duplicate()
+						eff_dict["damage_type"] = DataManager.get_skill_damage_type(active_skill)
+						eff_dict["is_skill"] = true
+						if str(eff_dict.get("element", "")).strip_edges().is_empty():
+							eff_dict["element"] = str(active_skill.get("element", ""))
 						sk_label = str(active_skill.get("name", "스킬"))
 						break
 			var dmg_pred: Dictionary = CombatCalculator.predict_damage_detailed(_active_unit, unit, eff_dict)

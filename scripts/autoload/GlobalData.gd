@@ -452,7 +452,6 @@ var skipped_expedition_today: bool = false
 var dungeon_expedition_failed_today: bool = false
 var starter_initialized: bool = false
 var prev_night_guards: int = 1
-var selected_field_dungeon_id: String = ""
 
 ## 초반 1~10일차 초임 지휘관 가이드 목표
 const BEGINNER_GOALS: Array[Dictionary] = [
@@ -5198,6 +5197,8 @@ func calculate_reserve_party_benefits() -> Dictionary:
 	for pidx in range(slot_limit):
 		if pidx == selected_party_index:
 			continue
+		if not get_party_assigned_sector_id(pidx).is_empty():
+			continue
 		var entries: Array[Dictionary] = get_preset_slots_list(pidx)
 		if entries.is_empty():
 			continue
@@ -6368,7 +6369,6 @@ func reset_game() -> void:
 		"guards": 1,
 	}
 	prev_night_guards = 1
-	selected_field_dungeon_id = ""
 	completed_beginner_goals.clear()
 	beginner_goal_banner_text = ""
 	unity_buff_days = 0
@@ -6963,9 +6963,22 @@ func _get_valid_dispatched_heroes_for_party(party_index: int) -> Array[Dictionar
 	var out: Array[Dictionary] = []
 	if party_index < 0 or party_index >= MAX_PARTY_PRESETS or party_index == selected_party_index:
 		return out
+	if not is_party_within_deploy_cost(party_index):
+		return out
+	var active_uids: Dictionary = {}
+	for a_entry in get_preset_slots_list(selected_party_index):
+		var ah: Dictionary = a_entry.get("hero", {})
+		var auid: int = int(ah.get("uid", -1))
+		if auid > 0:
+			active_uids[auid] = true
+	var seen_uids: Dictionary = {}
 	for entry in get_preset_slots_list(party_index):
 		var h: Dictionary = entry.get("hero", {})
-		if not h.is_empty() and int(h.get("hp", 0)) > 0 and can_hero_deploy(h):
+		var uid: int = int(h.get("uid", -1))
+		if uid <= 0 or active_uids.has(uid) or seen_uids.has(uid):
+			continue
+		if int(h.get("hp", 0)) > 0 and can_hero_deploy(h):
+			seen_uids[uid] = true
 			out.append(h)
 	return out
 
@@ -6983,9 +6996,11 @@ func assign_party_to_sector(sector_id: String, party_index: int) -> Dictionary:
 		return {"ok": false, "reason": "유효하지 않은 파티 번호입니다."}
 	if party_index == selected_party_index:
 		return {"ok": false, "reason": "현재 주력 출격 파티(%d군)는 파견할 수 없습니다. 예비 파티(2·3군)를 배정하세요." % (party_index + 1)}
+	if not is_party_within_deploy_cost(party_index):
+		return {"ok": false, "reason": "%d군의 지휘 코스트(%d/%d)가 한도를 초과해 파견할 수 없습니다." % [party_index + 1, get_party_deploy_cost(party_index), get_max_deploy_cost()]}
 	var valid_heroes: Array[Dictionary] = _get_valid_dispatched_heroes_for_party(party_index)
 	if valid_heroes.is_empty():
-		return {"ok": false, "reason": "%d군에 배치된 건강한 영웅이 없습니다. 마을 파티 편성에서 예비 파티를 구성하세요." % (party_index + 1)}
+		return {"ok": false, "reason": "%d군에 주력 파티와 겹치지 않는 건강한 예비 영웅이 없습니다. 마을 파티 편성에서 예비 파티를 구성하세요." % (party_index + 1)}
 
 	# 기존 다른 구획에 배정돼 있던 동일 파티는 자동 이동
 	for other_sid in sectors_dict:

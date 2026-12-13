@@ -417,6 +417,8 @@ func _on_retreat_to_field_grid() -> void:
 
 func _on_confirm_return_to_town() -> void:
 	_close_modal()
+	if _consume_pending_post_relic_conquest(_finish_dungeon_expedition):
+		return
 	_finish_dungeon_expedition()
 
 
@@ -1249,6 +1251,23 @@ func _restore_field_state_from_dict(st: Dictionary) -> bool:
 	_entry_direction = str(st.get("entry_direction", "WEST"))
 	_player_pos = Vector2i(int(st.get("player_x", 0)), int(st.get("player_y", 5)))
 	_prev_field_pos = Vector2i(int(st.get("prev_field_x", -1)), int(st.get("prev_field_y", -1)))
+	# 연속전투 세이브 가드가 활성 상태였다면 직전 안전 좌표로 복원해 전투 스킵을 차단
+	if bool(st.get("multi_wave_active", false)) or st.has("multi_wave_safe_pos"):
+		var raw_safe: Variant = st.get("multi_wave_safe_pos", null)
+		var safe_pos := Vector2i(-1, -1)
+		if raw_safe is Vector2i:
+			safe_pos = raw_safe as Vector2i
+		elif typeof(raw_safe) == TYPE_ARRAY and (raw_safe as Array).size() >= 2:
+			safe_pos = Vector2i(int((raw_safe as Array)[0]), int((raw_safe as Array)[1]))
+		elif typeof(raw_safe) == TYPE_DICTIONARY and (raw_safe as Dictionary).has("x") and (raw_safe as Dictionary).has("y"):
+			safe_pos = Vector2i(int((raw_safe as Dictionary)["x"]), int((raw_safe as Dictionary)["y"]))
+		if safe_pos.x >= 0 and safe_pos.y >= 0:
+			_player_pos = Vector2i(clampi(safe_pos.x, 0, _grid_width - 1), clampi(safe_pos.y, 0, _grid_height - 1))
+		st.erase("multi_wave_active")
+		st.erase("multi_wave_wave_index")
+		st.erase("multi_wave_total_waves")
+		st.erase("multi_wave_safe_pos")
+		st.erase("multi_wave_cleared")
 	_threat_level = int(st.get("threat_level", 0))
 	_ambush_cooldown_steps = maxi(0, int(st.get("ambush_cooldown_steps", 0)))
 	_run_atk_bonus = int(st.get("run_atk_bonus", 0))
@@ -3529,13 +3548,20 @@ func _show_field_boss_clear_modal(b_msg: String) -> void:
 	)
 
 
+func _consume_pending_post_relic_conquest(after_cb: Callable = Callable()) -> bool:
+	if _pending_post_relic_conquest.is_empty():
+		return false
+	var c_info: Dictionary = _pending_post_relic_conquest.duplicate(true)
+	_pending_post_relic_conquest.clear()
+	if bool(c_info.get("conquered_now", false)):
+		_show_sector_conquest_celebration(c_info, after_cb)
+		return true
+	return false
+
+
 func _on_field_boss_modal_continue() -> void:
 	_close_modal()
-	if not _pending_post_relic_conquest.is_empty():
-		var c_info: Dictionary = _pending_post_relic_conquest.duplicate(true)
-		_pending_post_relic_conquest.clear()
-		if bool(c_info.get("conquered_now", false)):
-			_show_sector_conquest_celebration(c_info)
+	_consume_pending_post_relic_conquest()
 
 
 func _roll_equipment_drop(drop_ids: Array) -> Dictionary:
@@ -4953,6 +4979,8 @@ func _on_calendar_button_pressed() -> void:
 
 func _on_open_bag_after_clear() -> void:
 	_close_modal()
+	if _consume_pending_post_relic_conquest(_open_bag_overlay):
+		return
 	_open_bag_overlay()
 
 
@@ -6002,8 +6030,10 @@ func _try_conquer_active_sector() -> Dictionary:
 	return GlobalData.try_conquer_world_sector(_active_sector_id)
 
 
-func _show_sector_conquest_celebration(conquest_info: Dictionary) -> void:
+func _show_sector_conquest_celebration(conquest_info: Dictionary, after_conquest_cb: Callable = Callable()) -> void:
 	if not bool(conquest_info.get("conquered_now", false)):
+		if after_conquest_cb.is_valid():
+			after_conquest_cb.call()
 		return
 	var sec_name: String = str(conquest_info.get("sector_name", _active_sector_id))
 	var inc_txt: String = _format_compact_income(conquest_info.get("daily_income", {}))
@@ -6033,17 +6063,23 @@ func _show_sector_conquest_celebration(conquest_info: Dictionary) -> void:
 		"★ 구획 점령 완료! [%s]" % sec_name,
 		"\n".join(lines),
 		[
-			{"label": "점령 보상 수령" + (" · 유물 선택" if offer_rel else ""), "action": _on_sector_conquest_modal_confirmed.bind(offer_rel)},
+			{"label": "점령 보상 수령" + (" · 유물 선택" if offer_rel else ""), "action": _on_sector_conquest_modal_confirmed.bind(offer_rel, after_conquest_cb)},
 		]
 	)
 
 
-func _on_sector_conquest_modal_confirmed(offer_relic: bool) -> void:
+func _on_sector_conquest_modal_confirmed(offer_relic: bool, after_conquest_cb: Callable = Callable()) -> void:
 	_close_modal()
 	if offer_relic:
 		GlobalData.offer_relic_draft("sector_clear", 3, {}, func(_picked: Dictionary) -> void:
 			_refresh_all_ui()
+			if after_conquest_cb.is_valid():
+				after_conquest_cb.call()
 		)
+	else:
+		_refresh_all_ui()
+		if after_conquest_cb.is_valid():
+			after_conquest_cb.call()
 
 
 class FieldMinimapCanvas extends Control:

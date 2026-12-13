@@ -99,6 +99,7 @@ text = "파일: (새 파일로 저장됨)"
 [node name="HeroFormScroll" type="ScrollContainer" parent="MarginContainer/RootVBox/TabContainer/1. 영웅 편집기/HeroRightVBox" unique_id=1645840583]
 layout_mode = 2
 size_flags_vertical = 3
+follow_focus = false
 
 [node name="HeroFormVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/1. 영웅 편집기/HeroRightVBox/HeroFormScroll" unique_id=1778590267]
 layout_mode = 2
@@ -490,6 +491,7 @@ text = "파일: (새 파일로 저장됨)"
 [node name="EventFormScroll" type="ScrollContainer" parent="MarginContainer/RootVBox/TabContainer/2. 정책 이벤트 편집기/EventRightVBox" unique_id=1778721782]
 layout_mode = 2
 size_flags_vertical = 3
+follow_focus = false
 
 [node name="EventFormVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/2. 정책 이벤트 편집기/EventRightVBox/EventFormScroll" unique_id=1789934908]
 layout_mode = 2
@@ -837,6 +839,7 @@ text = "스킬 ID: (새 스킬로 저장됨)"
 [node name="SkillFormScroll" type="ScrollContainer" parent="MarginContainer/RootVBox/TabContainer/3. 스킬 편집기/SkillRightVBox" unique_id=273079923]
 layout_mode = 2
 size_flags_vertical = 3
+follow_focus = false
 
 [node name="SkillFormVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/3. 스킬 편집기/SkillRightVBox/SkillFormScroll" unique_id=1923154161]
 layout_mode = 2
@@ -1059,6 +1062,7 @@ text = "장비 ID: (새 장비로 저장됨)"
 [node name="EquipFormScroll" type="ScrollContainer" parent="MarginContainer/RootVBox/TabContainer/4. 장비 편집기/EquipRightVBox" unique_id=1840078774]
 layout_mode = 2
 size_flags_vertical = 3
+follow_focus = false
 
 [node name="EquipFormVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/4. 장비 편집기/EquipRightVBox/EquipFormScroll" unique_id=1616012079]
 layout_mode = 2
@@ -1451,6 +1455,7 @@ text = "던전 이벤트 ID: (새 이벤트)"
 [node name="DunEvFormScroll" type="ScrollContainer" parent="MarginContainer/RootVBox/TabContainer/6. 던전 이벤트(?) 편집기/DunEvRightVBox" unique_id=1112411309]
 layout_mode = 2
 size_flags_vertical = 3
+follow_focus = false
 
 [node name="DunEvFormVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/6. 던전 이벤트(?) 편집기/DunEvRightVBox/DunEvFormScroll" unique_id=1484341433]
 layout_mode = 2
@@ -1744,6 +1749,7 @@ text = "던전 ID: (새 던전)"
 [node name="DunFormScroll" type="ScrollContainer" parent="MarginContainer/RootVBox/TabContainer/7. 던전·드랍 테이블 편집기/DunRightVBox" unique_id=1315216549]
 layout_mode = 2
 size_flags_vertical = 3
+follow_focus = false
 
 [node name="DunFormVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/7. 던전·드랍 테이블 편집기/DunRightVBox/DunFormScroll" unique_id=1015882349]
 layout_mode = 2
@@ -1832,6 +1838,7 @@ text = "파밍 가능 장비 드랍 테이블 (체크하여 지정)"
 [node name="DropScroll" type="ScrollContainer" parent="MarginContainer/RootVBox/TabContainer/7. 던전·드랍 테이블 편집기/DunRightVBox/DunFormScroll/DunFormVBox" unique_id=1937621340]
 custom_minimum_size = Vector2(0, 180)
 layout_mode = 2
+follow_focus = false
 
 [node name="DungeonDropChecksVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/7. 던전·드랍 테이블 편집기/DunRightVBox/DunFormScroll/DunFormVBox/DropScroll" unique_id=748423611]
 unique_name_in_owner = true
@@ -1906,6 +1913,7 @@ text = "적 ID: (새 적 유닛)"
 [node name="EnemyFormScroll" type="ScrollContainer" parent="MarginContainer/RootVBox/TabContainer/8. 적 유닛 편집기/EnemyRightVBox" unique_id=283143523]
 layout_mode = 2
 size_flags_vertical = 3
+follow_focus = false
 
 [node name="EnemyFormVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/8. 적 유닛 편집기/EnemyRightVBox/EnemyFormScroll" unique_id=398582502]
 layout_mode = 2
@@ -2028,6 +2036,7 @@ text = "패시브 스킬 (skills.json 연동 체크)"
 [node name="EnemyPassiveScroll" type="ScrollContainer" parent="MarginContainer/RootVBox/TabContainer/8. 적 유닛 편집기/EnemyRightVBox/EnemyFormScroll/EnemyFormVBox" unique_id=602093410]
 custom_minimum_size = Vector2(0, 110)
 layout_mode = 2
+follow_focus = false
 
 [node name="EnemyPassiveChecksVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/8. 적 유닛 편집기/EnemyRightVBox/EnemyFormScroll/EnemyFormVBox/EnemyPassiveScroll" unique_id=209798381]
 unique_name_in_owner = true
@@ -2041,6 +2050,7 @@ text = "액티브 스킬 (skills.json 연동 체크)"
 [node name="EnemyActiveScroll" type="ScrollContainer" parent="MarginContainer/RootVBox/TabContainer/8. 적 유닛 편집기/EnemyRightVBox/EnemyFormScroll/EnemyFormVBox" unique_id=399834071]
 custom_minimum_size = Vector2(0, 110)
 layout_mode = 2
+follow_focus = false
 
 [node name="EnemyActiveChecksVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/8. 적 유닛 편집기/EnemyRightVBox/EnemyFormScroll/EnemyFormVBox/EnemyActiveScroll" unique_id=1983262100]
 unique_name_in_owner = true
@@ -2114,6 +2124,7 @@ text = "타워 ID: (새 타워)"
 [node name="TowerFormScroll" type="ScrollContainer" parent="MarginContainer/RootVBox/TabContainer/9. 커스텀 타워 편집기/TowerRightVBox" unique_id=152068324]
 layout_mode = 2
 size_flags_vertical = 3
+follow_focus = false
 
 [node name="TowerFormVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/9. 커스텀 타워 편집기/TowerRightVBox/TowerFormScroll" unique_id=321896824]
 layout_mode = 2
@@ -2299,6 +2310,7 @@ text = "아이템 ID: (새 아이템으로 저장됨)"
 [node name="ItemFormScroll" type="ScrollContainer" parent="MarginContainer/RootVBox/TabContainer/10. 아이템 편집기/ItemRightVBox"]
 layout_mode = 2
 size_flags_vertical = 3
+follow_focus = false
 
 [node name="ItemFormVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/10. 아이템 편집기/ItemRightVBox/ItemFormScroll"]
 layout_mode = 2

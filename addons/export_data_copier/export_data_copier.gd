@@ -1,7 +1,7 @@
 @tool
 extends EditorExportPlugin
 ## 프로젝트 내보내기(_export_end) 완료 시 실행 파일(.exe) 옆 출력 디렉터리로
-## 프로젝트의 res://data/ 폴더 전체(stories/, heroes/, events/ 및 모든 JSON 포함)를
+## 프로젝트의 res://data/ 폴더 전체(stories/, heroes/, events/, audio/ 및 모든 JSON 포함)를
 ## 재귀적으로 스캔·동기화 복사하는 내보내기 플러그인입니다.
 
 const SOURCE_DATA_RES_PATH: String = "res://data"

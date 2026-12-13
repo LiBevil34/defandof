@@ -3050,11 +3050,16 @@ func save_dungeon(dungeon_data: Dictionary, existing_id: String = "") -> String:
 			target_id = "%s_%d" % [base_id, suffix]
 			suffix += 1
 
+	var prev_dun: Dictionary = dungeon_map.get(target_id, {})
+	var d_type_save: String = str(dungeon_data.get("dungeon_type", prev_dun.get("dungeon_type", "FIELD_GRID")))
 	var clean := _normalize_dungeon({
 		"id": target_id,
 		"name": dungeon_data.get("name", ""),
 		"description": dungeon_data.get("description", ""),
-		"dungeon_type": dungeon_data.get("dungeon_type", "FIELD_GRID"),
+		"dungeon_type": d_type_save,
+		"boss_tier": dungeon_data.get("boss_tier", prev_dun.get("boss_tier", "MINIBOSS" if d_type_save == "MINI_ROGUE" else "BOSS")),
+		"preferred_elements": dungeon_data.get("preferred_elements", prev_dun.get("preferred_elements", [])),
+		"relic_draft_on_clear": dungeon_data.get("relic_draft_on_clear", prev_dun.get("relic_draft_on_clear", d_type_save == "MINI_ROGUE")),
 		"min_stage": dungeon_data.get("min_stage", 1),
 		"max_stage": dungeon_data.get("max_stage", 99),
 		"preferred_seasons": dungeon_data.get("preferred_seasons", ["SPRING", "SUMMER", "AUTUMN", "WINTER"]),
@@ -3104,6 +3109,9 @@ func _write_dungeons_file() -> bool:
 			"name": d["name"],
 			"description": d["description"],
 			"dungeon_type": d["dungeon_type"],
+			"boss_tier": str(d.get("boss_tier", "MINIBOSS" if str(d.get("dungeon_type", "")) == "MINI_ROGUE" else "BOSS")),
+			"preferred_elements": d.get("preferred_elements", []),
+			"relic_draft_on_clear": bool(d.get("relic_draft_on_clear", str(d.get("dungeon_type", "")) == "MINI_ROGUE")),
 			"min_stage": int(d.get("min_stage", 1)),
 			"max_stage": int(d.get("max_stage", 99)),
 			"preferred_seasons": d.get("preferred_seasons", ["SPRING", "SUMMER", "AUTUMN", "WINTER"]),
@@ -3700,7 +3708,7 @@ func save_enemy(enemy_data: Dictionary, existing_id: String = "") -> String:
 		"palette_swapped": bool(enemy_data.get("palette_swapped", false)),
 		"min_difficulty": float(enemy_data.get("min_difficulty", 1.0)),
 		"max_difficulty": float(enemy_data.get("max_difficulty", 99.0)),
-		"boss_config": enemy_data.get("boss_config", prev_en.get("boss_config", {})),
+		"boss_config": enemy_data.get("boss_config", prev_en.get("boss_config", {}) if get_enemy_tier(enemy_data) == "BOSS" else {}),
 	})
 
 	var replaced: bool = false
@@ -3879,6 +3887,7 @@ func _normalize_tower(raw: Dictionary) -> Dictionary:
 		"tower_role": role,
 		"atk": maxi(0, int(raw.get("atk", 20))),
 		"attack_interval": maxf(0.3, float(raw.get("attack_interval", 1.5))),
+		"boss_siege_bonus": clampf(float(raw.get("boss_siege_bonus", 0.0)), 0.0, 2.0),
 		"target_scope": scope,
 		"on_hit_effect_id": str(raw.get("on_hit_effect_id", "")).strip_edges(),
 		"support_heal": maxi(0, int(raw.get("support_heal", 0))),
@@ -3920,6 +3929,7 @@ func save_tower(tower_data: Dictionary, existing_id: String = "") -> String:
 		"tower_role": tower_data.get("tower_role", "ATTACK"),
 		"atk": tower_data.get("atk", 20),
 		"attack_interval": tower_data.get("attack_interval", 1.5),
+		"boss_siege_bonus": float(tower_data.get("boss_siege_bonus", prev_tw.get("boss_siege_bonus", 0.0))),
 		"target_scope": tower_data.get("target_scope", "SINGLE_FRONT"),
 		"on_hit_effect_id": tower_data.get("on_hit_effect_id", ""),
 		"support_heal": tower_data.get("support_heal", 0),
@@ -3983,6 +3993,9 @@ func _write_towers_file() -> bool:
 			row["support_shield"] = int(t["support_shield"])
 		if int(t.get("wall_repair", 0)) > 0:
 			row["wall_repair"] = int(t["wall_repair"])
+		var bsb: float = float(t.get("boss_siege_bonus", 0.0))
+		if bsb > 0.001:
+			row["boss_siege_bonus"] = snappedf(bsb, 0.01)
 		serialized.append(row)
 	return _write_json_file(get_towers_file_path(), {"version": 1, "towers": serialized})
 

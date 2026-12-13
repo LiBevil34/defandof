@@ -184,7 +184,6 @@ func build_save_payload(slot_index: int) -> Dictionary:
 			"max_population": GlobalData.max_population,
 			"pop_jobs": GlobalData.pop_jobs.duplicate(true),
 			"prev_night_guards": GlobalData.prev_night_guards,
-			"selected_field_dungeon_id": GlobalData.selected_field_dungeon_id,
 			"completed_beginner_goals": GlobalData.completed_beginner_goals.duplicate(),
 			"unity_buff_days": GlobalData.unity_buff_days,
 			"unity_buff_reason": GlobalData.unity_buff_reason,
@@ -437,7 +436,6 @@ func apply_save_payload(data: Dictionary, slot_index: int = -1) -> bool:
 		GlobalData.pop_jobs = {"farmers": 4, "gatherers": 3, "artisans": 2, "guards": 1}
 	GlobalData.normalize_pop_jobs()
 	GlobalData.prev_night_guards = maxi(0, int(gd.get("prev_night_guards", int(GlobalData.pop_jobs.get("guards", 0)))))
-	GlobalData.selected_field_dungeon_id = str(gd.get("selected_field_dungeon_id", ""))
 	GlobalData.completed_beginner_goals.clear()
 	for bgid in gd.get("completed_beginner_goals", []):
 		GlobalData.completed_beginner_goals.append(str(bgid))

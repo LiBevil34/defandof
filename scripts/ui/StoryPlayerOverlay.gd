@@ -387,8 +387,8 @@ func _apply_step_backdrop(step: Dictionary) -> void:
 	if not bgm_key.is_empty():
 		AssetManager.play_bgm(bgm_key)
 	var sfx_key: String = str(step.get("sfx", "")).strip_edges()
-	if not sfx_key.is_empty():
-		AssetManager.play_sfx(sfx_key)
+	if not sfx_key.is_empty() and SoundManager != null:
+		SoundManager.play_sfx(sfx_key)
 
 
 func _evaluate_step_condition(step: Dictionary) -> bool:

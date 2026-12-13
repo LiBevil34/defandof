@@ -283,7 +283,6 @@ var _blacksmith_rarity_option: OptionButton = null
 var _blacksmith_sort_option: OptionButton = null
 var _deploy_dungeon_hbox: HBoxContainer = null
 var _deploy_dungeon_warn_label: Label = null
-var _deploy_dungeon_switch_dialog: ConfirmationDialog = null
 var _town_banner_panel: PanelContainer = null
 var _beginner_goal_row: HBoxContainer = null
 var _beginner_goal_label: Label = null
@@ -3921,7 +3920,8 @@ func _refresh_supply_shop_ui() -> void:
 func _on_buy_merchant_offer_pressed(offer_index: int) -> void:
 	var res: Dictionary = GlobalData.buy_merchant_offer(offer_index)
 	if bool(res.get("ok", false)):
-		AssetManager.play_sfx("ui_buy")
+		if SoundManager != null:
+			SoundManager.play_sfx("ui_click")
 		if _shop_status_label != null:
 			_shop_status_label.text = "★ " + str(res.get("message", "행상인 거래 완료!"))
 			_shop_status_label.modulate = Color(0.55, 0.95, 0.65)
@@ -3934,7 +3934,8 @@ func _on_buy_shop_item_pressed(item_id: String) -> void:
 	var res: Dictionary = GlobalData.buy_item_from_shop(item_id, 1)
 	if bool(res.get("bought", false)):
 		var it: Dictionary = res["item"]
-		AssetManager.play_sfx("ui_buy")
+		if SoundManager != null:
+			SoundManager.play_sfx("ui_click")
 		if _shop_status_label != null:
 			_shop_status_label.text = "구매 완료: [%s] x1 (현재 %d개 보유)" % [
 				str(it.get("name", item_id)),
@@ -6787,13 +6788,6 @@ func _build_deploy_dungeon_selector_ui() -> void:
 	_deploy_dungeon_warn_label.visible = false
 	sec_vb.add_child(_deploy_dungeon_warn_label)
 
-	_deploy_dungeon_switch_dialog = ConfirmationDialog.new()
-	_deploy_dungeon_switch_dialog.title = "출정 던전 변경 확인"
-	_deploy_dungeon_switch_dialog.ok_button_text = "기존 탐사 초기화 후 새 던전 출정"
-	_deploy_dungeon_switch_dialog.cancel_button_text = "취소"
-	_deploy_dungeon_switch_dialog.confirmed.connect(_on_deploy_dungeon_switch_confirmed)
-	add_child(_deploy_dungeon_switch_dialog)
-
 	deploy_vb.add_child(sec_vb)
 	deploy_vb.move_child(sec_vb, deploy_preset_buttons_hbox.get_index())
 
@@ -7083,11 +7077,6 @@ func _on_deploy_confirm_pressed() -> void:
 	GlobalData.ensure_world_sector_state(false)
 	if not GlobalData.selected_sector_id.is_empty():
 		GlobalData.world_sector_state["active_sector_id"] = GlobalData.selected_sector_id
-	_execute_deploy_confirm()
-
-
-func _on_deploy_dungeon_switch_confirmed() -> void:
-	GlobalData.clear_field_dungeon_state()
 	_execute_deploy_confirm()
 
 

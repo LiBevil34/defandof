@@ -54,10 +54,23 @@ func _ready() -> void:
 		)
 
 
+func _ensure_sfx_bus_and_sync_players() -> String:
+	if AudioServer.get_bus_index("SFX") == -1:
+		var idx: int = AudioServer.bus_count
+		AudioServer.add_bus(idx)
+		AudioServer.set_bus_name(idx, "SFX")
+		AudioServer.set_bus_send(idx, "Master")
+	var target_bus: String = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+	for p in _players:
+		if is_instance_valid(p) and p.bus != target_bus:
+			p.bus = target_bus
+	return target_bus
+
+
 func _init_player_pool() -> void:
 	_players.clear()
 	_player_tokens.clear()
-	var bus_name: String = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+	var bus_name: String = _ensure_sfx_bus_and_sync_players()
 	for i in range(POOL_SIZE):
 		var p := AudioStreamPlayer.new()
 		p.name = "SfxPlayer_%d" % i
@@ -157,6 +170,7 @@ func play_sfx(key: String, volume_scale: float = 1.0) -> void:
 		return
 	_last_play_msec[clean_key] = now_ms
 
+	var slot_bus: String = _ensure_sfx_bus_and_sync_players()
 	# 1) 외부 오디오 파일 우선 재생
 	if _external_streams.has(clean_key):
 		var ext_stream: AudioStream = _external_streams[clean_key]
@@ -164,6 +178,7 @@ func play_sfx(key: String, volume_scale: float = 1.0) -> void:
 			var slot_i: int = _acquire_player_slot()
 			var p: AudioStreamPlayer = _players[slot_i]
 			p.stop()
+			p.bus = slot_bus
 			p.stream = ext_stream
 			p.volume_db = _compute_player_volume_db(volume_scale)
 			p.pitch_scale = randf_range(0.97, 1.03) if clean_key in ["hit", "crit"] else 1.0
@@ -201,6 +216,7 @@ func _play_procedural_synth(key: String, volume_scale: float = 1.0) -> void:
 	gen.buffer_length = duration + 0.08
 
 	p.stop()
+	p.bus = _ensure_sfx_bus_and_sync_players()
 	p.stream = gen
 	p.pitch_scale = 1.0
 	p.volume_db = _compute_player_volume_db(volume_scale * 0.65)
@@ -298,8 +314,25 @@ func _get_synth_spec(key: String) -> Dictionary:
 # ==========================================
 # 공용 카메라/화면 쉐이크 (설정 ON/OFF 존중 · 원위치 안전 복구)
 # ==========================================
+func _get_item_position(target: CanvasItem) -> Vector2:
+	if target is Control:
+		return (target as Control).position
+	if target is Node2D:
+		return (target as Node2D).position
+	return Vector2.ZERO
+
+
+func _set_item_position(target: CanvasItem, pos: Vector2) -> void:
+	if target is Control:
+		(target as Control).position = pos
+	elif target is Node2D:
+		(target as Node2D).position = pos
+
+
 func trigger_camera_shake(target: CanvasItem, intensity: float = 8.0, duration: float = 0.22) -> void:
 	if target == null or not is_instance_valid(target):
+		return
+	if not (target is Control or target is Node2D):
 		return
 	if SaveManager != null and not SaveManager.camera_shake_enabled:
 		return
@@ -307,14 +340,15 @@ func trigger_camera_shake(target: CanvasItem, intensity: float = 8.0, duration: 
 		return
 
 	var tid: int = target.get_instance_id()
-	var origin: Vector2 = target.position
+	var cur_pos: Vector2 = _get_item_position(target)
+	var origin: Vector2 = cur_pos
 	if _shake_states.has(tid):
 		var prev: Dictionary = _shake_states[tid]
-		origin = prev.get("origin", target.position)
+		origin = prev.get("origin", cur_pos)
 		var prev_tw: Variant = prev.get("tween", null)
 		if prev_tw is Tween and is_instance_valid(prev_tw):
 			(prev_tw as Tween).kill()
-		target.position = origin
+		_set_item_position(target, origin)
 
 	var steps: int = clampi(int(round(duration / 0.032)), 4, 9)
 	var step_dt: float = duration / float(steps + 1)
@@ -331,6 +365,6 @@ func trigger_camera_shake(target: CanvasItem, intensity: float = 8.0, duration: 
 	tw.tween_property(target, "position", origin, step_dt)
 	tw.finished.connect(func() -> void:
 		if is_instance_valid(target):
-			target.position = origin
+			_set_item_position(target, origin)
 		_shake_states.erase(tid)
 	)

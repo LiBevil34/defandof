@@ -292,7 +292,7 @@ func _on_relic_chosen(relic_id: String) -> void:
 	_on_finished_cb = Callable()
 	draft_resolved.emit(relic_id, false, 0)
 	if cb.is_valid():
-		cb.call(relic_id, false, 0)
+		cb.call({"id": relic_id, "skipped": false, "skip_gold": 0})
 
 
 func _on_skip_pressed() -> void:
@@ -302,17 +302,19 @@ func _on_skip_pressed() -> void:
 	_on_finished_cb = Callable()
 	draft_resolved.emit("", true, _skip_gold)
 	if cb.is_valid():
-		cb.call("", true, _skip_gold)
+		cb.call({"id": "", "skipped": true, "skip_gold": _skip_gold})
 
 
 func _format_source_tag_korean(tag: String) -> String:
 	match tag.strip_edges().to_lower():
 		"defense_boss":
 			return "월말 공성 보스 격파 보상"
-		"miniboss", "mini_dungeon_boss":
+		"miniboss", "mini_dungeon", "mini_dungeon_boss":
 			return "중간보스 / 미니던전 정복 보상"
 		"large_camp", "camp":
 			return "대형 야영지 발굴 유물"
+		"sector_clear":
+			return "거대 지도 구획 점령 보상"
 		"debug":
 			return "테스트 유물 드래프트"
 		_:

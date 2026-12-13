@@ -636,6 +636,17 @@ func _setup_option_buttons() -> void:
 		var dt: String = DataManager.DUNGEON_TYPES[i]
 		dungeon_type_option.add_item(str(d_type_labels.get(dt, dt)))
 		dungeon_type_option.set_item_metadata(i, dt)
+	var dun_right_vbox: Node = dungeon_id_label.get_parent()
+	if dun_right_vbox is VBoxContainer and not dun_right_vbox.has_node("SectorOverrideNoticeLabel"):
+		var notice_lbl := Label.new()
+		notice_lbl.name = "SectorOverrideNoticeLabel"
+		notice_lbl.text = "※ 필드 구획(FIELD_GRID)의 실제 크기·난이도·드랍 장비는 data/world_sectors.json 값이 우선 적용됩니다."
+		notice_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		notice_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		notice_lbl.add_theme_font_size_override("font_size", 12)
+		notice_lbl.modulate = Color(1.0, 0.86, 0.50)
+		dun_right_vbox.add_child(notice_lbl)
+		dun_right_vbox.move_child(notice_lbl, dungeon_id_label.get_index() + 1)
 
 	enemy_type_option.clear()
 	for et in DataManager.ENEMY_TYPES:
@@ -1288,6 +1299,7 @@ func _enhance_hero_tab() -> void:
 
 		var t_scroll := ScrollContainer.new()
 		t_scroll.custom_minimum_size = Vector2(0, 110)
+		t_scroll.follow_focus = false
 		var t_grid := GridContainer.new()
 		t_grid.columns = 3
 		t_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2156,6 +2168,7 @@ func _build_research_tab(tab_ctrl: TabContainer) -> void:
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.follow_focus = false
 	right_vb.add_child(scroll)
 	var form_vb := VBoxContainer.new()
 	form_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2213,6 +2226,7 @@ func _build_research_tab(tab_ctrl: TabContainer) -> void:
 		box.add_child(lbl)
 		var sc := ScrollContainer.new()
 		sc.custom_minimum_size = Vector2(0, 130)
+		sc.follow_focus = false
 		var cb_vb := VBoxContainer.new()
 		sc.add_child(cb_vb)
 		box.add_child(sc)
@@ -5252,6 +5266,8 @@ func _on_enemy_save_pressed() -> void:
 	}
 	if tier_val == "BOSS":
 		payload["boss_config"] = _collect_enemy_boss_config_form()
+	else:
+		payload["boss_config"] = {}
 	var saved_id: String = DataManager.save_enemy(payload, _selected_enemy_id)
 	if saved_id.is_empty():
 		_set_editor_status(enemy_status_label, "저장 실패: enemies.json 쓰기 권한을 확인하세요.", false)
@@ -6717,7 +6733,9 @@ func _add_relic_effect_row(eff_data: Dictionary = {}) -> void:
 	del_btn.pressed.connect(func() -> void:
 		_relic_effect_rows.erase(row_rec)
 		if is_instance_valid(row_panel):
-			_relic_effects_vbox.remove_child(row_panel)
+			var parent_node: Node = row_panel.get_parent()
+			if parent_node != null:
+				parent_node.remove_child(row_panel)
 			row_panel.queue_free()
 		_refresh_relic_effects_preview()
 	)
